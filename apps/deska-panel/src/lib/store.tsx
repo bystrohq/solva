@@ -284,7 +284,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         evaluations: saved?.evaluations ?? {},
         photo: saved?.photo ?? null,
         decisions: saved?.decisions ?? {},
-        sizes: saved?.sizes ?? {},
+        sizes:
+          saved?.sizes ??
+          Object.fromEntries(snapshot.items.map((item) => [item.id, templateSize(item.name)])),
         listings: saved?.listings ?? {},
         activity: saved?.activity ?? [],
         settings: { ...DEFAULT_SETTINGS, ...saved?.settings },
