@@ -1290,7 +1290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         toast: {
           id: uid('toast'),
           kind: 'info',
-          text: 'Llegó una pregunta. El broker ya tiene un borrador.',
+          text: 'Llegó una pregunta nueva. Miralá en la bandeja.',
         },
       }))
       if (stateRef.current.settings.autoPilot) {

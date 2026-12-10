@@ -258,10 +258,8 @@ export function nextQuestion(input: {
   const asker = pool.askers[input.index % pool.askers.length] ?? 'Comprador'
   const price = item.price ?? 0
   const offer = Math.round(price * 0.78)
-  const text = pool.text.replace(
-    '$Precio',
-    new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(offer),
-  )
+  const formatted = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(offer)
+  const text = pool.text.replace('$Precio', `$${formatted}`)
   return {
     id: uid('q'),
     itemId: item.id,
