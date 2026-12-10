@@ -8,7 +8,9 @@
     "dev": "pnpm --filter @vendetodo/shared build && vite --port 5173 --strictPort",
     "build": "pnpm --filter @vendetodo/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/copy-panel-assets.mjs",
     "preview": "vite preview --port 5174 --strictPort",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "sync:actions": "pnpm --filter @vendetodo/shared build && node scripts/sync-actions.mjs",
+    "check:actions": "pnpm --filter @vendetodo/shared build && node scripts/sync-actions.mjs --check"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

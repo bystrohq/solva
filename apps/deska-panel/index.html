@@ -3,15 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="VendeTodo: de una foto de tu cuarto a publicaciones de Mercado Libre, con el neto real y la conversación bajo control."
+    />
     <title>VendeTodo</title>
     <link rel="icon" href="./icon.svg" />
     <!--
       Deska sirve el SDK en /__deska/sdk.js en el origen del panel.
       Debe ser un script CLÁSICO, antes de cualquier módulo, para que
       `window.deska` exista cuando corre nuestro código.
-      Fuera de Deska el archivo no existe y `src/deska.ts` usa un stub local.
+      Fuera de Deska el archivo no existe y `src/lib/deska.ts` usa un stub
+      local: la UI se puede desarrollar en un navegador normal.
     -->
-    <script src="/__deska/sdk.js" vite-ignore></script>
+    <script src="/__deska/sdk.js"></script>
   </head>
   <body>
     <div id="root"></div>

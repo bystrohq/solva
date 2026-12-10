@@ -1,139 +1,204 @@
 # Instalar el panel en Deska
 
-Runbook para dejar el panel de VendeTodo corriendo en Deska, en los dos modos que
-soporta el proyecto. Tiempo estimado: 10 minutos.
+Cómo cargar el panel de VendeTodo en Deska y probar sus acciones. No hace falta saber
+programar: copiá cada comando tal cual. Tiempo estimado: 10 minutos.
 
-## 0. Requisitos
+Si sólo querés ver el panel dentro de Deska, hacé las secciones **1**, **3** y **4**.
 
-- [Deska](https://deska.dev/download) instalado (desktop, gratis). También sirve `app.deska.dev`.
-- Node ≥ 22 y pnpm ≥ 10.
-- Repo clonado y `pnpm install` hecho.
-- `apps/deska-panel/dist/` generado (`pnpm build:panel`).
+## 1. Requisitos y build
 
-## 1. Elegir el modo
+Necesitás:
 
-| | **A. Demo en vivo** | **B. Panel instalado** |
+- [Deska](https://deska.dev/download) de escritorio, versión 2.9.0 o más nueva.
+- [Node.js](https://nodejs.org) 22 o más nuevo.
+- La carpeta del proyecto `vendetodo` en tu computadora.
+
+Abrí una terminal dentro de la carpeta del proyecto (en Windows: clic derecho sobre la
+carpeta → **Abrir en Terminal**) y corré, de a un comando:
+
+```bash
+corepack enable      # activa pnpm; una sola vez
+pnpm install         # descarga dependencias; una sola vez
+pnpm build:panel     # arma el panel en apps/deska-panel/dist
+pnpm check:panel     # lo revisa con las reglas de Deska
+```
+
+Salió bien si los dos últimos terminan con líneas como estas:
+
+```
+[panel] dist listo para Deska: panel.json (10 KB), index.html (1 KB), 6 agent.actions, id "vendetodo-room"
+[check:panel] OK — id "vendetodo-room" · sdk 8 · 6 acciones · permissions [agent, notify]
+```
+
+## 2. Los dos modos
+
+Deska no permite que un mismo paquete tenga **acciones para agentes** y **acceso a la
+red**. Por eso el panel se puede abrir de dos formas, y cada una sirve para algo distinto:
+
+| | **A. Página en localhost** | **B. Load a folder** |
 | --- | --- | --- |
-| Cómo se abre | *A page on localhost* → `http://localhost:5173` | *Load a folder* → `apps/deska-panel/dist` |
-| Red | Sí (Deska no aplica CSP a localhost) | No (sandbox de paquete) |
-| Datos | `GET /api/state` + SSE | `deska.storage` + acciones MCP |
-| Acciones MCP | No (no hay `panel.json`) | Sí, las 6 |
-| Sirve para | Mostrar el flujo completo con server | Mostrar que es un panel real de Deska |
+| Qué abrís | `http://localhost:5173` | La carpeta `apps/deska-panel/dist` |
+| Red y servidor | Sí (REST + eventos en vivo) | **No** |
+| Acciones MCP para agentes | **No** (no se lee `panel.json`) | Sí, las 6 |
+| Dónde viven los datos | En el servidor | En `deska.storage` |
+| Sirve para | Mostrar el flujo completo con backend | Que un agente maneje el panel |
 
-La demo del sábado usa **A** para el flujo y **B** para probar el MCP. Se pueden tener los dos abiertos a la vez.
+En **Ajustes → Datos** el panel tiene el interruptor **Simulación local / Backend real**.
+En el modo B no hay red, así que siempre trabaja en simulación y guarda todo en
+`deska.storage`: no intenta hablar con el servidor ni con Mercado Libre.
 
-## 2. Modo A — página en localhost
+Se pueden tener los dos abiertos a la vez, pero **no comparten datos**.
 
-```bash
-pnpm dev:server     # terminal 1 → API en http://127.0.0.1:3456
-pnpm dev:panel      # terminal 2 → Vite en http://localhost:5173
-```
+### Modo A: página en localhost
 
-1. Abrí Deska.
-2. **Marketplace** (o el ícono de la tienda) → **Yours** → **My panels** → **Create a panel**.
-3. En *Build a panel*, sección **A page on localhost**, escribí `http://localhost:5173` y Enter.
-4. El panel abre en el canvas. El chip del header debe decir **Local · REST + SSE**.
-5. Si dice **Deska · sin red**, el server no está arriba o el puerto no es 3456.
-
-Verificación rápida:
+En dos terminales distintas, dejando las dos abiertas:
 
 ```bash
-curl http://127.0.0.1:3456/health
-curl -N http://127.0.0.1:3456/api/events   # se queda escuchando; Ctrl+C para cortar
+pnpm dev:server      # terminal 1: servidor en http://127.0.0.1:3456
+pnpm dev:panel       # terminal 2: panel en http://localhost:5173
 ```
 
-## 3. Modo B — carpeta cargada (sandbox + MCP)
+1. En Deska: **Marketplace → Yours → My panels → Create a panel**.
+2. En **A page on localhost** escribí `http://localhost:5173` y apretá Enter.
+3. Arriba a la derecha tiene que decir **En vivo**. Si dice **Simulación**, abrí
+   **Ajustes → Datos → Backend real**. Si te avisa que no hay servidor, revisá la terminal 1.
 
-```bash
-pnpm build:panel     # shared → tsc → vite build → copia panel.json + icon.svg a dist/
-pnpm check:panel     # valida panel.json con las reglas reales de Deska
-```
+## 3. Modo B: cargar la carpeta
 
-`dist/` debe contener:
+1. Corré `pnpm build:panel` (sección 1).
+2. En Deska: **Marketplace → Yours → My panels → Create a panel**.
+3. Elegí **Load a folder**.
+4. Seleccioná la carpeta **`dist`**, que está en `vendetodo` → `apps` → `deska-panel` → `dist`.
+5. El panel se abre en la portada para subir una foto. Abajo dice **Deska · sin red** y
+   hay un enlace **Ver la lista de 4 objetos sin foto** para recorrer los datos de ejemplo
+   sin subir nada.
 
-```
-dist/
-├── panel.json         # obligatorio, en la raíz del paquete
-├── icon.svg
-├── index.html
-└── assets/…
-```
-
-1. Deska → **Marketplace** → **Yours** → **My panels** → **Create a panel**.
-2. **Load a folder** → elegí `C:\Users\Leo\Documents\bystro\projects\vendetodo\apps\deska-panel\dist`.
-3. Deska valida el `panel.json` y lista problemas en *What to fix* si hay.
-4. El panel abre con el chip **Deska · sin red**. Muestra el snapshot sembrado en
-   `deska.storage` (sala con ítems, tasación y una pregunta).
+Si Deska muestra **What to fix**, copiá ese texto y buscalo en la sección 7.
 
 > [!IMPORTANT]
-> Cargá **`dist/`**, no la raíz del app. Deska rechaza carpetas de 5000+ archivos y la raíz tiene `node_modules`.
+> Elegí siempre `dist`. **Nunca** la carpeta `vendetodo` ni `deska-panel`: tienen
+> `node_modules` (miles de archivos) y Deska las rechaza.
 
-### Verificar las 6 acciones MCP
+Adentro de `dist` tiene que haber: `panel.json`, `index.html`, `icon.svg`,
+`demo-room.svg` y la carpeta `assets`.
 
-En la página del panel cargado, Deska muestra **Try an action**. Probá en este orden:
+Cuando cambie el código, volvé a correr `pnpm build:panel`: Deska recarga el panel solo.
 
-| Acción | Input | Resultado esperado |
+## 4. Probar las 6 acciones
+
+En la página del panel cargado, Deska muestra **Try an action**. Elegí la acción, pegá el
+input y ejecutala. Hacelo **en este orden** y partiendo de los datos de ejemplo.
+
+| # | Acción | Input | Resultado esperado |
+| --- | --- | --- | --- |
+| 1 | `read_state` | `{}` | Un JSON con `roomName`, 4 `items`, 1 pregunta en `pendingQuestions` (`q-1`) y `ml`. |
+| 2 | `focus_item` | `{"itemId":"itm-bici"}` | `{"ok":true,"revision":"focus-itm-bici"}`. La bicicleta queda seleccionada. |
+| 3 | `apply_evaluation` | `{"itemId":"itm-cafetera","listPrice":95000,"suggestedPrice":88000,"netPerUnit":68000,"totalFees":27000,"currency":"ARS"}` | `{"ok":true,"revision":"eval-88000-itm-cafetera"}`. La cafetera pasa a $ 88.000. |
+| 4 | `set_negotiation_policy` | `{"floorPrice":200000,"targetPrice":300000}` | `{"ok":true,"revision":"policy-200000-300000"}`. |
+| 5 | `push_question` | `{"itemId":"itm-sillon","questionId":"q-prueba","text":"¿Aceptás $250.000?"}` | `{"ok":true,"revision":"question-q-prueba"}`. Aparece en la **Bandeja**. |
+| 6 | `stage_answer` | `{"questionId":"q-1","answer":"Te dejo mi número 11 5555 1234"}` | `{"ok":false,"error":"invalid"}`. La pregunta `q-1` queda **bloqueada**. |
+| 7 | `stage_answer` | `{"questionId":"q-1","answer":"Sí, hacemos envíos a Córdoba."}` | `{"ok":true,"revision":"answer-draft-q-1"}`. Queda como borrador para que la apruebes. |
+
+El paso 6 es el filtro anti-ban: Mercado Libre sanciona a quien saca la conversación del
+sitio, así que el panel bloquea teléfonos, emails, links, WhatsApp y redes sociales.
+
+Las acciones que escriben sólo responden `ok` y `revision`, o `ok: false` con un `error`:
+
+| `error` | Significa | Ejemplo |
 | --- | --- | --- |
-| `read_state` | `{}` | JSON con `roomId`, `items[]`, `pendingQuestions[]`, `ml{}`. |
-| `focus_item` | `{"itemId":"itm-bici"}` | `{ ok: true, revision: "focus-itm-bici" }` y el ítem queda seleccionado. |
-| `apply_evaluation` | `{"itemId":"itm-cafetera","listPrice":95000,"suggestedPrice":88000,"netPerUnit":68000,"totalFees":27000,"currency":"ARS"}` | `{ ok: true }` + precio y neto actualizados. |
-| `set_negotiation_policy` | `{"floorPrice":200000,"targetPrice":300000,"autoReply":true}` | `{ ok: true }`. Con `floorPrice > targetPrice` → `{ ok: false, error: "invalid" }`. |
-| `push_question` | `{"itemId":"itm-sillon","text":"¿Aceptás $250.000?"}` | `{ ok: true }` + pregunta en la bandeja. |
-| `stage_answer` | `{"questionId":"q-1","answer":"Te dejo mi número 11 5555 1234"}` | `{ ok: false, error: "invalid" }` + pregunta marcada `blocked`. |
+| `invalid` | El input está mal o tiene datos de contacto. | `floorPrice` mayor que `targetPrice`. |
+| `not_found` | Ese ítem o pregunta no existe. | `{"itemId":"nada"}` |
+| `conflict` | El estado actual no lo permite. | Repetir el paso 5 con el mismo `questionId`. |
+| `failed` | No se pudo ejecutar. | Un error que no es culpa del input. |
 
-Repetí `stage_answer` con una respuesta limpia (`"Sí, hacemos envíos a Córdoba."`) → `{ ok: true }`.
+**Con el panel cerrado también funciona.** Cerralo y volvé a correr `read_state`: Deska
+abre una copia oculta del panel (`place: "connector"`), que lee los mismos datos
+guardados, responde y se cierra sola. La copia oculta **espera a terminar de cargar
+`deska.storage`** antes de responder: la primera llamada puede tardar un segundo, pero
+nunca devuelve los datos de ejemplo.
 
-**Si el panel está cerrado**, Deska arranca una copia oculta (`place: "connector"`) y la acción igual responde. Eso es parte del contrato: la lógica de acciones es una función pura sobre el snapshot.
+**Para volver a los datos de ejemplo** (si no subiste una foto propia): **Ajustes →
+Mercado Libre**, tocá **México** y después **Argentina**.
 
-### Probar desde un agente
+## 5. Las 6 acciones de producto (todavía no declaradas)
 
-Abrí una task en Deska y pedile:
+El código del panel ya sabe atender otras seis acciones, pensadas como verbos de
+producto. **Todavía no están declaradas** en `packages/shared` ni en `panel.json`, así que
+hoy no aparecen en **Try an action** y ningún agente puede llamarlas desde Deska: Deska
+sólo entrega las acciones que el manifiesto declara.
 
-> Usá `panels_connected` para ver los paneles disponibles, después llamá `vendetodo_room__read_state` y decime cuántos ítems hay y cuántas preguntas pendientes.
+| Acción | Tipo | Qué hará | Input de ejemplo |
+| --- | --- | --- | --- |
+| `scan_room` | write | Carga los objetos detectados en una foto. | `{"items":[{"name":"Mesa ratona","x":0.1,"y":0.5,"w":0.3,"h":0.2}]}` |
+| `price_and_evaluate_item` | read | Calcula el neto por canal y recomienda uno. | `{"itemId":"itm-sillon","price":320000}` |
+| `publish_listing` | write | Publica el ítem (simulado). No publica vendidos ni dados de baja. | `{"itemId":"itm-cafetera","price":90000}` |
+| `list_inventory_status` | read | Inventario con etapa, neto y canal. | `{}` |
+| `answer_buyer_question` | write | Deja un borrador, con el mismo anti-ban. | `{"questionId":"q-1","text":"Sí, sigue disponible."}` |
+| `delist_item` | write | `pause` pausa, `sold` y `sold_elsewhere` marcan vendido, `error` marca error. | `{"itemId":"itm-bici","reason":"pause"}` |
 
-Un panel cargado como carpeta no tiene tools propias: el agente usa `panels_connected` + `panel_action` con `panel: "vendetodo-room"`. Una vez instalado y con el MCP permitido, aparecen `vendetodo_room__<accion>`.
+`answer_buyer_question` con `"autoSend": true` sólo envía si vos prendiste **Piloto
+automático** en Ajustes. Si no, queda como borrador.
 
-## 4. Anatomía de `panel.json`
+Las atiende el mismo puente que las otras seis
+(`runAgentAction`, en `apps/deska-panel/src/lib/actions.ts`). Para habilitarlas falta
+aprobar el [issue #3](https://github.com/bystrohq/vendetodo/issues/3) (`contract-change`).
+Cuando se agreguen a `packages/shared`:
 
-```json
-{
-  "schema": 1,
-  "id": "vendetodo-room",
-  "sdk": 8,
-  "permissions": ["agent", "notify"],
-  "contributes": { "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 880, "height": 660 } } },
-  "agent": { "summary": "…", "actions": [ … ] }
-}
+```bash
+pnpm --filter @vendetodo/panel sync:actions   # copia las acciones a panel.json
+pnpm build:panel
+pnpm check:panel
 ```
 
-| Campo | Regla real de Deska |
-| --- | --- |
-| `permissions` | `notify`, `open-url`, `clipboard-write`, `account`, `agent`, `rooms`, `sync`. **No existe `notifications`.** |
-| `network` | Hosts https, sin scheme/puerto/path. **Ilegal junto a `agent`.** |
-| `sdk` | `8` para `agent.summary`. Con menos, Deska rechaza el campo. |
-| `agent.actions` | 1..16. `write` no lleva `output`; `read` sí. |
-| Campos extra | Deska rechaza el paquete entero. Sin comentarios en el JSON. |
+`panel.json` no se edita a mano en el bloque `agent`: lo genera `sync:actions`.
+`pnpm --filter @vendetodo/panel check:actions` avisa si quedó desactualizado.
 
-## 5. Fallas típicas
+## 6. Que lo use otro agente
 
-| Síntoma | Causa | Fix |
+Con el panel cargado como carpeta (modo B), abrí una task en Deska. El agente usa
+`panels_connected` para ver los paneles y `panel_action` con el panel `vendetodo-room`
+para llamar una acción. Si el panel está **instalado** (no sólo cargado) y permitiste su
+MCP, las acciones aparecen como herramientas propias: `vendetodo_room__read_state`,
+`vendetodo_room__stage_answer`, etc.
+
+Prompt de ejemplo:
+
+> Usá `panels_connected` para encontrar el panel `vendetodo-room`. Con `panel_action`
+> llamá `read_state` y decime cuántos ítems hay y qué preguntas están sin responder.
+> Para la primera, prepará una respuesta con `stage_answer`, sin teléfonos, emails, links
+> ni redes sociales. No la envíes: la apruebo yo.
+
+## 7. Problemas comunes
+
+| Qué ves | Por qué pasa | Qué hacer |
 | --- | --- | --- |
-| “A package with `agent` cannot also declare `network`” | Se agregó `network` al manifest | Quitarlo. La regla es permanente para ese `id`. |
-| “Unknown permission `notifications`” | Nombre viejo | Usar `notify`. |
-| “This package needs a newer Deska” | `sdk: 8` en un Deska viejo | Actualizar Deska (≥ 2.9.0). |
-| El panel abre en blanco | `dist/index.html` apunta a assets absolutos | `base: './'` en `vite.config.ts` y rebuild. |
-| `deska is not defined` | El SDK se cargó como módulo o después del código | `<script src="/__deska/sdk.js">` clásico, en el `<head>`, antes del módulo. |
-| `Failed to fetch` en modo carpeta | El sandbox no permite `localhost` | Es esperado: usar modo localhost o acciones MCP. |
-| “The folder is refused as too big” | Se cargó la raíz con `node_modules` | Cargar `dist/`. |
-| Las acciones no aparecen | Se cargó un build sin `panel.json` al lado | `pnpm build:panel` (el script lo copia). |
-| El panel dice “Sin host” | Se abrió el `index.html` con doble click | Abrirlo desde Deska. |
+| `Unknown field …` | `panel.json` tiene un campo que Deska no conoce. Rechaza el paquete entero. | Quitar el campo. Tampoco se permiten comentarios en el JSON. |
+| `A package with agent cannot also declare network` | Alguien agregó `network` al manifiesto. | Quitarlo. La regla es permanente para ese `id`. |
+| `Unknown permission notifications` | El permiso se llama distinto. | Usar `notify`. |
+| `This package needs a newer Deska` | Tu Deska es vieja para `sdk: 8`. | Actualizar Deska. |
+| El panel abre en blanco / assets con error 404 | El build usa rutas absolutas. | `base: './'` en `vite.config.ts` y `pnpm build:panel`. |
+| `deska is not defined` | El SDK se cargó tarde o como módulo. | En `index.html`, `<script src="/__deska/sdk.js">` clásico, en el `<head>`. |
+| `Failed to fetch` en modo carpeta | El paquete no tiene red. | Es lo esperado. Para usar el servidor, modo A. |
+| La carpeta es demasiado grande | Elegiste la carpeta equivocada. | Elegir `apps/deska-panel/dist`. |
+| Las acciones no aparecen | Estás en modo A, o `dist` no tiene `panel.json`. | Usar modo B y correr `pnpm build:panel`. |
+| `panel_busy` | Deska ya tiene el máximo de 2 paneles ocultos corriendo. | Esperar un minuto o cerrar paneles y reintentar. |
+| Desaparecieron los datos | El panel guarda en `deska.storage`, que es propio de cada paquete cargado. El modo A guarda aparte. | Verificar que abriste la misma carpeta y el mismo modo. |
+| Con el panel cerrado, la primera llamada tarda un segundo | La copia oculta espera a cargar lo guardado antes de responder. | Es intencional: así nunca lee datos de ejemplo. Esperar la respuesta. |
+| `pnpm` no se reconoce como comando | Falta activar pnpm. | `corepack enable` y abrir una terminal nueva. |
 
-## 6. Checklist antes de la demo
+## 8. Checklist antes de la demo
 
-- [ ] `pnpm typecheck && pnpm test` en verde.
-- [ ] `pnpm build:panel && pnpm check:panel` en verde.
-- [ ] Server arriba y `/health` responde `contract: "1.0.0"`.
-- [ ] Panel en modo A con datos y SSE andando (chip azul).
-- [ ] Panel en modo B cargado, 6 acciones probadas al menos una vez.
-- [ ] Pregunta simulada: `POST /api/dev/simulate-question` aparece en el panel.
-- [ ] Respuesta con teléfono bloqueada en vivo (es el momento “wow” de seguridad).
+- [ ] `pnpm typecheck && pnpm test` sin errores.
+- [ ] `pnpm build:panel && pnpm check:panel` sin errores.
+- [ ] Modo B: **Load a folder** sobre `dist` abre el panel con datos.
+- [ ] Las 6 acciones de la sección 4 probadas, con el panel abierto.
+- [ ] `read_state` probado también con el panel cerrado.
+- [ ] Anti-ban: la respuesta con teléfono devuelve `invalid` y la pregunta queda bloqueada.
+- [ ] Sin secretos en el paquete. En PowerShell, este comando no debe imprimir nada:
+
+  ```powershell
+  Select-String -Path apps\deska-panel\dist\assets\* -Pattern "ML_CLIENT_SECRET|APP_USR-|refresh_token"
+  ```
+
+- [ ] Modo A: servidor arriba, el panel dice **En vivo** y una pregunta simulada aparece
+      en la Bandeja.
