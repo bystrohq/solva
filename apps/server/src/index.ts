@@ -1,6 +1,7 @@
 /**
- * Entrypoint del servidor. Carga `.env` de la raíz del monorepo y escucha en
- * 127.0.0.1 (nunca 0.0.0.0: esto es una herramienta local, no un servicio).
+ * Server entrypoint. Loads `.env` from the monorepo root, binds strictly to
+ * `127.0.0.1` (never `0.0.0.0`), initializes SQLite persistence, and starts the
+ * 8-second Mercado Libre backup poller.
  */
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,19 +9,25 @@ import { serve } from '@hono/node-server'
 import { config as loadEnv } from 'dotenv'
 import { CONTRACT_VERSION } from '@vendetodo/shared'
 
-// `.env` vive en la raíz del repo; este archivo está en apps/server/src/.
+// `.env` lives at the repo root; this file is in apps/server/src/.
 loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../../.env') })
 
-const { createApp } = await import('./app.js')
-const { env } = await import('./env.js')
+const { createAppRuntime } = await import('./app.js')
+const { getDb } = await import('./db.js')
+const { parseEnv } = await import('./env.js')
+const { ServerStore } = await import('./store.js')
 
-const app = createApp()
+const config = parseEnv(process.env)
+const store = new ServerStore(getDb(), { seedDemo: true })
+const runtime = createAppRuntime({ store, config })
+
+runtime.mlService.startPolling()
 
 const server = serve(
-  { fetch: app.fetch, port: env.PORT, hostname: '127.0.0.1' },
+  { fetch: runtime.app.fetch, port: config.PORT, hostname: '127.0.0.1' },
   (info) => {
     console.log(
-      `[vendetodo] API en http://127.0.0.1:${info.port} · contrato v${CONTRACT_VERSION} · ${env.NODE_ENV}`,
+      `[vendetodo] API en http://127.0.0.1:${info.port} · contrato v${CONTRACT_VERSION} · ${config.NODE_ENV}`,
     )
     console.log(`[vendetodo] SSE en http://127.0.0.1:${info.port}/api/events`)
   },
@@ -28,7 +35,11 @@ const server = serve(
 
 const shutdown = (signal: string) => {
   console.log(`[vendetodo] ${signal}: cerrando…`)
-  server.close(() => process.exit(0))
+  runtime.stop()
+  server.close(() => {
+    store.close()
+    process.exit(0)
+  })
   setTimeout(() => process.exit(1), 5000).unref()
 }
 

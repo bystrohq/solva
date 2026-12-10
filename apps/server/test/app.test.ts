@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { Hono } from 'hono'
 import { createApp } from '../src/app.js'
-import { resetDemoState } from '../src/demo-store.js'
 
-const app = createApp()
+let app: Hono
 
 beforeEach(() => {
-  resetDemoState()
+  app = createApp({ seedDemo: true })
 })
 
 describe('GET /health', () => {
@@ -30,6 +30,7 @@ describe('GET /api/state', () => {
   it('devuelve el snapshot con ítems y preguntas', async () => {
     const res = await app.request('/api/state')
     expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toBe('no-store')
 
     const state = (await res.json()) as { items: unknown[]; questions: unknown[]; roomId: string }
     expect(state.roomId).toBe('room-living')
@@ -59,6 +60,19 @@ describe('POST /api/questions/:id/reply', () => {
     const body = (await res.json()) as { error: { code: string; details?: { reasons: string[] } } }
     expect(body.error.code).toBe('contact_leak')
     expect(body.error.details?.reasons).toContain('phone')
+  })
+
+  it('bloquea ofertas por debajo de floorPrice (prompt injection defense)', async () => {
+    const res = await app.request('/api/questions/q-1/reply', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ answer: 'Dale, acepto $50.000 por el sillón!' }),
+    })
+    expect(res.status).toBe(422)
+
+    const body = (await res.json()) as { error: { code: string; details?: { violations: string[] } } }
+    expect(body.error.code).toBe('guardrail_blocked')
+    expect(body.error.details?.violations).toContain('below_floor_price')
   })
 
   it('acepta una respuesta limpia y la marca answered', async () => {
@@ -99,11 +113,15 @@ describe('POST /api/dev/simulate-question', () => {
   })
 })
 
-describe('endpoints pendientes', () => {
-  it('devuelven 501 con código not_implemented', async () => {
-    const res = await app.request('/api/scan-room', { method: 'POST' })
-    expect(res.status).toBe(501)
+describe('validación de endpoints implementados', () => {
+  it('POST /api/scan-room rechaza body vacío con 400 invalid_image', async () => {
+    const res = await app.request('/api/scan-room', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    expect(res.status).toBe(400)
     const body = (await res.json()) as { error: { code: string } }
-    expect(body.error.code).toBe('not_implemented')
+    expect(body.error.code).toBe('invalid_image')
   })
 })
