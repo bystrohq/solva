@@ -174,6 +174,17 @@ export const PriceCompSchema = z.object({
 })
 export type PriceComp = z.infer<typeof PriceCompSchema>
 
+export const RecommendedChannelSchema = z.enum(['mercadolibre', 'fb_whatsapp'])
+export type RecommendedChannel = z.infer<typeof RecommendedChannelSchema>
+
+export const DirectKitSchema = z.object({
+  title: z.string().max(160),
+  body: z.string().max(2000),
+  price: z.number().nonnegative(),
+  currency: CurrencySchema,
+})
+export type DirectKit = z.infer<typeof DirectKitSchema>
+
 export const EvaluationResultSchema = z.object({
   itemId: IdSchema,
   currency: CurrencySchema,
@@ -185,6 +196,11 @@ export const EvaluationResultSchema = z.object({
   comparableCount: z.number().int().min(0).max(100),
   comps: z.array(PriceCompSchema).max(20).default([]),
   net: NetBreakdownSchema,
+  /** Optional additive fields for channel comparison and direct-sale kit. */
+  directNet: NetBreakdownSchema.optional(),
+  recommendedChannel: RecommendedChannelSchema.optional(),
+  packagingCost: z.number().nonnegative().optional(),
+  fbWaKit: DirectKitSchema.optional(),
   confidence: z.number().min(0).max(1),
   rationale: z.string().max(1200),
   source: z.enum(['ml-comps', 'web-search', 'manual', 'model']),
@@ -294,6 +310,9 @@ export const PanelEvaluationViewSchema = z.object({
     .object({ low: z.number().nonnegative(), high: z.number().nonnegative() })
     .optional(),
   fees: z.array(FeeLineSchema).max(40),
+  recommendedChannel: RecommendedChannelSchema.optional(),
+  directNet: NetBreakdownSchema.optional(),
+  fbWaKit: DirectKitSchema.optional(),
   updatedAt: IsoDateTimeSchema,
 })
 export type PanelEvaluationView = z.infer<typeof PanelEvaluationViewSchema>
