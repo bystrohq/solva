@@ -1,0 +1,86 @@
+/**
+ * Puente con Deska.
+ *
+ * En Deska, `/__deska/sdk.js` define `window.deska`. Fuera de Deska (o si el
+ * SDK no cargó, p. ej. abriendo el build con doble click) usamos un stub en
+ * memoria para que la UI se pueda desarrollar sin el host. El stub NUNCA debe
+ * usarse para la demo: no hay persistencia ni acciones MCP.
+ */
+
+export type PanelPlace = 'panel' | 'extras' | 'connector'
+
+export interface DeskaInit {
+  panel: { id: string; name: string; version: string | null; dev: boolean }
+  place: PanelPlace
+  theme: { mode: 'dark' | 'light'; tokens: Record<string, string> }
+  visibility: { visible: boolean; idle: boolean }
+  permissions: string[]
+  declined: string[]
+  locale: string
+  frames: { panel: number; extras: number }
+  agent?: { tasks: 0 | 1 }
+}
+
+export interface AgentActionCall {
+  callId: string
+  action: string
+  input: unknown
+}
+
+export interface DeskaBridge {
+  ready(): Promise<DeskaInit>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  on(name: string, fn: (payload: any) => void): () => void
+  storage: {
+    get<T = unknown>(key: string): Promise<T | null>
+    set(key: string, value: unknown): Promise<boolean>
+    remove(key: string): Promise<boolean>
+  }
+  setTitle(title: string): Promise<boolean>
+  notify?(options: { title: string; body?: string }): Promise<boolean>
+  agent?: { respond(callId: string, result: unknown): Promise<boolean> }
+}
+
+declare global {
+  interface Window {
+    deska?: DeskaBridge
+  }
+}
+
+const MOCK_INIT: DeskaInit = {
+  panel: { id: 'mock-local', name: 'VendeTodo', version: null, dev: true },
+  place: 'panel',
+  theme: { mode: 'dark', tokens: {} },
+  visibility: { visible: true, idle: false },
+  permissions: ['agent', 'notify'],
+  declined: [],
+  locale: 'es-AR',
+  frames: { panel: 0, extras: 0 },
+  agent: { tasks: 1 },
+}
+
+/** Stub para desarrollo en navegador. Storage en memoria, sin red. */
+export function createMockBridge(): DeskaBridge {
+  const memory = new Map<string, unknown>()
+  return {
+    ready: async () => MOCK_INIT,
+    on: () => () => {},
+    storage: {
+      get: async <T,>(key: string) => (memory.has(key) ? (memory.get(key) as T) : null),
+      set: async (key: string, value: unknown) => {
+        memory.set(key, value)
+        return true
+      },
+      remove: async (key: string) => memory.delete(key),
+    },
+    setTitle: async () => true,
+    notify: async () => true,
+    agent: { respond: async () => true },
+  }
+}
+
+export function getBridge(): { bridge: DeskaBridge; mock: boolean } {
+  const host = typeof window === 'undefined' ? undefined : window.deska
+  if (host && typeof host.ready === 'function') return { bridge: host, mock: false }
+  return { bridge: createMockBridge(), mock: true }
+}

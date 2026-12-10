@@ -1,0 +1,11 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+
+# pnpm 10 bloquea los scripts de instalación salvo que se autoricen acá.
+# `better-sqlite3` y `sharp` compilan/descargan binarios nativos; sin esto
+# la API falla en runtime con "Could not locate the bindings file".
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+  - sharp

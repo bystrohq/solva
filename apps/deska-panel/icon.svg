@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="VendeTodo">
+  <rect width="64" height="64" rx="14" fill="#ffe14d"/>
+  <path d="M20 40.5V24.5a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v16" stroke="#0b0c0e" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M16 40.5h32l-2.4 4.2a3 3 0 0 1-2.6 1.5H21a3 3 0 0 1-2.6-1.5L16 40.5Z" fill="#0b0c0e"/>
+  <path d="M27 28h10" stroke="#0b0c0e" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="44" cy="20" r="6" fill="#0b0c0e"/>
+  <path d="M41.4 20.2l1.9 1.9 3.4-3.6" stroke="#ffe14d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
