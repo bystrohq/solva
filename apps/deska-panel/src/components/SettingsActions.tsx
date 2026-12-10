@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
-import { DECLARED_ACTIONS, PRODUCT_ACTIONS } from '../lib/constants'
+import { DECLARED_ACTIONS } from '../lib/constants'
 import type { AppState, PanelCommands } from '../lib/model'
 import { comparisonFor } from '../lib/store'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
@@ -9,7 +9,7 @@ import { Button, Chip, cx } from './ui'
 const PANEL_ID = 'vendetodo-room'
 
 /** Input de ejemplo para cada acción declarada, armado con datos de la sala. */
-function exampleInput(action: string, state: AppState): Record<string, string | number> {
+function exampleInput(action: string, state: AppState): Record<string, unknown> {
   const item = state.snapshot.items[0]
   const itemId = item?.id ?? 'itm-sillon'
   const questionId = state.snapshot.questions[0]?.id ?? 'q-1'
@@ -39,6 +39,20 @@ function exampleInput(action: string, state: AppState): Record<string, string | 
       return { itemId, text: '¿Sigue disponible?' }
     case 'stage_answer':
       return { questionId, answer: 'Sí, sigue disponible.' }
+    case 'answer_buyer_question':
+      return { questionId, text: 'Sí, sigue disponible.' }
+    case 'scan_room':
+      return {
+        roomName: state.snapshot.roomName,
+        items: [
+          { name: 'Mesa ratona', condition: 'used', price: 45000, x: 0.1, y: 0.5, w: 0.3, h: 0.2 },
+        ],
+      }
+    case 'price_and_evaluate_item':
+    case 'publish_listing':
+      return { itemId, price: item?.price ?? 0 }
+    case 'delist_item':
+      return { itemId, reason: 'pause' }
     default:
       return {}
   }
@@ -95,27 +109,6 @@ export function SettingsActions({
           </div>
         </div>
       </SettingsPanel>
-
-      <SettingsPanel>
-        <div className="flex items-center gap-2">
-          <span className="mr-auto text-[12px] font-semibold">Propuestas</span>
-          <Chip tone="info">{PRODUCT_ACTIONS.length} en propuesta</Chip>
-        </div>
-        <p className="mt-1 text-[10.5px] leading-snug text-muted">
-          Todavía no figuran en <code>panel.json</code>: esperan el issue{' '}
-          <code>contract-change</code> #3.
-        </p>
-        <ul className="m-0 mt-2 grid list-none grid-cols-2 gap-1.5 p-0">
-          {PRODUCT_ACTIONS.map((action) => (
-            <li
-              key={action.name}
-              className="rounded-[9px] border border-dashed border-line-strong px-2 py-1.5"
-            >
-              <ActionLabel {...action} proposed />
-            </li>
-          ))}
-        </ul>
-      </SettingsPanel>
     </SettingsBlock>
   )
 }
@@ -124,17 +117,15 @@ function ActionLabel({
   name,
   kind,
   hint,
-  proposed,
 }: {
   name: string
   kind: 'read' | 'write'
   hint: string
-  proposed?: boolean
 }) {
   return (
     <>
       <span className="flex items-center gap-1">
-        {proposed ? null : <Check className="size-3 shrink-0 text-good" strokeWidth={3} />}
+        <Check className="size-3 shrink-0 text-good" strokeWidth={3} />
         <code className="min-w-0 flex-1 break-all text-[10px] font-semibold">{name}</code>
         <span className="shrink-0 text-[8.5px] font-semibold uppercase tracking-wide text-muted">
           {kind}

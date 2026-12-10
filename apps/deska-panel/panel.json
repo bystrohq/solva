@@ -348,6 +348,369 @@
             "answer"
           ]
         }
+      },
+      {
+        "name": "scan_room",
+        "kind": "write",
+        "description": "Recibe los objetos detectados en una foto del cuarto y los carga en el panel como borradores para confirmar.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "roomId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "roomName": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "imageUrl": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 24,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 10,
+                    "enum": [
+                      "new",
+                      "used"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "w": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "h": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "name",
+                  "x",
+                  "y",
+                  "w",
+                  "h"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "price_and_evaluate_item",
+        "kind": "read",
+        "description": "Calcula el neto del ítem en Mercado Libre y mano a mano con las tablas de costos del contrato, y recomienda el canal.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "price": {
+              "type": "number",
+              "minimum": 0
+            },
+            "costBasis": {
+              "type": "number",
+              "minimum": 0
+            },
+            "size": {
+              "type": "string",
+              "maxLength": 10,
+              "enum": [
+                "small",
+                "medium",
+                "large"
+              ]
+            },
+            "channel": {
+              "type": "string",
+              "maxLength": 4,
+              "enum": [
+                "ml",
+                "fb",
+                "wa"
+              ]
+            }
+          },
+          "required": [
+            "itemId",
+            "price"
+          ]
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "currency": {
+              "type": "string",
+              "maxLength": 3
+            },
+            "suggestedPrice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "netMl": {
+              "type": "number"
+            },
+            "netDirect": {
+              "type": "number"
+            },
+            "totalFeesMl": {
+              "type": "number",
+              "minimum": 0
+            },
+            "recommendation": {
+              "type": "string",
+              "maxLength": 20,
+              "enum": [
+                "mercado_libre",
+                "mano_a_mano"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "itemId",
+            "currency",
+            "suggestedPrice",
+            "netMl",
+            "netDirect",
+            "totalFeesMl",
+            "recommendation",
+            "summary"
+          ]
+        }
+      },
+      {
+        "name": "publish_listing",
+        "kind": "write",
+        "description": "Publica un ítem en Mercado Libre desde el panel. En modo carpeta queda marcado como listo y el agente completa la publicación.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "price": {
+              "type": "number",
+              "minimum": 0
+            },
+            "categoryId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "siteId": {
+              "type": "string",
+              "maxLength": 3,
+              "enum": [
+                "MLA",
+                "MLM",
+                "MLC"
+              ]
+            }
+          },
+          "required": [
+            "itemId",
+            "price"
+          ]
+        }
+      },
+      {
+        "name": "list_inventory_status",
+        "kind": "read",
+        "description": "Devuelve el inventario con su etapa de venta, el neto en cada canal y la recomendación, para que otro agente decida.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "roomId": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "roomId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "roomName": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "stage": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "price": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "netMl": {
+                    "type": "number"
+                  },
+                  "netDirect": {
+                    "type": "number"
+                  },
+                  "recommendation": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "enum": [
+                      "mercado_libre",
+                      "mano_a_mano"
+                    ]
+                  },
+                  "mlItemId": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "stage",
+                  "price",
+                  "netMl",
+                  "netDirect",
+                  "recommendation"
+                ]
+              }
+            },
+            "pendingQuestions": {
+              "type": "number",
+              "minimum": 0
+            },
+            "published": {
+              "type": "number",
+              "minimum": 0
+            },
+            "sold": {
+              "type": "number",
+              "minimum": 0
+            },
+            "updatedAt": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "required": [
+            "roomId",
+            "roomName",
+            "items",
+            "pendingQuestions",
+            "published",
+            "sold",
+            "updatedAt"
+          ]
+        }
+      },
+      {
+        "name": "answer_buyer_question",
+        "kind": "write",
+        "description": "Prepara o envía una respuesta a un comprador. Aplica el filtro anti-ban antes de tocar Mercado Libre.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "questionId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "autoSend": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "questionId",
+            "text"
+          ]
+        }
+      },
+      {
+        "name": "delist_item",
+        "kind": "write",
+        "description": "Pausa o cierra la publicación de un ítem en Mercado Libre y lo marca vendido o despublicado en el panel.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "itemId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 16,
+              "enum": [
+                "pause",
+                "sold_elsewhere",
+                "sold",
+                "error"
+              ]
+            }
+          },
+          "required": [
+            "itemId",
+            "reason"
+          ]
+        }
       }
     ]
   }
