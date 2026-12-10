@@ -1,6 +1,6 @@
 /**
- * Variables de entorno validadas. Falla al arrancar, no en medio de una request.
- * Todas tienen default para que `pnpm dev` funcione sin `.env` (modo demo).
+ * Validated environment configuration.
+ * Defaults keep local/demo/test execution working without a `.env` file.
  */
 import { z } from 'zod'
 import { CountrySiteSchema } from '@vendetodo/shared'
@@ -8,28 +8,53 @@ import { CountrySiteSchema } from '@vendetodo/shared'
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3456),
-  /** `*` en dev: el panel de Deska corre con origen opaco (`Origin: null`). */
+  PUBLIC_BASE_URL: z.string().default('http://127.0.0.1:3456'),
+  /** `*` in dev/Deska because Deska panel runs with opaque origin (`Origin: null`). */
   CORS_ORIGIN: z.string().default('*'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   DATABASE_PATH: z.string().default('.deska-local/vendetodo.db'),
+  CROPS_DIR: z.string().default('.deska-local/crops'),
 
   ML_CLIENT_ID: z.string().default(''),
   ML_CLIENT_SECRET: z.string().default(''),
   ML_SITE_ID: CountrySiteSchema.default('MLA'),
   ML_REDIRECT_URI: z.string().default('http://localhost:3456/api/ml/callback'),
+  ML_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(8000),
+  ML_ORDERS_POLL_INTERVAL_MS: z.coerce.number().int().min(5000).max(600_000).default(30_000),
 
-  /** 32 bytes en base64 o hex. Vacío = OAuth deshabilitado (modo demo). */
+  /** 32 bytes in base64 or hex. Empty disables OAuth persistence (demo mode). */
   TOKEN_ENCRYPTION_KEY: z.string().default(''),
 
   LLM_PROVIDER: z.enum(['google', 'openai']).default('google'),
   LLM_MODEL: z.string().default('gemini-2.5-flash'),
   LLM_API_KEY: z.string().default(''),
-  SEARCH_PROVIDER: z.string().default('tavily'),
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().default(''),
+  OPENAI_API_KEY: z.string().default(''),
+
+  SEARCH_PROVIDER: z.enum(['tavily', 'serpapi']).default('tavily'),
   SEARCH_API_KEY: z.string().default(''),
+  TAVILY_API_KEY: z.string().default(''),
+  SERPAPI_API_KEY: z.string().default(''),
 })
 
 export type Env = z.infer<typeof EnvSchema>
 
-export const env: Env = EnvSchema.parse(process.env)
+export function parseEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+  return EnvSchema.parse(raw)
+}
+
+export const env: Env = parseEnv()
+
+export function getEffectiveLlmApiKey(config: Env = env): string {
+  if (config.LLM_API_KEY) return config.LLM_API_KEY
+  if (config.LLM_PROVIDER === 'google') return config.GOOGLE_GENERATIVE_AI_API_KEY
+  return config.OPENAI_API_KEY
+}
+
+export function getEffectiveSearchApiKey(config: Env = env): string {
+  if (config.SEARCH_API_KEY) return config.SEARCH_API_KEY
+  if (config.SEARCH_PROVIDER === 'serpapi') return config.SERPAPI_API_KEY
+  return config.TAVILY_API_KEY
+}
 
 export const isDemo = !env.ML_CLIENT_ID || !env.ML_CLIENT_SECRET

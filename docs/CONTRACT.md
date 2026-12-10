@@ -55,15 +55,19 @@ El panel detecta el modo con un `GET /health` de 1,2 s de timeout y lo muestra e
 | `GET` | `/health` | ✅ | Salud + versión de contrato + estado ML. |
 | `GET` | `/api/state` | ✅ | Snapshot que dibuja el panel. |
 | `GET` | `/api/events` | ✅ | Stream SSE. |
-| `POST` | `/api/scan-room` | ⬜ | Foto → objetos detectados. |
-| `POST` | `/api/items/:id/evaluate` | ⬜ | Tasación con comparables y costos. |
-| `GET` | `/api/ml/auth` | ⬜ | Inicia OAuth 2.0 + PKCE. |
-| `GET` | `/api/ml/callback` | ⬜ | Código → tokens cifrados. |
-| `POST` | `/api/items/:id/publish` | ⬜ | Publica en ML. |
-| `POST` | `/api/items/:id/delist` | ⬜ | Pausa/cierra la publicación. |
-| `POST` | `/api/items/:id/link-ml` | ⬜ | Vincula un ítem ya publicado. |
-| `POST` | `/api/questions/:id/reply` | ✅ | Responde con filtro anti-ban. |
-| `POST` | `/api/dev/simulate-question` | ✅ | Simula pregunta entrante (demo). |
+| `GET` | `/api/crops/:filename` | ✅ | Sirve recortes reales generados con `sharp` (aditivo). |
+| `POST` | `/api/scan-room` | ✅ | Foto → objetos detectados + recortes reales con `sharp`. |
+| `POST` | `/api/items/:id/evaluate` | ✅ | Tasación con comparables web, neto real, canal recomendado y kit FB/WA. |
+| `GET` | `/api/ml/auth` | ✅ | Inicia OAuth 2.0 + PKCE (S256). |
+| `GET` | `/api/ml/callback` | ✅ | Código → tokens cifrados con AES-256-GCM. |
+| `POST` | `/api/ml/webhook` | ✅ | Webhook ML (`questions`, `orders_v2`) con deduplicación (aditivo). |
+| `POST` | `/api/items/:id/publish` | ✅ | Publica en ML (upload foto, atributos requeridos, `POST /items`). |
+| `POST` | `/api/items/:id/delist` | ✅ | Pausa/cierra la publicación (`PUT /items/{ID}`). |
+| `POST` | `/api/items/:id/link-ml` | ✅ | Vincula un ítem ya publicado. |
+| `PUT` | `/api/policy` | ✅ | Configura política de negociación (`floorPrice`, `targetPrice`, `autoReply`, tono) (aditivo). |
+| `POST` | `/api/questions/:id/negotiate` | ✅ | Genera borrador o auto-responde con agente negociador + guardrails (aditivo). |
+| `POST` | `/api/questions/:id/reply` | ✅ | Responde con filtro anti-ban y guardrails deterministas. |
+| `POST` | `/api/dev/simulate-question` | ✅ | Simula pregunta entrante (demo/test). |
 
 ✅ implementado · ⬜ pendiente (Orquestador 2)
 
@@ -249,6 +253,12 @@ Definidas en `packages/shared/src/deska-actions.ts` y espejadas en `apps/deska-p
 | `set_negotiation_policy` | write | Piso, objetivo, descuento máximo, auto-reply, tono. |
 | `push_question` | write | Agrega una pregunta a la bandeja. |
 | `stage_answer` | write | Prepara una respuesta; bloquea si hay contacto. |
+| `scan_room` | write | Carga los objetos detectados de una foto como borradores (aditivo, issue #3). |
+| `price_and_evaluate_item` | read | Calcula neto ML vs mano a mano y recomienda canal (aditivo, issue #3). |
+| `publish_listing` | write | Publica un ítem en Mercado Libre desde el panel (aditivo, issue #3). |
+| `list_inventory_status` | read | Devuelve inventario, etapas y recomendación de canal (aditivo, issue #3). |
+| `answer_buyer_question` | write | Prepara o envía una respuesta aplicando filtro anti-ban (aditivo, issue #3). |
+| `delist_item` | write | Pausa o cierra publicación y marca vendido/despublicado (aditivo, issue #3). |
 
 **Respuestas.** Un `write` devuelve exactamente `{ ok: boolean, revision?: string, error?: "invalid"|"conflict"|"not_found"|"failed" }`. Nada más: el agente nunca ve texto del panel en un write. Un `read` devuelve lo que declara su `output`.
 

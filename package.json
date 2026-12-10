@@ -14,6 +14,7 @@
     "build": "pnpm --filter @vendetodo/shared build && pnpm --filter @vendetodo/server build && pnpm --filter @vendetodo/panel build",
     "typecheck": "pnpm --filter @vendetodo/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:smoke": "pnpm --filter @vendetodo/server test:smoke",
     "dev:server": "pnpm --filter @vendetodo/shared build && pnpm --filter @vendetodo/server dev",
     "dev:panel": "pnpm --filter @vendetodo/panel dev",
     "build:panel": "pnpm --filter @vendetodo/panel build",
