@@ -86,22 +86,36 @@
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
-  height: 100%;
-}
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 
-body {
-  margin: 0;
-  overflow: hidden;
-  background: var(--vt-paper);
-  color: var(--vt-ink);
-  font-family: var(--vt-sans);
-  font-size: 13px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--vt-paper);
+    color: var(--vt-ink);
+    font-family: var(--vt-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
 }
 
 ::selection {
@@ -133,18 +147,6 @@ body {
 :focus-visible {
   outline: 2px solid var(--vt-ink);
   outline-offset: 2px;
-}
-
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
-
-button {
-  cursor: pointer;
 }
 
 /* Fondo del panel: papel con un rayado muy sutil, como una libreta. */

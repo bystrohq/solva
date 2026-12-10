@@ -1,7 +1,7 @@
 import { Camera, Check, ImagePlus, MessageSquare, Sparkles, X } from 'lucide-react'
 import { useRef } from 'react'
 import type { ItemSize } from '@vendetodo/shared'
-import { Chip, EmptyState, ItemThumb, MoneyInput, Segmented, TextInput } from '../components/ui'
+import { Chip, CropImage, EmptyState, ItemThumb, MoneyInput, Segmented, TextInput } from '../components/ui'
 import { SIZE_LABEL, SIZE_OPTIONS, SITE_OPTIONS } from '../lib/constants'
 import { money } from '../lib/format'
 import { activeItem, priceOf } from '../lib/model'
@@ -39,7 +39,7 @@ export default function RoomView() {
           </div>
         </div>
 
-        <div className="relative min-h-[220px] flex-1 overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
+        <div className="relative min-h-[160px] flex-1 overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
           {state.photo ? (
             <>
               <img
@@ -139,19 +139,30 @@ export default function RoomView() {
           <span className="ml-auto text-[10px] text-faint">{state.snapshot.items.length} objetos</span>
         </div>
 
-        <div className="scroll-x flex gap-1.5 pb-1">
+        <div className="scroll-x flex h-[118px] shrink-0 gap-1.5 pb-0.5">
           {state.snapshot.items.map((candidate) => (
             <button
               key={candidate.id}
               type="button"
               onClick={() => commands.selectItem(candidate.id)}
-              className={`flex w-[104px] shrink-0 flex-col gap-1 rounded-[10px] border p-1.5 text-left ${
+              className={`flex w-[86px] shrink-0 flex-col gap-1 rounded-[10px] border p-1.5 text-left ${
                 candidate.id === item?.id
                   ? 'border-ink bg-card'
                   : 'border-line bg-card/60 hover:border-line-strong'
               }`}
             >
-              <ItemThumb photo={state.photo} bbox={candidate.bbox} size="lg" className="w-full" />
+              {state.photo ? (
+                <CropImage
+                  photo={state.photo}
+                  bbox={candidate.bbox}
+                  mode="square"
+                  className="w-full rounded-[6px]"
+                />
+              ) : (
+                <div className="grid aspect-square w-full place-items-center rounded-[6px] bg-paper-2 text-faint">
+                  <ImagePlus className="size-4" />
+                </div>
+              )}
               <span className="truncate text-[10.5px] font-semibold leading-tight">
                 {candidate.name}
               </span>
@@ -310,7 +321,11 @@ export default function RoomView() {
             <div className="rounded-[14px] border border-line bg-card px-3 py-2.5">
               <div className="flex items-center gap-2 text-[11px] text-muted">
                 <MessageSquare className="size-3.5" />
-                {pending === 0 ? 'Sin preguntas pendientes' : `${pending} preguntas esperando`}
+                {pending === 0
+                  ? 'Sin preguntas pendientes'
+                  : pending === 1
+                    ? '1 pregunta esperando'
+                    : `${pending} preguntas esperando`}
                 <button
                   type="button"
                   onClick={() => commands.setTab('inbox')}
