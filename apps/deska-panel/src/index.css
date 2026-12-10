@@ -1,19 +1,89 @@
 @import 'tailwindcss';
 
-/* Paleta del panel. Tailwind v4 genera utilidades desde `@theme`
-   (bg-ink, text-muted, border-line, etc.). */
-@theme {
-  --color-ink: #08090b;
-  --color-surface: #12141a;
-  --color-surface-2: #191c23;
-  --color-line: #262a33;
-  --color-text: #f2f3f5;
-  --color-muted: #9aa1ad;
-  --color-accent: #ffe14d;
-  --color-good: #3ddc97;
-  --color-bad: #ff6b6b;
-  --color-info: #7aa7ff;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+/* ---------------------------------------------------------------------------
+   VendeTodo · sistema de diseño "editorial de barrio"
+   Papel cálido, tinta, un amarillo de resaltador y números grandes.
+   El panel respeta el tema de Deska: `data-theme="light|dark"` en <html>.
+   Los tokens son variables CSS para poder cambiar de tema en caliente.
+--------------------------------------------------------------------------- */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --vt-paper: #f5f1e7;
+  --vt-paper-2: #ece6d8;
+  --vt-card: #fffdf7;
+  --vt-line: #e2d9c6;
+  --vt-line-strong: #cfc3ab;
+  --vt-ink: #1a1710;
+  --vt-muted: #6f6656;
+  --vt-faint: #a29782;
+  --vt-accent: #ffd63d;
+  --vt-accent-soft: #fff1b8;
+  --vt-accent-ink: #1a1710;
+  --vt-good: #0f7a54;
+  --vt-good-soft: #d9f0e5;
+  --vt-bad: #b23c25;
+  --vt-bad-soft: #f8e1da;
+  --vt-info: #2b57b8;
+  --vt-info-soft: #e0e8fb;
+  --vt-shadow: 0 1px 2px rgb(26 23 16 / 0.05), 0 10px 30px -18px rgb(26 23 16 / 0.35);
+  --vt-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --vt-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --vt-grain: radial-gradient(60% 45% at 12% 0%, rgb(255 214 61 / 0.14), transparent 70%),
+    radial-gradient(50% 40% at 100% 100%, rgb(15 122 84 / 0.06), transparent 70%);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --vt-paper: #0c0d10;
+  --vt-paper-2: #12141a;
+  --vt-card: #15171d;
+  --vt-line: #272b34;
+  --vt-line-strong: #3a3f4b;
+  --vt-ink: #f4f1e8;
+  --vt-muted: #a59d8d;
+  --vt-faint: #6f6a5f;
+  --vt-accent: #ffd84a;
+  --vt-accent-soft: #3b3312;
+  --vt-accent-ink: #14120b;
+  --vt-good: #43d69b;
+  --vt-good-soft: #12281f;
+  --vt-bad: #ff8066;
+  --vt-bad-soft: #2e1713;
+  --vt-info: #8fb3ff;
+  --vt-info-soft: #141d33;
+  --vt-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -24px rgb(0 0 0 / 0.8);
+  --vt-grain: radial-gradient(60% 45% at 12% 0%, rgb(255 216 74 / 0.07), transparent 70%),
+    radial-gradient(50% 40% at 100% 100%, rgb(67 214 155 / 0.05), transparent 70%);
+}
+
+@theme inline {
+  --color-paper: var(--vt-paper);
+  --color-paper-2: var(--vt-paper-2);
+  --color-card: var(--vt-card);
+  --color-line: var(--vt-line);
+  --color-line-strong: var(--vt-line-strong);
+  --color-ink: var(--vt-ink);
+  --color-muted: var(--vt-muted);
+  --color-faint: var(--vt-faint);
+  --color-accent: var(--vt-accent);
+  --color-accent-soft: var(--vt-accent-soft);
+  --color-accent-ink: var(--vt-accent-ink);
+  --color-good: var(--vt-good);
+  --color-good-soft: var(--vt-good-soft);
+  --color-bad: var(--vt-bad);
+  --color-bad-soft: var(--vt-bad-soft);
+  --color-info: var(--vt-info);
+  --color-info-soft: var(--vt-info-soft);
+  --font-sans: var(--vt-sans);
+  --font-display: var(--vt-display);
+  --shadow-panel: var(--vt-shadow);
+  --radius-card: 14px;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 html,
@@ -24,39 +94,178 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-ink);
-  color: var(--color-text);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  background: var(--vt-paper);
+  color: var(--vt-ink);
+  font-family: var(--vt-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Deska monta el panel en un frame opaco: no hay localStorage ni cookies. */
 ::selection {
-  background: var(--color-accent);
-  color: var(--color-ink);
+  background: var(--vt-accent);
+  color: var(--vt-accent-ink);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
+  scrollbar-color: var(--vt-line-strong) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 
 *::-webkit-scrollbar-thumb {
-  background: var(--color-line);
+  background: var(--vt-line-strong);
+  border: 2px solid transparent;
   border-radius: 999px;
+  background-clip: content-box;
 }
 
-/* Fondo del panel: grilla sutil, se ve bien en el canvas de Deska. */
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--vt-ink);
+  outline-offset: 2px;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Fondo del panel: papel con un rayado muy sutil, como una libreta. */
 .panel-bg {
-  background-image:
-    radial-gradient(70% 50% at 15% 0%, rgba(255, 225, 77, 0.06), transparent 70%),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.018), transparent 30%);
+  background-image: var(--vt-grain);
+}
+
+.paper-grid {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--vt-line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--vt-line) 55%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.hairline {
+  border-color: var(--vt-line);
+}
+
+.display {
+  font-family: var(--vt-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+}
+
+.label {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--vt-muted);
+}
+
+.scroll-y {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* Franja de "recomendación": el borde de resaltador que se usa en toda la UI. */
+.highlight-edge {
+  position: relative;
+}
+.highlight-edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--vt-accent);
+}
+
+.dashed-frame {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--vt-line) 80%, transparent) 0 8px,
+    transparent 8px 16px
+  );
+}
+
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: vt-rise 0.22s ease-out both;
+}
+
+@keyframes vt-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.live-dot {
+  animation: vt-pulse-dot 2.4s ease-in-out infinite;
+}
+
+@keyframes vt-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.scanning {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--vt-accent) 28%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: vt-shimmer 1.6s linear infinite;
+}
+
+/* Foco de edición de bounding boxes */
+.box-handle {
+  box-shadow: 0 0 0 1px var(--vt-accent-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

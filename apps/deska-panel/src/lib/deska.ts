@@ -5,14 +5,23 @@
  * SDK no cargó, p. ej. abriendo el build con doble click) usamos un stub en
  * memoria para que la UI se pueda desarrollar sin el host. El stub NUNCA debe
  * usarse para la demo: no hay persistencia ni acciones MCP.
+ *
+ * Regla del SDK: `deska.on('agent.action', ...)` se registra ANTES de
+ * `deska.ready()`; Deska puede haber arrancado la página sólo para responder
+ * una llamada que ya está esperando (`place: 'connector'`).
  */
 
 export type PanelPlace = 'panel' | 'extras' | 'connector'
 
+export interface DeskaTheme {
+  mode: 'dark' | 'light'
+  tokens: Record<string, string>
+}
+
 export interface DeskaInit {
   panel: { id: string; name: string; version: string | null; dev: boolean }
   place: PanelPlace
-  theme: { mode: 'dark' | 'light'; tokens: Record<string, string> }
+  theme: DeskaTheme
   visibility: { visible: boolean; idle: boolean }
   permissions: string[]
   declined: string[]
@@ -35,9 +44,11 @@ export interface DeskaBridge {
     get<T = unknown>(key: string): Promise<T | null>
     set(key: string, value: unknown): Promise<boolean>
     remove(key: string): Promise<boolean>
+    keys?(): Promise<string[]>
   }
   setTitle(title: string): Promise<boolean>
   notify?(options: { title: string; body?: string }): Promise<boolean>
+  clipboard?: { write(text: string): Promise<boolean> }
   agent?: { respond(callId: string, result: unknown): Promise<boolean> }
 }
 
@@ -47,10 +58,10 @@ declare global {
   }
 }
 
-const MOCK_INIT: DeskaInit = {
+export const MOCK_INIT: DeskaInit = {
   panel: { id: 'mock-local', name: 'VendeTodo', version: null, dev: true },
   place: 'panel',
-  theme: { mode: 'dark', tokens: {} },
+  theme: { mode: 'light', tokens: {} },
   visibility: { visible: true, idle: false },
   permissions: ['agent', 'notify'],
   declined: [],
@@ -72,9 +83,20 @@ export function createMockBridge(): DeskaBridge {
         return true
       },
       remove: async (key: string) => memory.delete(key),
+      keys: async () => [...memory.keys()],
     },
     setTitle: async () => true,
-    notify: async () => true,
+    notify: async () => false,
+    clipboard: {
+      write: async (text: string) => {
+        try {
+          await navigator.clipboard.writeText(text)
+          return true
+        } catch {
+          return false
+        }
+      },
+    },
     agent: { respond: async () => true },
   }
 }
@@ -83,4 +105,21 @@ export function getBridge(): { bridge: DeskaBridge; mock: boolean } {
   const host = typeof window === 'undefined' ? undefined : window.deska
   if (host && typeof host.ready === 'function') return { bridge: host, mock: false }
   return { bridge: createMockBridge(), mock: true }
+}
+
+/** `ready()` que no cuelga para siempre fuera de Deska. */
+export function readyWithTimeout(bridge: DeskaBridge, timeoutMs = 2_500): Promise<DeskaInit> {
+  return new Promise<DeskaInit>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('deska.ready() timeout')), timeoutMs)
+    bridge.ready().then(
+      (init) => {
+        clearTimeout(timer)
+        resolve(init)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      },
+    )
+  })
 }
