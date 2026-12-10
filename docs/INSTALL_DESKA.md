@@ -26,8 +26,8 @@ pnpm check:panel     # lo revisa con las reglas de Deska
 Salió bien si los dos últimos terminan con líneas como estas:
 
 ```
-[panel] dist listo para Deska: panel.json (10 KB), index.html (1 KB), 6 agent.actions, id "vendetodo-room"
-[check:panel] OK — id "vendetodo-room" · sdk 8 · 6 acciones · permissions [agent, notify]
+[panel] dist listo para Deska: panel.json (19 KB), index.html (1 KB), 12 agent.actions, id "vendetodo-room"
+[check:panel] OK — id "vendetodo-room" · sdk 8 · 12 acciones · permissions [agent, notify]
 ```
 
 ## 2. Los dos modos
@@ -39,7 +39,7 @@ red**. Por eso el panel se puede abrir de dos formas, y cada una sirve para algo
 | --- | --- | --- |
 | Qué abrís | `http://localhost:5173` | La carpeta `apps/deska-panel/dist` |
 | Red y servidor | Sí (REST + eventos en vivo) | **No** |
-| Acciones MCP para agentes | **No** (no se lee `panel.json`) | Sí, las 6 |
+| Acciones MCP para agentes | **No** (no se lee `panel.json`) | Sí, las 12 |
 | Dónde viven los datos | En el servidor | En `deska.storage` |
 | Sirve para | Mostrar el flujo completo con backend | Que un agente maneje el panel |
 
@@ -84,7 +84,7 @@ Adentro de `dist` tiene que haber: `panel.json`, `index.html`, `icon.svg`,
 
 Cuando cambie el código, volvé a correr `pnpm build:panel`: Deska recarga el panel solo.
 
-## 4. Probar las 6 acciones
+## 4. Probar las 12 acciones
 
 En la página del panel cargado, Deska muestra **Try an action**. Elegí la acción, pegá el
 input y ejecutala. Hacelo **en este orden** y partiendo de los datos de ejemplo.
@@ -98,9 +98,16 @@ input y ejecutala. Hacelo **en este orden** y partiendo de los datos de ejemplo.
 | 5 | `push_question` | `{"itemId":"itm-sillon","questionId":"q-prueba","text":"¿Aceptás $250.000?"}` | `{"ok":true,"revision":"question-q-prueba"}`. Aparece en la **Bandeja**. |
 | 6 | `stage_answer` | `{"questionId":"q-1","answer":"Te dejo mi número 11 5555 1234"}` | `{"ok":false,"error":"invalid"}`. La pregunta `q-1` queda **bloqueada**. |
 | 7 | `stage_answer` | `{"questionId":"q-1","answer":"Sí, hacemos envíos a Córdoba."}` | `{"ok":true,"revision":"answer-draft-q-1"}`. Queda como borrador para que la apruebes. |
+| 8 | `price_and_evaluate_item` | `{"itemId":"itm-sillon","price":320000}` | JSON con `netMl: 245200`, `netDirect: 294400`, `totalFeesMl: 73300` y `recommendation: "mano_a_mano"`. |
+| 9 | `list_inventory_status` | `{}` | JSON con los 4 ítems, su `stage`, `netMl`, `netDirect` y `recommendation`. |
+| 10 | `publish_listing` | `{"itemId":"itm-cafetera","price":90000}` | `{"ok":true,"revision":"publish-MLA…"}`. La cafetera queda publicada. |
+| 11 | `answer_buyer_question` | `{"questionId":"q-1","text":"Sí, hacemos envíos a Córdoba."}` | `{"ok":true,"revision":"answer-draft-q-1"}`. Deja borrador; no envía. |
+| 12 | `delist_item` | `{"itemId":"itm-bici","reason":"pause"}` | `{"ok":true,"revision":"delist-pause-itm-bici"}`. La bicicleta queda pausada. |
+| 13 | `scan_room` | `{"roomName":"Prueba","items":[{"name":"Mesa ratona","condition":"used","price":45000,"x":0.1,"y":0.5,"w":0.3,"h":0.2}]}` | `{"ok":true,"revision":"scan-1-…"}`. Reemplaza la sala con el objeto recibido. |
 
 El paso 6 es el filtro anti-ban: Mercado Libre sanciona a quien saca la conversación del
-sitio, así que el panel bloquea teléfonos, emails, links, WhatsApp y redes sociales.
+sitio, así que el panel bloquea teléfonos, emails, links, WhatsApp y redes sociales. La
+acción `answer_buyer_question` aplica exactamente el mismo filtro.
 
 Las acciones que escriben sólo responden `ok` y `revision`, o `ok: false` con un `error`:
 
@@ -120,38 +127,30 @@ nunca devuelve los datos de ejemplo.
 **Para volver a los datos de ejemplo** (si no subiste una foto propia): **Ajustes →
 Mercado Libre**, tocá **México** y después **Argentina**.
 
-## 5. Las 6 acciones de producto (todavía no declaradas)
+## 5. Verbos de producto
 
-El código del panel ya sabe atender otras seis acciones, pensadas como verbos de
-producto. **Todavía no están declaradas** en `packages/shared` ni en `panel.json`, así que
-hoy no aparecen en **Try an action** y ningún agente puede llamarlas desde Deska: Deska
-sólo entrega las acciones que el manifiesto declara.
+Las 6 acciones de producto ya están declaradas en `panel.json` (issue #3, mergeado con el
+contrato v1). Son aditivas: no reemplazan a las otras seis.
 
-| Acción | Tipo | Qué hará | Input de ejemplo |
-| --- | --- | --- | --- |
-| `scan_room` | write | Carga los objetos detectados en una foto. | `{"items":[{"name":"Mesa ratona","x":0.1,"y":0.5,"w":0.3,"h":0.2}]}` |
-| `price_and_evaluate_item` | read | Calcula el neto por canal y recomienda uno. | `{"itemId":"itm-sillon","price":320000}` |
-| `publish_listing` | write | Publica el ítem (simulado). No publica vendidos ni dados de baja. | `{"itemId":"itm-cafetera","price":90000}` |
-| `list_inventory_status` | read | Inventario con etapa, neto y canal. | `{}` |
-| `answer_buyer_question` | write | Deja un borrador, con el mismo anti-ban. | `{"questionId":"q-1","text":"Sí, sigue disponible."}` |
-| `delist_item` | write | `pause` pausa, `sold` y `sold_elsewhere` marcan vendido, `error` marca error. | `{"itemId":"itm-bici","reason":"pause"}` |
+| Acción | Qué hace |
+| --- | --- |
+| `scan_room` | Recibe objetos detectados y los carga como borradores. Reemplaza la sala y limpia las preguntas anteriores. |
+| `price_and_evaluate_item` | Calcula neto ML y mano a mano con la tabla del contrato. No cambia el estado. |
+| `publish_listing` | Publica en modo real o simula en modo carpeta. No publica ítems vendidos ni dados de baja. |
+| `list_inventory_status` | Devuelve etapa, precio, netos y recomendación por ítem. |
+| `answer_buyer_question` | Deja un borrador con anti-ban. Con `"autoSend": true` sólo envía si el **Piloto automático** está prendido. |
+| `delist_item` | `pause` pausa, `sold` y `sold_elsewhere` marcan vendido, `error` marca error. |
 
-`answer_buyer_question` con `"autoSend": true` sólo envía si vos prendiste **Piloto
-automático** en Ajustes. Si no, queda como borrador.
-
-Las atiende el mismo puente que las otras seis
-(`runAgentAction`, en `apps/deska-panel/src/lib/actions.ts`). Para habilitarlas falta
-aprobar el [issue #3](https://github.com/bystrohq/vendetodo/issues/3) (`contract-change`).
-Cuando se agreguen a `packages/shared`:
+Las 12 las atiende el mismo puente (`runAgentAction`, en
+`apps/deska-panel/src/lib/actions.ts`). `panel.json` no se edita a mano en el bloque
+`agent`: lo genera `sync:actions` desde `packages/shared`; `check:actions` avisa si quedó
+desactualizado. Después de cualquier cambio en shared:
 
 ```bash
-pnpm --filter @vendetodo/panel sync:actions   # copia las acciones a panel.json
+pnpm --filter @vendetodo/panel sync:actions
 pnpm build:panel
 pnpm check:panel
 ```
-
-`panel.json` no se edita a mano en el bloque `agent`: lo genera `sync:actions`.
-`pnpm --filter @vendetodo/panel check:actions` avisa si quedó desactualizado.
 
 ## 6. Que lo use otro agente
 
@@ -191,7 +190,7 @@ Prompt de ejemplo:
 - [ ] `pnpm typecheck && pnpm test` sin errores.
 - [ ] `pnpm build:panel && pnpm check:panel` sin errores.
 - [ ] Modo B: **Load a folder** sobre `dist` abre el panel con datos.
-- [ ] Las 6 acciones de la sección 4 probadas, con el panel abierto.
+- [ ] Las 12 acciones de la sección 4 probadas, con el panel abierto.
 - [ ] `read_state` probado también con el panel cerrado.
 - [ ] Anti-ban: la respuesta con teléfono devuelve `invalid` y la pregunta queda bloqueada.
 - [ ] Sin secretos en el paquete. En PowerShell, este comando no debe imprimir nada:

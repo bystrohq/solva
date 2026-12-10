@@ -92,8 +92,8 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 3. Tocá **Marcar vendido** en la bici y confirmá. “Se despublica y sale del inventario
    activo.”
 3. Cambiá al panel cargado como **carpeta** (sin red) en Deska.
-4. “Y todo esto es un panel de Deska: tiene su propio MCP con seis acciones declaradas.
-   Cualquier agente puede leer el inventario, aplicar una tasación o preparar una respuesta
+4. “Y todo esto es un panel de Deska: tiene su propio MCP con doce acciones declaradas.
+   Cualquier agente puede leer el inventario, tasar, publicar o preparar una respuesta
    aunque el panel esté cerrado.”
 5. Cierre:
 
@@ -136,5 +136,5 @@ pnpm build:panel && pnpm check:panel     # si hay que rearmar dist en vivo
   (regla de Deska: `agent` y `network` son excluyentes para siempre).
 - `docs/INSTALL_DESKA.md`: cómo se carga, cómo se invoca cada acción y cómo se prueba
   el anti-ban con *Try an action*.
-- Issue `contract-change` #3: las 6 acciones de producto propuestas como adición al
-  contrato, con sus schemas listos.
+- Issue `contract-change` #3: las 6 acciones de producto, ya declaradas en `panel.json`
+  con sus schemas y verificables desde *Try an action*.

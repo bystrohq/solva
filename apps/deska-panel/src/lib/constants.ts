@@ -167,7 +167,7 @@ export const QUESTION_POOL: { text: string; askers: string[] }[] = [
 
 export const DEMO_SELLER = 'VENDETODO.DEMO'
 
-/** Acciones que hoy declara `panel.json` (contrato v1). */
+/** Las 12 acciones que declara `panel.json` (contrato v1 + verbos de producto). */
 export const DECLARED_ACTIONS: { name: string; kind: 'read' | 'write'; hint: string }[] = [
   { name: 'read_state', kind: 'read', hint: 'Lee sala, ítems, preguntas y ML.' },
   { name: 'focus_item', kind: 'write', hint: 'Selecciona un ítem en el panel.' },
@@ -175,10 +175,6 @@ export const DECLARED_ACTIONS: { name: string; kind: 'read' | 'write'; hint: str
   { name: 'set_negotiation_policy', kind: 'write', hint: 'Piso, objetivo, descuento y tono.' },
   { name: 'push_question', kind: 'write', hint: 'Agrega una pregunta a la bandeja.' },
   { name: 'stage_answer', kind: 'write', hint: 'Prepara respuesta con anti-ban.' },
-]
-
-/** Verbos de producto pedidos por el brief; esperan el issue #3. */
-export const PRODUCT_ACTIONS: { name: string; kind: 'read' | 'write'; hint: string }[] = [
   { name: 'scan_room', kind: 'write', hint: 'Carga objetos detectados en la foto.' },
   { name: 'price_and_evaluate_item', kind: 'read', hint: 'Calcula neto por canal y recomienda.' },
   { name: 'publish_listing', kind: 'write', hint: 'Publica o deja listo para publicar.' },
