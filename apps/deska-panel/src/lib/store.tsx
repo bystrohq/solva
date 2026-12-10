@@ -40,6 +40,7 @@ import {
   mlAuthUrl,
   publishItem,
   replyToQuestion,
+  scanRoom,
   simulateQuestion as postSimulateQuestion,
   subscribeEvents,
 } from './api'
@@ -408,7 +409,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!state.ready) return
     const pending = state.snapshot.questions.filter(
-      (question) => question.status === 'pending',
+      (question) => question.status === 'pending' || question.status === 'drafted',
     ).length
     void bridgeRef.current
       .setTitle(`${state.snapshot.items.length} ítems · ${pending} preguntas`)
@@ -469,6 +470,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }))
               if (stateRef.current.settings.autoPilot) {
                 setTimeout(() => void autoAnswer(question.id), 1_400)
+              } else {
+                // El broker siempre propone: aunque no esté en automático, deja el
+                // borrador listo para aprobar. Nunca envía solo.
+                setTimeout(() => void generateDraft(question.id), 700)
               }
             }
           }
@@ -659,7 +664,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const current = stateRef.current
         if (current.mode === 'live' && current.runtime !== 'deska') {
           try {
-            const { scanRoom } = await import('./api')
             const result = await scanRoom({
               roomId: current.snapshot.roomId,
               roomName: current.snapshot.roomName,
@@ -786,7 +790,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         current.photo.source === 'upload'
       ) {
         try {
-          const { scanRoom } = await import('./api')
           const result = await scanRoom({
             roomId: current.snapshot.roomId,
             roomName: current.snapshot.roomName,
@@ -1286,6 +1289,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }))
           if (stateRef.current.settings.autoPilot) {
             setTimeout(() => void autoAnswer(question.id), 1_400)
+          } else {
+            setTimeout(() => void generateDraft(question.id), 700)
           }
           return
         } catch (error) {
@@ -1299,6 +1304,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         items: stateRef.current.snapshot.items,
         site: stateRef.current.snapshot.ml.siteId,
         index: stateRef.current.snapshot.questions.length,
+        itemId: itemId ?? stateRef.current.snapshot.activeItemId ?? undefined,
       })
       if (!question) {
         pushToast('bad', 'No hay ítems disponibles para recibir preguntas.')
@@ -1327,6 +1333,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }))
       if (stateRef.current.settings.autoPilot) {
         setTimeout(() => void autoAnswer(question.id), 1_400)
+      } else {
+        setTimeout(() => void generateDraft(question.id), 700)
       }
     },
     [pushToast, set],
@@ -1341,10 +1349,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!question) return ''
       const item =
         current.snapshot.items.find((candidate) => candidate.id === question.itemId) ?? null
+      const rawPolicy = current.snapshot.policy
+      const policy =
+        rawPolicy && (rawPolicy.itemId === null || rawPolicy.itemId === question.itemId)
+          ? rawPolicy
+          : null
       let text = draftAnswer({
         question,
         item,
-        policy: current.snapshot.policy,
+        policy,
         site: current.snapshot.ml.siteId,
       })
       if (detectContactLeaks(text).length > 0) {

@@ -74,7 +74,8 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 ## 1:30 — La pregunta (25 s)
 
 1. Andá a **Bandeja** (badge rojo).
-2. Abrí la pregunta “¿Hacés envío a Córdoba?”. Mostrá el borrador del broker.
+2. Abrí la pregunta “¿Hacés envío a Córdoba?”. El broker ya dejó un borrador listo
+   para aprobar (si la oferta supera el piso, la acepta).
 3. Escribí (o pegá) `Te paso mi número 11 5555 1234 y coordinamos`.
 4. El banner rojo aparece al instante: **Bloqueado (teléfono)**. El botón se deshabilita.
 5. “Mercado Libre puede banear la cuenta por sacar la conversación del sitio. El filtro
@@ -85,10 +86,11 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 
 ## 1:55 — La mesa de ventas y el cierre (25 s)
 
-1. Andá a **Mesa de ventas**: “El ciclo completo: detectado → tasado → decidido →
-   publicado → pregunta → negociando → vendido.”
-2. Tocá **Marcar vendido** en un ítem publicado y confirmá. “Se despublica y sale del
-   inventario activo.”
+1. Andá a **Mesa de ventas**: “El ciclo completo: preparando → publicado → pregunta →
+   negociando → vendido.”
+2. Tocá **En vivo 1** para ver la bicicleta publicada, su neto y el link a la publicación.
+3. Tocá **Marcar vendido** en la bici y confirmá. “Se despublica y sale del inventario
+   activo.”
 3. Cambiá al panel cargado como **carpeta** (sin red) en Deska.
 4. “Y todo esto es un panel de Deska: tiene su propio MCP con seis acciones declaradas.
    Cualquier agente puede leer el inventario, aplicar una tasación o preparar una respuesta

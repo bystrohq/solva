@@ -1,264 +1,205 @@
-import { Check, MessageSquare, Send, ShieldAlert, Sparkles, Wand2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { detectContactLeaks, type BlockReason, type BuyerQuestion } from '@vendetodo/shared'
-import {
-  AntiBanBanner,
-  Button,
-  Chip,
-  EmptyState,
-  ItemThumb,
-  Segmented,
-} from '../components/ui'
-import { money, relativeTime } from '../lib/format'
-import { useStore } from '../lib/store'
+import { MessageSquare } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { currencyForSite, type BuyerQuestion } from '@vendetodo/shared'
+import { InboxComposer } from '../components/InboxComposer'
+import { InboxConversation, type InboxItemContext } from '../components/InboxConversation'
+import { InboxList } from '../components/InboxList'
+import { counterOffers, policyFor, useNow, type InboxFilter } from '../components/InboxShared'
+import { EmptyState, Switch } from '../components/ui'
+import { priceOf } from '../lib/model'
+import { stageFor } from '../lib/stage'
+import { comparisonFor, useStore } from '../lib/store'
 
-const BLOCK_LABEL: Record<BlockReason, string> = {
-  phone: 'teléfono',
-  whatsapp: 'WhatsApp',
-  email: 'email',
-  url: 'link',
-  social: 'red social',
-  other_contact: 'contacto',
+/** Abre la bandeja en la pregunta abierta del ítem activo, si la hay. */
+function initialFocus(
+  questions: BuyerQuestion[],
+  activeItemId: string | null,
+): { filter: InboxFilter; id: string | null } {
+  const open = questions.filter(
+    (question) => question.status !== 'answered' && question.status !== 'expired',
+  )
+  const focus =
+    open.find((question) => question.itemId === activeItemId) ??
+    open.find((question) => question.status === 'pending') ??
+    open[0]
+  if (!focus) return { filter: 'all', id: null }
+  return { filter: focus.status === 'pending' ? 'pending' : 'all', id: focus.id }
 }
 
 export default function InboxView() {
   const { state, commands } = useStore()
-  const questions = state.snapshot.questions
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
+  const { questions, items, policy, activeItemId } = state.snapshot
+  const now = useNow()
+  const [initial] = useState(() => initialFocus(questions, activeItemId))
+  const [filter, setFilter] = useState<InboxFilter>(initial.filter)
+  const [selectedId, setSelectedId] = useState<string | null>(initial.id)
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [suggestingId, setSuggestingId] = useState<string | null>(null)
+  const [sendingId, setSendingId] = useState<string | null>(null)
+  const idsBeforeSimulation = useRef<Set<string> | null>(null)
 
-  const selected = useMemo(
-    () =>
-      questions.find((question) => question.id === selectedId) ??
-      questions.find((question) => question.status === 'pending') ??
-      questions[0] ??
-      null,
-    [questions, selectedId],
+  const sorted = useMemo(
+    () => [...questions].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)),
+    [questions],
+  )
+  const counts = useMemo(() => {
+    const total: Record<InboxFilter, number> = {
+      pending: 0,
+      drafted: 0,
+      answered: 0,
+      blocked: 0,
+      all: questions.length,
+    }
+    for (const question of questions) {
+      if (question.status !== 'expired') total[question.status] += 1
+    }
+    return total
+  }, [questions])
+  const visible = useMemo(
+    () => (filter === 'all' ? sorted : sorted.filter((question) => question.status === filter)),
+    [sorted, filter],
   )
 
-  useEffect(() => {
-    if (!selected) {
-      setDraft('')
-      return
-    }
-    setDraft(selected.draft ?? '')
-  }, [selected?.id, selected?.draft])
+  const selected =
+    questions.find((question) => question.id === selectedId) ?? visible[0] ?? null
 
-  const leaks = detectContactLeaks(draft)
-  const item = selected
-    ? state.snapshot.items.find((candidate) => candidate.id === selected.itemId)
+  // Fija la selección: una pregunta nueva no debe cambiar lo que se está escribiendo.
+  useEffect(() => {
+    if (selected && selected.id !== selectedId) setSelectedId(selected.id)
+  }, [selected, selectedId])
+
+  useEffect(() => {
+    const known = idsBeforeSimulation.current
+    if (!known) return
+    const fresh = questions.find((question) => !known.has(question.id))
+    if (!fresh) return
+    idsBeforeSimulation.current = null
+    setFilter('all')
+    setSelectedId(fresh.id)
+  }, [questions])
+
+  const item = selected ? items.find((candidate) => candidate.id === selected.itemId) : undefined
+  const currency = currencyForSite(state.snapshot.ml.siteId)
+  const context: InboxItemContext | null = item
+    ? {
+        item,
+        price: priceOf(item, state.evaluations),
+        comparison: comparisonFor(state, item),
+        stage: stageFor(item, questions, state.decisions[item.id]),
+      }
     : null
-  const currency = state.snapshot.evaluation?.currency ?? 'ARS'
-  const policy = state.snapshot.policy
+  const itemPolicy = item ? policyFor(policy, item.id) : null
+  const offers = context
+    ? counterOffers({ price: context.price, policy: itemPolicy, currency })
+    : []
+  const text = selected ? (edits[selected.id] ?? selected.draft ?? '') : ''
+  const autoPilot = state.settings.autoPilot
+
+  const setText = (questionId: string, value: string) =>
+    setEdits((previous) => ({ ...previous, [questionId]: value }))
+
+  const suggest = async (questionId: string) => {
+    // Sugerir y enviar cambian el estado: con un filtro puesto, la fila desaparecería.
+    setFilter('all')
+    setSuggestingId(questionId)
+    try {
+      const draft = await commands.generateDraft(questionId)
+      if (draft) setText(questionId, draft)
+    } finally {
+      setSuggestingId(null)
+    }
+  }
+
+  const send = async (questionId: string, value: string) => {
+    setFilter('all')
+    setSendingId(questionId)
+    // Guarda el texto enviado: si el servidor lo bloquea, sigue en el editor.
+    setText(questionId, value)
+    try {
+      await commands.sendReply(questionId, value)
+    } finally {
+      setSendingId(null)
+    }
+  }
 
   return (
-    <div className="grid h-full min-h-0 gap-3 p-3 md:grid-cols-[0.9fr_1.1fr]">
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5 p-3 md:grid-cols-[290px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col gap-2">
+        <Switch
+          checked={autoPilot}
+          onChange={(value) => commands.setSettings({ autoPilot: value })}
+          label={autoPilot ? 'Piloto automático' : 'Aprobar antes de responder'}
+          hint={
+            autoPilot
+              ? 'Las preguntas nuevas se responden solas si pasan el filtro.'
+              : 'Nada se envía hasta que vos lo apruebes.'
+          }
+        />
+        <InboxList
+          questions={visible}
+          counts={counts}
+          filter={filter}
+          onFilter={(next) => {
+            setFilter(next)
+            const first =
+              next === 'all' ? sorted[0] : sorted.find((question) => question.status === next)
+            setSelectedId(first?.id ?? null)
+          }}
+          items={items}
+          photo={state.photo}
+          selectedId={selected?.id ?? null}
+          onSelect={setSelectedId}
+          onSimulate={() => {
+            idsBeforeSimulation.current = new Set(questions.map((question) => question.id))
+            void commands.simulateQuestion()
+          }}
+          now={now}
+        />
+      </div>
+
       <section className="flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
-        <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-          <MessageSquare className="size-3.5 text-muted" />
-          <span className="label">Bandeja</span>
-          <Chip tone={questions.some((question) => question.status === 'pending') ? 'bad' : 'good'} className="ml-auto">
-            {questions.filter((question) => question.status === 'pending').length} sin responder
-          </Chip>
-        </div>
-        <ul className="scroll-y min-h-0 flex-1 divide-y divide-line">
-          {questions.map((question) => (
-            <li key={question.id}>
-              <button
-                type="button"
-                onClick={() => setSelectedId(question.id)}
-                className={`flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors ${
-                  selected?.id === question.id ? 'bg-paper-2' : 'hover:bg-paper-2/50'
-                }`}
-              >
-                <ItemThumb
-                  photo={state.photo}
-                  bbox={state.snapshot.items.find((candidate) => candidate.id === question.itemId)?.bbox}
-                  size="sm"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[11px] font-semibold">
-                      {state.snapshot.items.find((candidate) => candidate.id === question.itemId)?.name ??
-                        question.itemId}
-                    </span>
-                    <QuestionStatus status={question.status} />
-                  </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug">{question.text}</span>
-                  <span className="mt-1 block text-[9.5px] text-muted">
-                    {question.asker ?? 'Comprador'} · {relativeTime(question.receivedAt)}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-          {questions.length === 0 ? (
-            <li>
-              <EmptyState
-                icon={MessageSquare}
-                title="Sin preguntas"
-                body="Cuando llegue una pregunta de Mercado Libre, aparece acá con un borrador listo."
-                action={
-                  <Button size="sm" variant="secondary" onClick={() => void commands.simulateQuestion()}>
-                    <Sparkles className="size-3" /> Simular pregunta
-                  </Button>
-                }
-              />
-            </li>
-          ) : null}
-        </ul>
-      </section>
-
-      <section className="scroll-y flex min-h-0 flex-col gap-2.5 pr-0.5">
-        <div className="flex items-center gap-2 rounded-[12px] border border-line bg-card px-3 py-2 shadow-panel">
-          <span className="min-w-0">
-            <span className="block text-[11.5px] font-semibold">Piloto automático</span>
-            <span className="block text-[10px] leading-snug text-muted">
-              Responde solo si el texto pasa el filtro anti-ban.
-            </span>
-          </span>
-          <div className="ml-auto">
-            <Segmented
-              value={state.settings.autoPilot ? 'auto' : 'aprobar'}
-              options={[
-                { value: 'auto', label: 'Automático' },
-                { value: 'aprobar', label: 'Aprobar antes' },
-              ]}
-              onChange={(value) => commands.setSettings({ autoPilot: value === 'auto' })}
-            />
-          </div>
-        </div>
-
         {selected ? (
           <>
-            <div className="rounded-[14px] border border-line bg-card p-3 shadow-panel">
-              <div className="flex items-center gap-2 text-[10.5px] text-muted">
-                <span className="font-semibold text-ink">{item?.name ?? selected.itemId}</span>
-                <span>·</span>
-                <span>{selected.asker ?? 'Comprador'}</span>
-                <Chip tone="outline" className="ml-auto">
-                  {selected.status === 'answered' ? 'Respondida' : selected.status === 'blocked' ? 'Bloqueada' : 'Pendiente'}
-                </Chip>
-              </div>
-              <div className="mt-2 rounded-[11px] border border-line bg-paper-2/60 px-3 py-2 text-[12px] leading-snug">
-                {selected.text}
-              </div>
-              {selected.status === 'answered' && selected.answer ? (
-                <div className="mt-2 rounded-[11px] border border-good/25 bg-good-soft px-3 py-2 text-[11.5px] leading-snug text-good">
-                  <Check className="mb-0.5 inline size-3.5" /> {selected.answer}
-                </div>
-              ) : null}
-              {selected.blockReasons.length > 0 ? (
-                <p className="mt-2 flex items-center gap-1.5 text-[10.5px] text-bad">
-                  <ShieldAlert className="size-3.5" /> Bloqueada por: {selected.blockReasons.map((reason) => BLOCK_LABEL[reason]).join(', ')}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="rounded-[14px] border border-line bg-card p-3 shadow-panel">
-              <div className="flex items-center gap-2">
-                <Wand2 className="size-3.5 text-muted" />
-                <span className="label">Respuesta del broker</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="ml-auto"
-                  onClick={() => void commands.generateDraft(selected.id).then(setDraft)}
-                >
-                  <Sparkles className="size-3" /> Sugerir
-                </Button>
-              </div>
-              <textarea
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                rows={4}
-                maxLength={2000}
-                placeholder="Escribí la respuesta. Sin teléfono, email, links ni redes."
-                className="mt-2 w-full resize-none rounded-[10px] border border-line bg-paper px-2.5 py-2 text-[12px] leading-snug outline-none placeholder:text-faint focus:border-line-strong"
-              />
-              {leaks.length > 0 ? (
-                <div className="mt-1.5">
-                  <AntiBanBanner reasons={leaks.map((reason) => BLOCK_LABEL[reason])} />
-                </div>
-              ) : (
-                <p className="mt-1.5 text-[10px] text-muted">
-                  Listo para enviar. El servidor vuelve a validar el filtro anti-ban.
-                </p>
-              )}
-
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {[
-                  { label: 'Sigue disponible', text: 'Sí, sigue disponible. Cualquier duda me escribís por acá.' },
-                  { label: 'Envío', text: 'Sí, hacemos envíos a todo el país con Mercado Envíos.' },
-                  { label: 'Ver en persona', text: 'Sí, se puede ver sin compromiso. Coordinamos por acá.' },
-                ].map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => setDraft(preset.text)}
-                    className="rounded-full border border-line px-2 py-1 text-[10px] font-semibold text-muted hover:border-line-strong hover:text-ink"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-                {policy ? (
-                  <Chip tone="neutral" className="ml-auto">
-                    piso {money(policy.floorPrice, currency)}
-                  </Chip>
-                ) : null}
-              </div>
-
-              <div className="mt-2 flex items-center gap-1.5">
-                <Button
-                  variant="primary"
-                  className="flex-1"
-                  disabled={!draft.trim() || leaks.length > 0 || selected.status === 'answered'}
-                  onClick={() => void commands.sendReply(selected.id, draft)}
-                >
-                  <Send className="size-3.5" /> {state.settings.autoPilot ? 'Enviar ahora' : 'Aprobar y enviar'}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setDraft('')
-                    void commands.generateDraft(selected.id).then(setDraft)
-                  }}
-                >
-                  <Wand2 className="size-3.5" />
-                </Button>
-              </div>
-            </div>
-
-            <div className="rounded-[12px] border border-line bg-card px-3 py-2">
-              <div className="flex items-center gap-2">
-                <span className="label">Probar la demo</span>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  className="ml-auto"
-                  onClick={() => void commands.simulateQuestion(selected.itemId)}
-                >
-                  <Sparkles className="size-3" /> Simular pregunta
-                </Button>
-              </div>
-            </div>
+            <InboxConversation
+              question={selected}
+              context={context}
+              photo={state.photo}
+              policy={itemPolicy}
+              offers={offers}
+              currency={currency}
+              editorText={text}
+              suggesting={suggestingId === selected.id}
+              onUseText={(value) => setText(selected.id, value)}
+              onSuggest={() => void suggest(selected.id)}
+              onOpenItem={(itemId) => {
+                commands.selectItem(itemId)
+                commands.setTab('room')
+              }}
+              now={now}
+            />
+            <InboxComposer
+              question={selected}
+              text={text}
+              onChange={(value) => setText(selected.id, value)}
+              onSend={() => void send(selected.id, text)}
+              sending={sendingId === selected.id}
+              autoPilot={autoPilot}
+            />
           </>
         ) : (
-          <EmptyState
-            icon={MessageSquare}
-            title="Elegí una pregunta"
-            body="La bandeja muestra la conversación y el borrador del broker."
-          />
+          <div className="grid h-full place-items-center">
+            <EmptyState
+              icon={MessageSquare}
+              title={questions.length > 0 ? 'Nada en este filtro' : 'Tu bandeja está al día'}
+              body={
+                questions.length > 0
+                  ? 'Cambiá de filtro para ver las otras preguntas.'
+                  : 'Cuando un comprador pregunte algo, vas a ver acá la pregunta y un borrador para responder.'
+              }
+            />
+          </div>
         )}
       </section>
     </div>
   )
-}
-
-function QuestionStatus({ status }: { status: BuyerQuestion['status'] }) {
-  if (status === 'pending') return <Chip tone="bad">Pendiente</Chip>
-  if (status === 'drafted') return <Chip tone="info">Borrador</Chip>
-  if (status === 'answered') return <Chip tone="good">Respondida</Chip>
-  if (status === 'blocked') return <Chip tone="bad">Bloqueada</Chip>
-  return <Chip tone="neutral">Vencida</Chip>
 }

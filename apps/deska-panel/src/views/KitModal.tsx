@@ -1,15 +1,121 @@
-import { Copy, Download, MessageCircle, ShieldCheck, Users } from 'lucide-react'
+import { detectContactLeaks, getFeeTable, roundPrice, type RoomItem } from '@vendetodo/shared'
+import { Check, Copy, Download, MessageCircle, Package, ShieldCheck, Store, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Chip, CropImage, Modal } from '../components/ui'
+import { Button, CropImage, Modal, Segmented } from '../components/ui'
 import { money } from '../lib/format'
 import { downloadCrop } from '../lib/media'
-import { priceOf } from '../lib/model'
-import { useStore } from '../lib/store'
+import { comparisonFor, useStore } from '../lib/store'
+
+type Network = 'facebook' | 'whatsapp'
+
+const NETWORKS: { value: Network; label: string; icon: typeof Users }[] = [
+  { value: 'facebook', label: 'Facebook Marketplace', icon: Users },
+  { value: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+]
+
+interface Listing {
+  title: string
+  description: string
+}
+
+interface Kit {
+  listings: Record<Network, Listing>
+  /** Campos escritos por la persona que quedaron afuera por traer datos de contacto. */
+  omitted: string[]
+}
+
+function buildKit(item: RoomItem): Kit {
+  const omitted: string[] = []
+  const clean = (text: string | undefined, field: string): string => {
+    const value = text?.trim() ?? ''
+    if (!value) return ''
+    if (detectContactLeaks(value).length === 0) return value
+    omitted.push(field)
+    return ''
+  }
+
+  let name = clean(item.name, 'el nombre') || 'Artículo en venta'
+  let brand = clean(item.brand, 'la marca')
+  let notes = clean(item.notes, 'las notas')
+
+  const compose = (): Record<Network, Listing> => {
+    const full = brand && !name.toLowerCase().includes(brand.toLowerCase())
+      ? `${name} ${brand}`
+      : name
+    const state = item.condition === 'new' ? 'Nuevo, sin uso.' : 'Usado.'
+    return {
+      facebook: {
+        title: full,
+        description: [
+          `Vendo ${full}.`,
+          '',
+          `Estado: ${state}`,
+          ...(notes ? [notes] : []),
+          '',
+          'Se puede ver antes de comprar.',
+          'Coordinamos entrega y forma de pago por mensaje.',
+        ].join('\n'),
+      },
+      whatsapp: {
+        title: full,
+        description: [state, ...(notes ? [notes] : []), '¿Te interesa? Respondeme por acá.'].join(
+          '\n',
+        ),
+      },
+    }
+  }
+
+  let listings = compose()
+  // Dos campos inocentes pueden formar un teléfono al quedar juntos.
+  const combined = Object.values(listings)
+    .map((listing) => `${listing.title}\n${listing.description}`)
+    .some((text) => detectContactLeaks(text).length > 0)
+  if (combined) {
+    omitted.push('algunos datos del objeto')
+    name = 'Artículo en venta'
+    brand = ''
+    notes = ''
+    listings = compose()
+  }
+  return { listings, omitted }
+}
 
 export default function KitModal() {
+  const { state } = useStore()
+  const item = state.snapshot.items.find((candidate) => candidate.id === state.kitItemId)
+  return item ? <KitSheet key={item.id} item={item} /> : null
+}
+
+function KitSheet({ item }: { item: RoomItem }) {
   const { state, commands } = useStore()
-  const item = state.snapshot.items.find((candidate) => candidate.id === state.kitItemId) ?? null
+  const [network, setNetwork] = useState<Network>('facebook')
   const [copied, setCopied] = useState<string | null>(null)
+  const kit = useMemo(() => buildKit(item), [item])
+  const comparison = comparisonFor(state, item)
+  const { price, currency, direct, ml, winner } = comparison
+  const listing = kit.listings[network]
+  const priceText = price > 0 ? money(price, currency) : ''
+
+  const everything =
+    network === 'facebook'
+      ? [listing.title, priceText && `Precio: ${priceText}`, '', listing.description]
+          .filter((line, index) => index !== 1 || line)
+          .join('\n')
+      : [`*${listing.title}*${priceText ? ` a ${priceText}` : ''}`, listing.description].join('\n')
+
+  // Precio que habría que pedir en ML para que quede lo mismo que mano a mano.
+  const table = getFeeTable(state.snapshot.ml.siteId)
+  const rate = table.ml.commissionRate + table.ml.installmentsRate + table.ml.taxRate
+  const fixed = ml.totalFees - price * rate
+  const mlPrice =
+    price > 0 ? roundPrice((direct.pocket + fixed + ml.extra) / (1 - rate), currency) : 0
+
+  const canPublish =
+    winner === 'ml' &&
+    price > 0 &&
+    item.status !== 'published' &&
+    item.status !== 'publishing' &&
+    item.status !== 'sold'
 
   useEffect(() => {
     if (!copied) return
@@ -17,139 +123,153 @@ export default function KitModal() {
     return () => clearTimeout(timer)
   }, [copied])
 
-  const kit = useMemo(() => {
-    if (!item) return null
-    const currency = state.snapshot.evaluation?.currency ?? 'ARS'
-    const price = priceOf(item, state.evaluations) || item.price || 0
-    const condition = item.condition === 'new' ? 'nuevo' : 'usado, en muy buen estado'
-    const title = `${item.name}${item.brand ? ` · ${item.brand}` : ''}`
-    const lines = [
-      `${item.name}${item.brand ? ` (${item.brand})` : ''}.`,
-      item.notes ? `${item.notes}` : '',
-      `Estado: ${condition}.`,
-      `Precio: ${money(price, currency)}. Se puede ver y retirar en Palermo.`,
-      'Respondo por acá. Acepto transferencia.',
-    ].filter(Boolean)
-    const description = lines.join('\n')
-    const whatsapp = `${title}\n\n${description}\n\n¿Te interesa?`
-    return { title, description, whatsapp, price, currency }
-  }, [item, state.evaluations, state.snapshot.evaluation?.currency])
+  const copy = (text: string, key: string, label: string) => {
+    void commands.copy(text, label).then(() => setCopied(key))
+  }
 
-  if (!item || !kit) return null
-
-  const copy = (text: string, key: string) => {
-    void commands.copy(text, key).then(() => setCopied(key))
+  const download = () => {
+    if (!state.photo || !item.bbox) return
+    const slug = item.name
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase()
+    downloadCrop(state.photo, item.bbox, `${slug || 'objeto'}.jpg`)
+      .catch(() => false)
+      .then((ok) =>
+        commands.toast(ok ? 'ok' : 'bad', ok ? 'Recorte descargado.' : 'No pude recortar la foto.'),
+      )
   }
 
   return (
     <Modal
       open
       onClose={commands.closeKit}
-      title="Kit para vender mano a mano"
-      subtitle="Copiá, pegá en Facebook Marketplace o WhatsApp y listo. Sin comisión ni envío."
-      width="max-w-[620px]"
+      title="Tu aviso, listo para pegar"
+      subtitle="Venta mano a mano: sin comisión ni envío."
+      width="max-w-[660px]"
       footer={
         <>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if (!state.photo || !item.bbox) {
-                void commands.copy(`${kit.title}\n\n${kit.description}`, 'Kit')
-                return
-              }
-              void downloadCrop(
-                state.photo,
-                item.bbox,
-                `${item.name.replace(/[^\w]+/g, '-').toLowerCase()}.jpg`,
-              ).then((ok) =>
-                commands.toast(ok ? 'ok' : 'bad', ok ? 'Recorte descargado.' : 'No pude recortar la foto.'),
-              )
-            }}
-          >
+          {canPublish ? (
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              onClick={() => {
+                commands.closeKit()
+                void commands.publish(item.id)
+              }}
+            >
+              <Store className="size-3.5" /> Publicar en Mercado Libre
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={download} disabled={!state.photo || !item.bbox}>
             <Download className="size-3.5" /> Descargar recorte
           </Button>
-          <Button variant="primary" onClick={() => copy(kit.whatsapp, 'Kit completo')}>
-            <Copy className="size-3.5" /> {copied === 'Kit completo' ? 'Copiado' : 'Copiar todo'}
+          <Button variant="primary" onClick={() => copy(everything, 'all', 'Aviso completo')}>
+            {copied === 'all' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copied === 'all' ? 'Copiado' : 'Copiar todo'}
           </Button>
         </>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-[150px_1fr]">
+      <Segmented value={network} options={NETWORKS} onChange={setNetwork} size="md" />
+
+      <div className="mt-3 grid gap-3 min-[560px]:grid-cols-[190px_1fr]">
         <div>
           <div className="overflow-hidden rounded-[12px] border border-line bg-paper-2">
-            {state.photo ? (
-              <CropImage photo={state.photo} bbox={item.bbox} mode="square" className="w-full" />
+            {state.photo && item.bbox ? (
+              <CropImage
+                photo={state.photo}
+                bbox={item.bbox}
+                mode="square"
+                alt={`Recorte de ${item.name}`}
+                className="w-full"
+              />
             ) : (
-              <div className="grid aspect-square w-full place-items-center text-[10px] text-muted">
-                Sin foto
+              <div className="grid aspect-square w-full place-items-center text-faint">
+                <Package className="size-8" strokeWidth={1.5} />
               </div>
             )}
           </div>
-          <p className="mt-1 text-[9.5px] leading-snug text-faint">
-            Recorte real de tu foto. No es una imagen generada.
+          <p className="mt-1 text-[10px] leading-snug text-muted">
+            {!state.photo
+              ? 'Subí una foto para tener el recorte.'
+              : state.photo.source === 'demo'
+                ? 'Recorte de la ilustración de ejemplo.'
+                : 'Recorte de tu propia foto.'}
           </p>
-          <div className="mt-2 flex flex-col gap-1">
-            <Chip tone="good" icon={Users}>
-              Facebook Marketplace
-            </Chip>
-            <Chip tone="good" icon={MessageCircle}>
-              WhatsApp
-            </Chip>
-            <Chip tone="neutral" icon={ShieldCheck}>
-              0% comisión
-            </Chip>
+
+          <div className="mt-2.5 border-t border-line pt-2">
+            <Row
+              label="Precio mano a mano"
+              copied={copied === 'price'}
+              onCopy={price > 0 ? () => copy(priceText, 'price', 'Precio') : undefined}
+            />
+            <p className="display num mt-0.5 text-[26px] leading-none">
+              {priceText || 'Sin precio'}
+            </p>
+            <p className="mt-1.5 text-[10.5px] leading-snug text-muted">
+              {price > 0
+                ? `En Mercado Libre tendrías que pedir cerca de ${money(
+                    mlPrice,
+                    currency,
+                  )} para cubrir comisiones y envío.`
+                : 'Ponele un precio al objeto antes de publicar el aviso.'}
+            </p>
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="rounded-[11px] border border-line bg-card p-2.5">
-            <div className="flex items-center gap-2">
-              <span className="label">Título</span>
-              <button
-                type="button"
-                onClick={() => copy(kit.title, 'Título')}
-                className="ml-auto text-[10px] font-semibold text-muted underline decoration-dotted hover:text-ink"
-              >
-                {copied === 'Título' ? 'Copiado' : 'Copiar'}
-              </button>
-            </div>
-            <p className="mt-1 text-[12px] font-semibold leading-snug">{kit.title}</p>
+            <Row
+              label="Título"
+              copied={copied === 'title'}
+              onCopy={() => copy(listing.title, 'title', 'Título')}
+            />
+            <p className="display mt-1 text-[16px] leading-snug">{listing.title}</p>
           </div>
 
           <div className="rounded-[11px] border border-line bg-card p-2.5">
-            <div className="flex items-center gap-2">
-              <span className="label">Precio</span>
-              <button
-                type="button"
-                onClick={() => copy(String(kit.price), 'Precio')}
-                className="ml-auto text-[10px] font-semibold text-muted underline decoration-dotted hover:text-ink"
-              >
-                {copied === 'Precio' ? 'Copiado' : 'Copiar'}
-              </button>
-            </div>
-            <p className="display num mt-0.5 text-[24px] leading-none">{money(kit.price, kit.currency)}</p>
-            <p className="mt-1 text-[9.5px] text-muted">
-              Precio de venta directa. En ML sería más caro para cubrir comisiones.
+            <Row
+              label={network === 'facebook' ? 'Descripción' : 'Mensaje corto'}
+              copied={copied === 'description'}
+              onCopy={() => copy(listing.description, 'description', 'Texto')}
+            />
+            <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed">
+              {listing.description}
             </p>
           </div>
 
-          <div className="rounded-[11px] border border-line bg-card p-2.5">
-            <div className="flex items-center gap-2">
-              <span className="label">Descripción</span>
-              <button
-                type="button"
-                onClick={() => copy(kit.description, 'Descripción')}
-                className="ml-auto text-[10px] font-semibold text-muted underline decoration-dotted hover:text-ink"
-              >
-                {copied === 'Descripción' ? 'Copiado' : 'Copiar'}
-              </button>
-            </div>
-            <pre className="mt-1 whitespace-pre-wrap font-sans text-[11px] leading-snug text-ink">
-              {kit.description}
-            </pre>
-          </div>
+          <p className="flex items-start gap-1.5 text-[10.5px] leading-snug text-muted">
+            <ShieldCheck className="mt-px size-3.5 shrink-0 text-good" />
+            {kit.omitted.length > 0
+              ? `Dejamos afuera ${kit.omitted.join(
+                  ' y ',
+                )} porque parecen incluir teléfono, correo, enlaces o redes.`
+              : 'El texto no lleva teléfonos, correos ni enlaces.'}
+          </p>
         </div>
       </div>
     </Modal>
+  )
+}
+
+function Row({ label, copied, onCopy }: { label: string; copied: boolean; onCopy?: () => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="label">{label}</span>
+      {onCopy ? (
+        <button
+          type="button"
+          onClick={onCopy}
+          aria-label={`Copiar ${label.toLowerCase()}`}
+          className="ml-auto inline-flex items-center gap-1 text-[10.5px] font-semibold text-muted hover:text-ink"
+        >
+          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+          {copied ? 'Copiado' : 'Copiar'}
+        </button>
+      ) : null}
+    </div>
   )
 }

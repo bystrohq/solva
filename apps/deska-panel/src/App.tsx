@@ -131,9 +131,9 @@ export default function App() {
             )}
             <Chip
               tone={state.snapshot.items.length > 0 ? 'neutral' : 'outline'}
-              title={`${state.snapshot.items.length} objetos, ${pending} preguntas sin responder`}
+              title={`${state.snapshot.items.length} objetos, ${inboxBadge} preguntas esperando`}
             >
-              {state.snapshot.items.length} ítems · {pending} preg.
+              {state.snapshot.items.length} ítems · {inboxBadge} preg.
             </Chip>
           </div>
         </div>
@@ -141,61 +141,65 @@ export default function App() {
 
       <main className="min-h-0 flex-1 overflow-hidden">{renderView(state.tab)}</main>
 
-      <footer className="flex h-[26px] shrink-0 items-center gap-2 border-t border-line bg-paper px-4 text-[9.5px] text-faint">
-        <span className="inline-flex items-center gap-1">
-          <Dot
-            className={
-              state.connection === 'live'
-                ? 'live-dot bg-good'
-                : state.mode === 'mock'
-                  ? 'bg-accent'
-                  : 'bg-bad'
-            }
-          />
-          {state.mode === 'mock' ? 'Simulación local' : state.connection === 'live' ? 'SSE conectado' : 'Sin stream'}
-        </span>
-        <span className="text-line-strong">/</span>
-        <span className="inline-flex items-center gap-1">
-          {state.runtime === 'deska' ? <CloudOff className="size-2.5" /> : <Wifi className="size-2.5" />}
-          {runtimeLabel}
-        </span>
-        <span className="text-line-strong">/</span>
-        <span className="inline-flex items-center gap-1">
-          <Landmark className="size-2.5" />
-          Contrato {CONTRACT_VERSION}
-        </span>
-        {state.mode === 'live' && state.serverNote ? (
-          <>
-            <span className="text-line-strong">/</span>
-            <span className="truncate text-bad">{state.serverNote}</span>
-          </>
-        ) : null}
-        <span className="ml-auto inline-flex items-center gap-1">
-          <WifiOff className="size-2.5 opacity-0" />
-          <button
-            type="button"
-            onClick={commands.openSettings}
-            className="text-faint underline decoration-dotted underline-offset-2 hover:text-ink"
+      <footer className="relative flex h-[26px] shrink-0 items-center gap-2 overflow-hidden border-t border-line bg-paper px-4 text-[9.5px] text-faint">
+        {state.toast ? (
+          <div
+            role="status"
+            title={state.toast.text}
+            className={`absolute inset-0 flex items-center gap-2 px-4 text-[10.5px] font-semibold ${
+              state.toast.kind === 'ok'
+                ? 'bg-good text-white'
+                : state.toast.kind === 'bad'
+                  ? 'bg-bad text-white'
+                  : 'bg-ink text-paper'
+            }`}
           >
-            Modo {state.mode === 'mock' ? 'simulación' : 'real'}
-          </button>
-        </span>
+            <span className="size-1.5 shrink-0 rounded-full bg-current opacity-80" />
+            <span className="truncate">{state.toast.text}</span>
+          </div>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <Dot
+                className={
+                  state.connection === 'live'
+                    ? 'live-dot bg-good'
+                    : state.mode === 'mock'
+                      ? 'bg-accent'
+                      : 'bg-bad'
+                }
+              />
+              {state.mode === 'mock' ? 'Simulación local' : state.connection === 'live' ? 'En vivo' : 'Sin stream'}
+            </span>
+            <span className="text-line-strong">/</span>
+            <span className="inline-flex items-center gap-1">
+              {state.runtime === 'deska' ? <CloudOff className="size-2.5" /> : <Wifi className="size-2.5" />}
+              {runtimeLabel}
+            </span>
+            <span className="text-line-strong">/</span>
+            <span className="inline-flex items-center gap-1">
+              <Landmark className="size-2.5" />
+              Contrato {CONTRACT_VERSION}
+            </span>
+            {state.mode === 'live' && state.serverNote ? (
+              <>
+                <span className="text-line-strong">/</span>
+                <span className="truncate text-bad">{state.serverNote}</span>
+              </>
+            ) : null}
+            <span className="ml-auto inline-flex items-center gap-1">
+              <WifiOff className="size-2.5 opacity-0" />
+              <button
+                type="button"
+                onClick={commands.openSettings}
+                className="text-faint underline decoration-dotted underline-offset-2 hover:text-ink"
+              >
+                Modo {state.mode === 'mock' ? 'simulación' : 'real'}
+              </button>
+            </span>
+          </>
+        )}
       </footer>
-
-      {state.toast ? (
-        <div
-          role="status"
-          className={`pointer-events-none absolute bottom-9 left-1/2 z-[60] flex max-w-[78%] -translate-x-1/2 items-start gap-2 rounded-[10px] border px-3 py-2 text-[11px] font-medium shadow-[0_10px_30px_-12px_rgba(0,0,0,0.45)] rise ${
-            state.toast.kind === 'ok'
-              ? 'border-good/40 bg-good text-white'
-              : state.toast.kind === 'bad'
-                ? 'border-bad/40 bg-bad text-white'
-                : 'border-ink/20 bg-ink text-paper'
-          }`}
-        >
-          <span className="leading-snug">{state.toast.text}</span>
-        </div>
-      ) : null}
 
       <KitModal />
       <SettingsSheet />

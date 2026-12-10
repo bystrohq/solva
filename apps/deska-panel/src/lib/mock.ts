@@ -244,6 +244,8 @@ export function nextQuestion(input: {
   items: RoomItem[]
   site: CountrySite
   index: number
+  /** Si viene, la pregunta es sobre ese ítem (el seleccionado en la bandeja). */
+  itemId?: string
   now?: number
 }): BuyerQuestion | null {
   const now = input.now ?? Date.now()
@@ -251,7 +253,12 @@ export function nextQuestion(input: {
     (item) => item.status !== 'sold' && item.status !== 'delisted',
   )
   if (candidates.length === 0) return null
-  const item = candidates[input.index % candidates.length]
+  // Por defecto, el objeto de mayor valor: las ofertas quedan por encima del
+  // piso global y la demo muestra una negociación que avanza, no un rechazo.
+  const ranked = [...candidates].sort((a, b) => (b.price ?? 0) - (a.price ?? 0))
+  const item =
+    (input.itemId ? candidates.find((candidate) => candidate.id === input.itemId) : undefined) ??
+    ranked[0]
   if (!item) return null
   const pool = QUESTION_POOL[input.index % QUESTION_POOL.length] ?? QUESTION_POOL[0]
   if (!pool) return null
@@ -285,8 +292,16 @@ export function draftAnswer(input: {
   const { question, item, policy } = input
   const text = question.text.toLowerCase()
   const tone = input.tone ?? policy?.tone ?? 'friendly'
-  const floor = policy?.floorPrice ?? 0
-  const target = policy?.targetPrice ?? item?.price ?? 0
+  const itemPrice = item?.price ?? 0
+  // Un piso global puede ser más alto que un objeto barato: nunca contraofertamos
+  // por encima del precio de lista. Sin política, el piso implícito es el 75 %.
+  const rawFloor = policy?.floorPrice ?? 0
+  const rawTarget = policy?.targetPrice ?? itemPrice
+  const floor =
+    itemPrice > 0
+      ? Math.min(rawFloor > 0 ? rawFloor : Math.round(itemPrice * 0.75), itemPrice)
+      : rawFloor
+  const target = itemPrice > 0 ? Math.min(rawTarget > 0 ? rawTarget : itemPrice, itemPrice) : rawTarget
   const currency = item?.price !== undefined ? currencyForItem(item, input.site) : 'ARS'
 
   const offer = parseOffer(question.text)
