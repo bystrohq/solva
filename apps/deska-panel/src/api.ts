@@ -43,6 +43,17 @@ export async function isServerUp(timeoutMs = 1200): Promise<boolean> {
   }
 }
 
+/** Error HTTP con status, para distinguir 501 (stub) de 422 (anti-ban) en la UI. */
+export class ApiHttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'ApiHttpError'
+  }
+}
+
 export async function fetchState(): Promise<PanelState> {
   const res = await fetch(`${API_BASE}/api/state`, { headers: { accept: 'application/json' } })
   if (!res.ok) throw new Error(`GET /api/state → HTTP ${res.status}`)
@@ -78,7 +89,7 @@ export async function postReply(questionId: string, answer: string): Promise<Buy
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ answer }),
   })
-  if (!res.ok) throw new Error(`POST reply → HTTP ${res.status}`)
+  if (!res.ok) throw new ApiHttpError(res.status, `POST reply → HTTP ${res.status}`)
   return (await res.json()) as BuyerQuestion
 }
 
@@ -88,6 +99,6 @@ export async function postPublish(itemId: string, price: number): Promise<RoomIt
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ price }),
   })
-  if (!res.ok) throw new Error(`POST publish → HTTP ${res.status}`)
+  if (!res.ok) throw new ApiHttpError(res.status, `POST publish → HTTP ${res.status}`)
   return (await res.json()) as RoomItem
 }

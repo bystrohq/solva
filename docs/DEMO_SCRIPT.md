@@ -45,7 +45,8 @@ boxes normalizadas. En la demo el snapshot ya está cargado para no depender del
 > “Nadie más te muestra el neto. Acá está el costo real de vender en ML, y el piso de
 > negociación sale de este número, no del precio de lista.”
 
-4. Click en **Publicar en ML**: “Publica el agente, no el panel.”
+4. Señalá **Publicar en ML** (no lo clickees hasta que ML esté conectado): “Este botón lo
+   aprieta el agente.”
 
 ## 1:10 — La pregunta (30 s) ← el segundo momento
 
@@ -77,6 +78,7 @@ Cerrá con:
 | ML no autoriza | Modo demo: los datos vienen del snapshot; no menciones OAuth. |
 | No llega la pregunta | Terminal 3: `curl -X POST http://127.0.0.1:3456/api/dev/simulate-question -H "content-type: application/json" -d '{"itemId":"itm-sillon","text":"¿Hacés envío a Córdoba?"}'` |
 | El server no arranca | Panel modo B: los ítems están en `deska.storage`, la demo sigue. |
+| Toca Publicar y da “pendiente” | Es el stub hasta que ML esté conectado. Seguí con la pregunta. |
 | El panel no carga | Abrí `apps/deska-panel/dist/index.html` en el navegador: modo mock con datos. No muestra MCP ni SSE. |
 | Sobre de tiempo | Salteá la publicación. Tasación → anti-ban → cierre. |
 

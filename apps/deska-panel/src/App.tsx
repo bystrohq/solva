@@ -29,6 +29,7 @@ import {
 import type { ItemStatus, BuyerQuestion, Currency, NegotiationPolicy } from '@vendetodo/shared'
 import {
   API_BASE,
+  ApiHttpError,
   STATE_KEY,
   fetchState,
   isServerUp,
@@ -282,8 +283,12 @@ export default function App() {
         items: previous.items.map((item) => (item.id === updated.id ? updated : item)),
       }))
       setToast({ kind: 'ok', text: 'Publicado en Mercado Libre.' })
-    } catch {
-      setToast({ kind: 'bad', text: 'No se pudo publicar. Revisá el server.' })
+    } catch (error) {
+      if (error instanceof ApiHttpError && error.status === 501) {
+        setToast({ kind: 'info', text: 'El agente publica por MCP. Endpoint ML todavía pendiente.' })
+      } else {
+        setToast({ kind: 'bad', text: 'No se pudo publicar. Revisá el server.' })
+      }
     }
   }
 
@@ -307,8 +312,12 @@ export default function App() {
           questions: previous.questions.map((q) => (q.id === updated.id ? updated : q)),
         }))
         setToast({ kind: 'ok', text: 'Respuesta enviada a Mercado Libre.' })
-      } catch {
-        setToast({ kind: 'bad', text: 'El server rechazó la respuesta.' })
+      } catch (error) {
+        if (error instanceof ApiHttpError && error.status === 422) {
+          setToast({ kind: 'bad', text: 'El servidor bloqueó la respuesta: datos de contacto.' })
+        } else {
+          setToast({ kind: 'bad', text: 'El server rechazó la respuesta.' })
+        }
       }
     } else {
       commit((previous) => ({
