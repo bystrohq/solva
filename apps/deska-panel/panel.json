@@ -2,19 +2,25 @@
   "schema": 1,
   "id": "vendetodo-room",
   "name": "VendeTodo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sala, tasación y preguntas de VendeTodo: consignación asistida por agentes.",
   "author": "Bystro Labs",
   "icon": "icon.svg",
   "color": "#ffe14d",
   "category": "productivity",
-  "permissions": ["agent", "notify"],
+  "permissions": [
+    "agent",
+    "notify"
+  ],
   "sdk": 8,
   "contributes": {
     "panel": {
       "entry": "index.html",
       "scope": "workspace",
-      "size": { "width": 880, "height": 660 }
+      "size": {
+        "width": 880,
+        "height": 660
+      }
     }
   },
   "agent": {
@@ -37,22 +43,51 @@
         "output": {
           "type": "object",
           "properties": {
-            "roomId": { "type": "string", "maxLength": 64 },
-            "roomName": { "type": "string", "maxLength": 120 },
+            "roomId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "roomName": {
+              "type": "string",
+              "maxLength": 120
+            },
             "items": {
               "type": "array",
               "maxItems": 100,
               "items": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string", "maxLength": 64 },
-                  "name": { "type": "string", "maxLength": 160 },
-                  "status": { "type": "string", "maxLength": 20 },
-                  "condition": { "type": "string", "maxLength": 10 },
-                  "price": { "type": "number", "minimum": 0 },
-                  "mlItemId": { "type": "string", "maxLength": 32 }
+                  "id": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 10
+                  },
+                  "price": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "mlItemId": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
                 },
-                "required": ["id", "name", "status", "condition"]
+                "required": [
+                  "id",
+                  "name",
+                  "status",
+                  "condition"
+                ]
               }
             },
             "pendingQuestions": {
@@ -61,28 +96,73 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string", "maxLength": 64 },
-                  "itemId": { "type": "string", "maxLength": 64 },
-                  "text": { "type": "string", "maxLength": 2000 },
-                  "status": { "type": "string", "maxLength": 10 },
-                  "receivedAt": { "type": "string", "maxLength": 40 }
+                  "id": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "itemId": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 10
+                  },
+                  "receivedAt": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
                 },
-                "required": ["id", "itemId", "text", "status"]
+                "required": [
+                  "id",
+                  "itemId",
+                  "text",
+                  "status"
+                ]
               }
             },
             "ml": {
               "type": "object",
               "properties": {
-                "connected": { "type": "boolean" },
-                "siteId": { "type": "string", "maxLength": 3 },
-                "nickname": { "type": "string", "maxLength": 80 },
-                "tokenHealth": { "type": "string", "maxLength": 10 }
+                "connected": {
+                  "type": "boolean"
+                },
+                "siteId": {
+                  "type": "string",
+                  "maxLength": 3
+                },
+                "nickname": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "tokenHealth": {
+                  "type": "string",
+                  "maxLength": 10
+                }
               },
-              "required": ["connected", "siteId", "tokenHealth"]
+              "required": [
+                "connected",
+                "siteId",
+                "tokenHealth"
+              ]
             },
-            "updatedAt": { "type": "string", "maxLength": 40 }
+            "updatedAt": {
+              "type": "string",
+              "maxLength": 40
+            }
           },
-          "required": ["roomId", "roomName", "items", "pendingQuestions", "ml", "updatedAt"]
+          "required": [
+            "roomId",
+            "roomName",
+            "items",
+            "pendingQuestions",
+            "ml",
+            "updatedAt"
+          ]
         }
       },
       {
@@ -92,9 +172,15 @@
         "input": {
           "type": "object",
           "properties": {
-            "itemId": { "type": "string", "maxLength": 64, "description": "Ítem a enfocar." }
+            "itemId": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Ítem a enfocar."
+            }
           },
-          "required": ["itemId"]
+          "required": [
+            "itemId"
+          ]
         }
       },
       {
@@ -104,21 +190,58 @@
         "input": {
           "type": "object",
           "properties": {
-            "itemId": { "type": "string", "maxLength": 64, "description": "Ítem tasado." },
-            "listPrice": { "type": "number", "minimum": 0, "description": "Precio de lista propuesto." },
-            "suggestedPrice": { "type": "number", "minimum": 0, "description": "Precio sugerido por el modelo." },
-            "netPerUnit": { "type": "number", "description": "Neto estimado por unidad." },
-            "totalFees": { "type": "number", "minimum": 0, "description": "Suma de comisión, envío e impuestos." },
+            "itemId": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Ítem tasado."
+            },
+            "listPrice": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Precio de lista propuesto."
+            },
+            "suggestedPrice": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Precio sugerido por el modelo."
+            },
+            "netPerUnit": {
+              "type": "number",
+              "description": "Neto estimado por unidad."
+            },
+            "totalFees": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Suma de comisión, envío e impuestos."
+            },
             "currency": {
               "type": "string",
               "maxLength": 3,
-              "enum": ["ARS", "MXN", "CLP"],
+              "enum": [
+                "ARS",
+                "MXN",
+                "CLP"
+              ],
               "description": "Moneda del sitio."
             },
-            "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
-            "rationale": { "type": "string", "maxLength": 500 }
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 500
+            }
           },
-          "required": ["itemId", "listPrice", "suggestedPrice", "netPerUnit", "totalFees", "currency"]
+          "required": [
+            "itemId",
+            "listPrice",
+            "suggestedPrice",
+            "netPerUnit",
+            "totalFees",
+            "currency"
+          ]
         }
       },
       {
@@ -128,14 +251,41 @@
         "input": {
           "type": "object",
           "properties": {
-            "itemId": { "type": "string", "maxLength": 64, "description": "Ítem. Si se omite, aplica a toda la sala." },
-            "floorPrice": { "type": "number", "minimum": 0 },
-            "targetPrice": { "type": "number", "minimum": 0 },
-            "maxAutoDiscountPct": { "type": "number", "minimum": 0, "maximum": 80 },
-            "autoReply": { "type": "boolean" },
-            "tone": { "type": "string", "maxLength": 10, "enum": ["friendly", "firm", "neutral"] }
+            "itemId": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Ítem. Si se omite, aplica a toda la sala."
+            },
+            "floorPrice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "targetPrice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "maxAutoDiscountPct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 80
+            },
+            "autoReply": {
+              "type": "boolean"
+            },
+            "tone": {
+              "type": "string",
+              "maxLength": 10,
+              "enum": [
+                "friendly",
+                "firm",
+                "neutral"
+              ]
+            }
           },
-          "required": ["floorPrice", "targetPrice"]
+          "required": [
+            "floorPrice",
+            "targetPrice"
+          ]
         }
       },
       {
@@ -145,13 +295,34 @@
         "input": {
           "type": "object",
           "properties": {
-            "questionId": { "type": "string", "maxLength": 64, "description": "Id de la pregunta en nuestro sistema." },
-            "itemId": { "type": "string", "maxLength": 64, "description": "Ítem al que refiere." },
-            "text": { "type": "string", "maxLength": 2000, "description": "Texto de la pregunta." },
-            "asker": { "type": "string", "maxLength": 80 },
-            "receivedAt": { "type": "string", "maxLength": 40 }
+            "questionId": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Id de la pregunta en nuestro sistema."
+            },
+            "itemId": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Ítem al que refiere."
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Texto de la pregunta."
+            },
+            "asker": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "receivedAt": {
+              "type": "string",
+              "maxLength": 40
+            }
           },
-          "required": ["itemId", "text"]
+          "required": [
+            "itemId",
+            "text"
+          ]
         }
       },
       {
@@ -161,10 +332,21 @@
         "input": {
           "type": "object",
           "properties": {
-            "questionId": { "type": "string", "maxLength": 64, "description": "Pregunta a responder." },
-            "answer": { "type": "string", "maxLength": 2000, "description": "Texto propuesto para el comprador." }
+            "questionId": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Pregunta a responder."
+            },
+            "answer": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Texto propuesto para el comprador."
+            }
           },
-          "required": ["questionId", "answer"]
+          "required": [
+            "questionId",
+            "answer"
+          ]
         }
       }
     ]

@@ -18,11 +18,16 @@ export interface DeskaTheme {
   tokens: Record<string, string>
 }
 
+export interface DeskaVisibility {
+  visible: boolean
+  idle: boolean
+}
+
 export interface DeskaInit {
   panel: { id: string; name: string; version: string | null; dev: boolean }
   place: PanelPlace
   theme: DeskaTheme
-  visibility: { visible: boolean; idle: boolean }
+  visibility: DeskaVisibility
   permissions: string[]
   declined: string[]
   locale: string
@@ -38,8 +43,8 @@ export interface AgentActionCall {
 
 export interface DeskaBridge {
   ready(): Promise<DeskaInit>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  on(name: string, fn: (payload: any) => void): () => void
+  /** `never` obliga a cada suscriptor a declarar el payload que espera. */
+  on(name: string, fn: (payload: never) => void): () => void
   storage: {
     get<T = unknown>(key: string): Promise<T | null>
     set(key: string, value: unknown): Promise<boolean>

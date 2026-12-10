@@ -203,6 +203,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const initRef = useRef<DeskaInit | null>(null)
   const bootedRef = useRef(false)
   const processedRef = useRef(new Set<string>())
+  const actionQueueRef = useRef<AgentActionCall[]>([])
+  const actionBusyRef = useRef(false)
   const [hostTheme, setHostTheme] = useState<'light' | 'dark'>('light')
 
   const set = useCallback((updater: AppState | ((previous: AppState) => AppState)) => {
@@ -356,21 +358,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   ])
 
   // --- Acciones MCP (se registran antes de ready) -------------------------
+  // Una llamada puede llegar antes de que terminemos de cargar
+  // `deska.storage` (panel oculto recién arrancado). Si respondiéramos con el
+  // estado semilla, una lectura mentiría y una escritura se pisaría al cargar.
+  // Por eso se encolan y se procesan de a una cuando `ready` es true.
+  const processActions = useCallback(async () => {
+    if (actionBusyRef.current) return
+    actionBusyRef.current = true
+    try {
+      while (actionQueueRef.current.length > 0) {
+        const call = actionQueueRef.current.shift()
+        if (!call) break
+        let result: unknown = { ok: false, error: 'failed' }
+        try {
+          const outcome = runAgentAction(call, stateRef.current)
+          result = outcome.result
+          if (outcome.next) {
+            stateRef.current = outcome.next
+            set(outcome.next)
+          }
+        } catch {
+          result = { ok: false, error: 'failed' }
+        }
+        try {
+          await bridgeRef.current.agent?.respond(call.callId, result)
+        } catch {
+          /* la llamada expiró (30 s) o el panel se cerró */
+        }
+      }
+    } finally {
+      actionBusyRef.current = false
+    }
+  }, [set])
+
   useEffect(() => {
     const bridge = bridgeRef.current
     const off = bridge.on('agent.action', (call: AgentActionCall) => {
-      void (async () => {
-        const { next, result } = runAgentAction(call, stateRef.current)
-        if (next) set(() => next)
-        try {
-          await bridge.agent?.respond(call.callId, result)
-        } catch {
-          /* la llamada expiró (30 s) */
-        }
-      })()
+      actionQueueRef.current.push(call)
+      if (stateRef.current.ready) void processActions()
     })
     return off
-  }, [set])
+  }, [processActions])
+
+  useEffect(() => {
+    if (state.ready) void processActions()
+  }, [state.ready, processActions])
 
   // --- Título del canvas --------------------------------------------------
   useEffect(() => {

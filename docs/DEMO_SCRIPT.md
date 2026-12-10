@@ -54,7 +54,8 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 1. Señalá el número grande de **Neto ML** y el de **Neto mano a mano**.
 2. “Mercado Libre te cobra comisión, cuotas y envío. Acá está el costo real, no el precio
    de lista.”
-3. Señalá la diferencia: “**Mano a mano te deja $44.500 más** (13,9 % del precio).”
+3. Señalá la diferencia: “**Mano a mano te deja casi $50.000 más** en este sillón: un 15 % del
+   precio que se queda Mercado Libre entre comisión, cuotas y envío.”
 4. Tocá **Más rápido** y mostrá que la recomendación cambia: “Si necesitás vender ya, ML
    llega a miles de compradores; el panel te dice cuánto te cuesta esa velocidad.”
 5. “Nadie más te muestra esto. El piso de negociación sale de acá, no del precio de lista.”
