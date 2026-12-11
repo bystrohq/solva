@@ -1,4 +1,4 @@
-import { AlertCircle, Check, ImagePlus, Loader2, Plug } from 'lucide-react'
+import { AlertCircle, Camera, Check, ImagePlus, Loader2, Plug } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { isImageFile, MAX_IMAGE_BYTES } from '../lib/media'
 import { useStore } from '../lib/store'
@@ -93,6 +93,17 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
           <Button
             variant="primary"
             disabled={scanning}
+            title="Abrí la cámara en vivo para detectar objetos al instante"
+            onClick={(event) => {
+              event.stopPropagation()
+              commands.openCamera()
+            }}
+          >
+            <Camera className="size-4" /> Abrir cámara
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={scanning}
             title="JPG, PNG o WEBP, hasta 8 MB"
             onClick={(event) => {
               event.stopPropagation()
@@ -102,14 +113,14 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
             Elegir foto
           </Button>
           <Button
-            variant="secondary"
+            variant="ghost"
             disabled={scanning}
             onClick={(event) => {
               event.stopPropagation()
               void commands.loadDemoPhoto()
             }}
           >
-            Usar foto de ejemplo
+            Ejemplo
           </Button>
         </div>
       </div>

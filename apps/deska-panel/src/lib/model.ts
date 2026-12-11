@@ -15,6 +15,7 @@ import type {
   PanelSnapshot,
   RoomItem,
 } from '@vendetodo/shared'
+import type { CameraCaptureResult } from './camera'
 
 export type Tab = 'room' | 'sales' | 'inbox'
 export type DataMode = 'mock' | 'live'
@@ -119,6 +120,7 @@ export interface AppState {
   serverNote: string | null
   kitItemId: string | null
   settingsOpen: boolean
+  cameraOpen: boolean
   /** Foto demo cargada sin subir archivo (para ensayar sin material). */
   lastSyncAt: string | null
 }
@@ -130,6 +132,9 @@ export interface PanelCommands {
   setSite(site: CountrySite): Promise<void>
   toast(kind: Toast['kind'], text: string): void
   uploadPhoto(file: File): Promise<void>
+  captureFromCamera(capture: CameraCaptureResult): Promise<void>
+  openCamera(): void
+  closeCamera(): void
   loadDemoPhoto(): Promise<void>
   clearPhoto(): void
   rescan(): Promise<void>

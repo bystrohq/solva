@@ -48,6 +48,7 @@ import {
   subscribeEvents,
 } from './api'
 import { runAgentAction } from './actions'
+import { scaleFallbackPrice, type CameraCaptureResult } from './camera'
 import { compareChannels } from './compare'
 import {
   DEFAULT_SETTINGS,
@@ -136,6 +137,7 @@ function bootstrap(): AppState {
     serverNote: null,
     kitItemId: null,
     settingsOpen: false,
+    cameraOpen: false,
     lastSyncAt: null,
   }
 }
@@ -638,6 +640,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       note: string | null,
       mode: 'mock' | 'live',
       roomId?: string,
+      sizeOverrides?: Record<string, ItemSize>,
     ) => {
       const now = new Date().toISOString()
       const normalized = items.map((item) => ({
@@ -646,7 +649,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         updatedAt: now,
       }))
       const sizes: Record<string, ItemSize> = {}
-      for (const item of normalized) sizes[item.id] = templateSize(item.name)
+      for (const item of normalized) {
+        sizes[item.id] = sizeOverrides?.[item.id] ?? templateSize(item.name)
+      }
       set((previous) => ({
         ...previous,
         photo,
@@ -741,6 +746,106 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         )
       } catch (error) {
         pushToast('bad', error instanceof Error ? error.message : 'No pude leer la foto.')
+      } finally {
+        set((previous) => ({
+          ...previous,
+          busy: previous.busy.filter((key) => key !== 'scan'),
+        }))
+      }
+    },
+    [adoptScan, pushToast, set],
+  )
+
+  const openCamera = useCallback(
+    () => set((previous) => ({ ...previous, cameraOpen: true })),
+    [set],
+  )
+  const closeCamera = useCallback(
+    () => set((previous) => ({ ...previous, cameraOpen: false })),
+    [set],
+  )
+
+  const captureFromCamera = useCallback(
+    async (capture: CameraCaptureResult) => {
+      set((previous) => ({
+        ...previous,
+        cameraOpen: false,
+        tab: 'room',
+        busy: [...previous.busy, 'scan'],
+      }))
+      try {
+        const now = new Date().toISOString()
+        const current = stateRef.current
+        const photo: PhotoState = {
+          src: capture.dataUrl,
+          name: capture.file.name,
+          width: capture.width,
+          height: capture.height,
+          source: 'upload',
+          addedAt: now,
+        }
+
+        const localSizes: Record<string, ItemSize> = {}
+        const localItems: RoomItem[] = capture.detections.map((det) => {
+          const id = uid('itm')
+          localSizes[id] = det.size
+          return {
+            id,
+            roomId: current.snapshot.roomId,
+            name: det.label,
+            condition: 'used',
+            quantity: 1,
+            status: 'draft',
+            price: scaleFallbackPrice(det.fallbackPriceArs, current.snapshot.ml.siteId),
+            bbox: det.bbox,
+            createdAt: now,
+            updatedAt: now,
+          }
+        })
+
+        if (current.mode === 'live' && current.runtime !== 'deska') {
+          try {
+            const result = await scanRoom({
+              roomId: current.snapshot.roomId,
+              roomName: current.snapshot.roomName,
+              imageBase64: dataUrlToBase64(capture.dataUrl),
+              mimeType: 'image/jpeg',
+            })
+            const isDemoFallback = result.warnings.some((w) =>
+              w.toLowerCase().includes('llm_api_key no configurada'),
+            )
+            if (!isDemoFallback || localItems.length === 0) {
+              adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
+              return
+            }
+            adoptScan(
+              localItems,
+              photo,
+              'Objetos detectados en cámara. Configurá LLM_API_KEY para identificación completa con IA.',
+              'mock',
+              undefined,
+              localSizes,
+            )
+            return
+          } catch (error) {
+            const notReady =
+              error instanceof ApiError && (error.notImplemented || error.offline)
+            if (!notReady && localItems.length === 0) throw error
+          }
+        }
+
+        if (localItems.length > 0) {
+          adoptScan(localItems, photo, null, 'mock', undefined, localSizes)
+        } else {
+          adoptScan(
+            [],
+            photo,
+            'Foto capturada. Agregá un objeto o volvé a apuntar la cámara.',
+            'mock',
+          )
+        }
+      } catch (error) {
+        pushToast('bad', error instanceof Error ? error.message : 'No pude procesar la captura.')
       } finally {
         set((previous) => ({
           ...previous,
@@ -1685,6 +1790,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSite,
       toast: pushToast,
       uploadPhoto,
+      captureFromCamera,
+      openCamera,
+      closeCamera,
       loadDemoPhoto,
       clearPhoto,
       rescan,
@@ -1714,7 +1822,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       addItem,
       approveDraft,
+      captureFromCamera,
       clearPhoto,
+      closeCamera,
       closeKit,
       closeSettings,
       connectMl,
@@ -1726,6 +1836,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loadDemoPhoto,
       markSold,
       moveBox,
+      openCamera,
       openKit,
       openSettings,
       publish,

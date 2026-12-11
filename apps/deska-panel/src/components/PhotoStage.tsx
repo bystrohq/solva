@@ -1,4 +1,4 @@
-import { ImageUp, Loader2, Maximize2, RefreshCw, Trash2 } from 'lucide-react'
+import { Camera, ImageUp, Loader2, Maximize2, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { PhotoState } from '../lib/model'
 import { useStore } from '../lib/store'
@@ -87,6 +87,15 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
               className={TOOL}
             >
               <Maximize2 className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Abrir cámara"
+              title="Abrir cámara en vivo"
+              onClick={commands.openCamera}
+              className={TOOL}
+            >
+              <Camera className="size-4" />
             </button>
             <button
               type="button"
