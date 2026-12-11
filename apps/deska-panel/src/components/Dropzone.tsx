@@ -1,5 +1,6 @@
 import { AlertCircle, Camera, Check, ImagePlus, Loader2, Plug } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
+import { isCameraSupported } from '../lib/camera'
 import { isImageFile, MAX_IMAGE_BYTES } from '../lib/media'
 import { useStore } from '../lib/store'
 import RoomMarketPicker from './RoomMarketPicker'
@@ -25,6 +26,7 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
   const scanning = state.busy.includes('scan')
   const { ml } = state.snapshot
   const itemCount = state.snapshot.items.length
+  const [canUseCamera] = useState(isCameraSupported)
 
   const submit = (file: File | undefined) => {
     if (!file || scanning) return
@@ -83,26 +85,38 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
         </span>
         <div aria-live="polite">
           <p className="text-[16px] font-semibold">
-            {scanning ? 'Mirando tu foto…' : over ? 'Soltala acá' : 'Arrastrá una foto de tu cuarto'}
+            {scanning
+              ? 'Mirando tu foto…'
+              : over
+                ? 'Soltala acá'
+                : canUseCamera
+                  ? 'Mostranos tu cuarto'
+                  : 'Arrastrá una foto de tu cuarto'}
           </p>
           <p className="mt-0.5 text-[13px] text-muted">
-            {scanning ? 'Un momento' : 'Te decimos qué vender y cuánto te queda'}
+            {scanning
+              ? 'Un momento'
+              : canUseCamera
+                ? 'Abrí la cámara o arrastrá una foto acá'
+                : 'Te decimos qué vender y cuánto te queda'}
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
+          {canUseCamera ? (
+            <Button
+              variant="primary"
+              disabled={scanning}
+              title="Detecta los objetos en vivo mientras apuntás"
+              onClick={(event) => {
+                event.stopPropagation()
+                commands.openCamera()
+              }}
+            >
+              <Camera className="size-4" /> Abrir cámara
+            </Button>
+          ) : null}
           <Button
-            variant="primary"
-            disabled={scanning}
-            title="Abrí la cámara en vivo para detectar objetos al instante"
-            onClick={(event) => {
-              event.stopPropagation()
-              commands.openCamera()
-            }}
-          >
-            <Camera className="size-4" /> Abrir cámara
-          </Button>
-          <Button
-            variant="secondary"
+            variant={canUseCamera ? 'secondary' : 'primary'}
             disabled={scanning}
             title="JPG, PNG o WEBP, hasta 8 MB"
             onClick={(event) => {

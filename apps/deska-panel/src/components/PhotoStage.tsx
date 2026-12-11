@@ -90,8 +90,8 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
             </button>
             <button
               type="button"
-              aria-label="Abrir cámara"
-              title="Abrir cámara en vivo"
+              aria-label="Sacar otra foto con la cámara"
+              title="Sacar otra foto con la cámara"
               onClick={commands.openCamera}
               className={TOOL}
             >
