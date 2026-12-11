@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>VendeTodo · Conectar Mercado Libre</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --vt-paper: #f4f3ef;
+        --vt-card: #ffffff;
+        --vt-ink: #13120e;
+        --vt-muted: #5c584f;
+        --vt-accent: #ffd43b;
+        --vt-accent-ink: #13120e;
+        --vt-good: #0b7550;
+        --vt-bad: #ad3620;
+        --vt-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --vt-paper: #0c0d10;
+          --vt-card: #15171b;
+          --vt-ink: #f5f2ea;
+          --vt-muted: #b3ad9f;
+          --vt-accent: #ffd84a;
+          --vt-good: #4fdaa2;
+          --vt-bad: #ff8a70;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--vt-paper);
+        color: var(--vt-ink);
+        font-family: var(--vt-sans);
+        font-size: 15px;
+        line-height: 1.45;
+        letter-spacing: -0.006em;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        padding: 28px;
+        border-radius: 24px;
+        background: var(--vt-card);
+        box-shadow: 0 1px 2px rgb(19 18 14 / 0.04), 0 18px 40px -24px rgb(19 18 14 / 0.3);
+        text-align: center;
+      }
+      .logo {
+        width: 52px;
+        height: 52px;
+        margin: 0 auto 16px;
+        border-radius: 15px;
+        background: var(--vt-accent);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: var(--vt-accent-ink);
+        font-size: 22px;
+        letter-spacing: -0.04em;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 19px;
+        font-weight: 650;
+        letter-spacing: -0.022em;
+      }
+      h1[data-state='ok'] {
+        color: var(--vt-good);
+      }
+      h1[data-state='error'] {
+        color: var(--vt-bad);
+      }
+      p {
+        margin: 0;
+        color: var(--vt-muted);
+        font-size: 14px;
+      }
+      a {
+        display: inline-block;
+        margin-top: 18px;
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: var(--vt-accent);
+        color: var(--vt-accent-ink);
+        font-weight: 600;
+        font-size: 14px;
+        text-decoration: none;
+      }
+      a[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="logo" aria-hidden="true">VT</div>
+      <h1 id="status" data-state="ok">Conectando con Mercado Libre…</h1>
+      <p id="detail">Hablando con el servidor de VendeTodo en tu computadora.</p>
+      <a id="retry" href="#" hidden>Volver a intentar</a>
+    </main>
+    <script>
+      /*
+       * Puente de vuelta del OAuth de Mercado Libre (issue #16).
+       *
+       * Mercado Libre sólo acepta un redirect URI HTTPS público. El redirect
+       * configurado en DevCenter sigue siendo
+       * `https://bystrohq.github.io/vendetodo/callback.html`; este mismo archivo
+       * se sirve también en `https://vendetodoo.vercel.app/callback.html`, así
+       * que funciona con cualquiera de los dos mientras se actualice el
+       * redirect en DevCenter (paso manual, ver issue #19).
+       *
+       * En ambos casos devolvemos `code` + `state` al servidor que corre en la
+       * máquina de la persona (`http://localhost:3456`).
+       *
+       * Vive en `apps/web/public/` para que el deploy no lo pierda: si se
+       * borra, el login real de ML deja de funcionar.
+       */
+      const CALLBACK = 'http://localhost:3456/api/ml/callback'
+      const params = new URLSearchParams(window.location.search)
+      const code = params.get('code')
+      const state = params.get('state')
+      const error = params.get('error')
+      const errorDescription = params.get('error_description')
+
+      const heading = document.getElementById('status')
+      const detail = document.getElementById('detail')
+      const retry = document.getElementById('retry')
+
+      function show(title, message, isError) {
+        heading.textContent = title
+        heading.dataset.state = isError ? 'error' : 'ok'
+        detail.textContent = message
+      }
+
+      if (error) {
+        show('Mercado Libre no autorizó la conexión.', errorDescription || error, true)
+      } else if (!code || !state) {
+        show(
+          'Falta el código de Mercado Libre.',
+          'Abrí esta página desde el botón “Conectar Mercado Libre” de VendeTodo, no directamente.',
+          true,
+        )
+      } else {
+        const target = CALLBACK + '?' + params.toString()
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 8000)
+
+        fetch(target, { mode: 'cors', signal: controller.signal })
+          .then(async (response) => {
+            if (!response.ok) throw new Error('HTTP ' + response.status)
+            show('¡Mercado Libre conectado!', 'Ya podés volver a VendeTodo y publicar.')
+            setTimeout(() => window.close(), 1400)
+          })
+          .catch(() => {
+            show(
+              'No pude avisarle al servidor.',
+              'Verificá que VendeTodo esté corriendo en http://localhost:3456 y volvé a intentar.',
+              true,
+            )
+            retry.href = target
+            retry.hidden = false
+          })
+          .finally(() => clearTimeout(timer))
+      }
+    </script>
+  </body>
+</html>
