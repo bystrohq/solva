@@ -23,7 +23,6 @@ const EnvSchema = z.object({
   SUPABASE_URL: z.string().default(''),
   SUPABASE_ANON_KEY: z.string().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
-  SUPABASE_SCHEMA: z.string().default('solva'),
 
   ML_CLIENT_ID: z.string().default(''),
   ML_CLIENT_SECRET: z.string().default(''),

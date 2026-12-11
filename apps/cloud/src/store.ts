@@ -33,7 +33,6 @@ import type {
 } from '@solva/shared'
 import type { AuthContext } from './auth.js'
 import type { Env } from './env.js'
-import { isMlConfigured } from './env.js'
 import { CloudHttpError } from './lib/errors.js'
 import type { CloudSupabaseClient } from './supabase.js'
 import type { Database, Json } from './supabase-types.gen.js'
@@ -650,46 +649,6 @@ export class CloudStore implements CloudStorePort {
     return data ? MlConnectionRowSchema.parse(data) : null
   }
 
-  async getMlStatus(tenantId: string | null): Promise<MlConnectionStatus> {
-    const configured = isMlConfigured(this.config)
-    const base: MlConnectionStatus = {
-      connected: false,
-      siteId: this.config.ML_SITE_ID,
-      scopes: [],
-      tokenHealth: configured ? 'expired' : 'missing',
-    }
-    if (!tenantId) return base
-
-    const connection = await this.getConnection(tenantId)
-    if (!connection) {
-      return { ...base, siteId: this.config.ML_SITE_ID }
-    }
-
-    const scopes = parseStringArray(connection.scopes)
-    const connected = Boolean(connection.access_token_enc)
-    const expiresMs = connection.expires_at ? Date.parse(connection.expires_at) : 0
-    const remainingMs = expiresMs - this.now()
-    const tokenHealth = !connected
-      ? configured
-        ? 'expired'
-        : 'missing'
-      : !Number.isFinite(remainingMs) || remainingMs <= 0
-        ? 'expired'
-        : remainingMs < 30 * 60 * 1000
-          ? 'expiring'
-          : 'ok'
-
-    return {
-      connected,
-      siteId: z.enum(['MLA', 'MLM', 'MLC']).catch(this.config.ML_SITE_ID).parse(connection.site_id),
-      ...(connection.nickname ? { nickname: connection.nickname } : {}),
-      ...(connection.expires_at ? { expiresAt: iso(connection.expires_at) } : {}),
-      scopes,
-      tokenHealth,
-      ...(connection.last_sync_at ? { lastSyncAt: iso(connection.last_sync_at) } : {}),
-    }
-  }
-
   async saveConnection(input: SaveConnectionInput): Promise<void> {
     const { error } = await this.admin.from('ml_connections').upsert(
       {
@@ -702,7 +661,7 @@ export class CloudStore implements CloudStorePort {
         refresh_token_enc: input.refreshTokenEnc ?? null,
         expires_at: input.expiresAt,
         scopes: input.scopes,
-        ...(input.lastSyncAt ? { last_sync_at: input.lastSyncAt } : {}),
+        last_sync_at: input.lastSyncAt ?? null,
         updated_at: new Date(this.now()).toISOString(),
       },
       { onConflict: 'tenant_id' },

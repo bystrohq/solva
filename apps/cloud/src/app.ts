@@ -265,6 +265,13 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     if (!item) throw new CloudHttpError(404, 'not_found', `No existe el ítem ${itemId}.`)
 
     if (item.status === 'published' && item.mlItemId) return c.json(item)
+    if (item.mlItemId) {
+      throw new CloudHttpError(
+        409,
+        'already_linked',
+        'El ítem ya está vinculado a Mercado Libre. Actualizalo desde el modo local/Deska.',
+      )
+    }
     assertPublishable(item)
 
     const input = await parseBody(c, CloudPublishInputSchema)

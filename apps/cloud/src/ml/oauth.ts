@@ -207,7 +207,6 @@ export class CloudMlOAuth implements MlOAuthPort {
       ...(refreshTokenEnc ? { refreshTokenEnc } : {}),
       expiresAt,
       scopes,
-      lastSyncAt: new Date(this.now()).toISOString(),
     })
 
     return {
