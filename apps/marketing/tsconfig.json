@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@vendetodo/shared/fees": ["../../packages/shared/src/fees.ts"],
+      "@vendetodo/shared/contact": ["../../packages/shared/src/deska-actions.ts"],
+      "@vendetodo/shared/demo": ["../../packages/shared/src/demo.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+}
