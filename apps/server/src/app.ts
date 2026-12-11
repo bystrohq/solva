@@ -145,6 +145,16 @@ const ReplyBodySchema = z.object({
   answer: z.string().trim().min(1, 'Falta `answer` (string no vacío).').max(2000),
 })
 
+const PostSaleReplyBodySchema = z.object({
+  text: z.string().trim().min(1, 'Falta `text` (string no vacío).'),
+  toUserId: z.string().trim().min(1).max(64).optional(),
+})
+
+const MessagesQuerySchema = z.object({
+  packId: IdSchema.optional(),
+  itemId: IdSchema.optional(),
+})
+
 const WebhookBodySchema = z.object({
   _id: z.string().min(1).max(128),
   resource: z.string().min(1).max(256),
@@ -226,54 +236,85 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
 
   // Late-bound reference so incoming ML questions can trigger auto-reply via ML client
   let mlServiceRef: MlIntegrationService | null = options.mlService ?? null
+  const inFlightNegotiations = new Set<string>()
 
   const processQuestionNegotiation = async (
     item: RoomItem,
     question: BuyerQuestion,
   ): Promise<BuyerQuestion> => {
-    const policy = store.getPolicyForItem(item.id)
-    const result = await negotiationService.negotiateQuestion(item, question, policy)
-    const guardrail = validateAnswerGuardrails({
-      answer: result.draft,
-      policy,
-      ...(result.proposedAmount !== undefined ? { proposedAmount: result.proposedAmount } : {}),
-    })
-
-    if (!guardrail.allowed) {
-      const blocked =
-        store.updateQuestion(question.id, {
-          draft: result.draft,
-          status: 'blocked',
-          blockReasons: guardrail.contactLeaks,
-        }) ?? question
-      publish('question:answered', { question: blocked })
-      return blocked
+    const current = store.findQuestion(question.id) ?? question
+    if (current.status === 'answered' || inFlightNegotiations.has(question.id)) {
+      return current
     }
 
-    if (result.shouldAutoSend) {
-      if (question.mlQuestionId && mlServiceRef && getMlStatus().connected) {
-        await mlServiceRef.answerMlQuestion(question.mlQuestionId, result.draft)
+    inFlightNegotiations.add(question.id)
+    try {
+      const policy = store.getPolicyForItem(item.id)
+      const result = await negotiationService.negotiateQuestion(item, current, policy)
+      const guardrail = validateAnswerGuardrails({
+        answer: result.draft,
+        policy,
+        ...(result.proposedAmount !== undefined ? { proposedAmount: result.proposedAmount } : {}),
+      })
+
+      if (!guardrail.allowed) {
+        const blocked =
+          store.updateQuestion(question.id, {
+            draft: result.draft,
+            status: 'blocked',
+            blockReasons: guardrail.contactLeaks,
+          }) ?? current
+        publish('question:answered', { question: blocked })
+        return blocked
       }
-      const answered =
+
+      const latest = store.findQuestion(question.id)
+      if (latest?.status === 'answered') {
+        return latest
+      }
+
+      if (result.shouldAutoSend) {
+        if (current.mlQuestionId && mlServiceRef && mlServiceRef.isConnected()) {
+          try {
+            await mlServiceRef.answerMlQuestion(current.mlQuestionId, result.draft)
+          } catch (err) {
+            const safeErr = sanitizeForLog(err)
+            if (config.NODE_ENV !== 'test') {
+              console.error('[vendetodo] fallo al auto-responder en ML:', safeErr)
+            }
+            const drafted =
+              store.updateQuestion(question.id, {
+                draft: result.draft,
+                status: 'drafted',
+                blockReasons: [],
+              }) ?? current
+            publish('question:received', { question: drafted })
+            return drafted
+          }
+        }
+        const answered =
+          store.updateQuestion(question.id, {
+            draft: result.draft,
+            answer: result.draft,
+            status: 'answered',
+            answeredAt: new Date().toISOString(),
+            blockReasons: [],
+          }) ?? current
+        publish('question:answered', { question: answered })
+        return answered
+      }
+
+      const drafted =
         store.updateQuestion(question.id, {
           draft: result.draft,
-          answer: result.draft,
-          status: 'answered',
-          answeredAt: new Date().toISOString(),
+          status: 'drafted',
           blockReasons: [],
-        }) ?? question
-      publish('question:answered', { question: answered })
-      return answered
+        }) ?? current
+      publish('question:received', { question: drafted })
+      return drafted
+    } finally {
+      inFlightNegotiations.delete(question.id)
     }
-
-    const drafted =
-      store.updateQuestion(question.id, {
-        draft: result.draft,
-        status: 'drafted',
-        blockReasons: [],
-      }) ?? question
-    publish('question:received', { question: drafted })
-    return drafted
   }
 
   const mlService: MlIntegrationService =
@@ -687,6 +728,10 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
     const question = store.findQuestion(id)
     if (!question) return apiError(c, 404, 'not_found', `No existe la pregunta ${id}.`)
 
+    if (question.status === 'answered') {
+      return apiError(c, 409, 'already_answered', 'La pregunta ya fue respondida.')
+    }
+
     const raw = await c.req.json().catch(() => null)
     const parsed = ReplyBodySchema.safeParse(raw)
     if (!parsed.success) {
@@ -730,7 +775,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
       )
     }
 
-    if (question.mlQuestionId && getMlStatus().connected) {
+    if (question.mlQuestionId && mlService.isConnected()) {
       await mlService.answerMlQuestion(question.mlQuestionId, answer)
     }
 
@@ -745,6 +790,88 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
 
     publish('question:answered', { question: answered })
     return c.json(answered, 200)
+  })
+
+  // --- Post-sale messaging (tag=post_sale, 350-char + anti-ban) ------------
+  app.get('/api/messages', (c) => {
+    const rawPackId = c.req.query('packId')
+    const rawItemId = c.req.query('itemId')
+    const parsed = MessagesQuerySchema.safeParse({
+      ...(rawPackId ? { packId: rawPackId } : {}),
+      ...(rawItemId ? { itemId: rawItemId } : {}),
+    })
+    if (!parsed.success) {
+      return apiError(c, 400, 'invalid_query', 'Parámetros de consulta inválidos para mensajes.', {
+        issues: parsed.error.issues,
+      })
+    }
+
+    c.header('cache-control', 'no-store')
+    const filter = {
+      ...(parsed.data.packId ? { packId: parsed.data.packId } : {}),
+      ...(parsed.data.itemId ? { itemId: parsed.data.itemId } : {}),
+    }
+    const threads = store.listPostSaleThreads(filter)
+    const messages = store.listPostSaleMessages(filter)
+    return c.json({ threads, messages }, 200)
+  })
+
+  app.get('/api/messages/:packId', async (c) => {
+    const parsedPackId = IdSchema.safeParse(c.req.param('packId'))
+    if (!parsedPackId.success) {
+      return apiError(c, 400, 'invalid_id', 'El parámetro `packId` tiene formato inválido.', {
+        issues: parsedPackId.error.issues,
+      })
+    }
+
+    c.header('cache-control', 'no-store')
+    const thread = await mlService.fetchPackMessages(parsedPackId.data)
+    return c.json(thread, 200)
+  })
+
+  app.post('/api/messages/:packId/reply', async (c) => {
+    const parsedPackId = IdSchema.safeParse(c.req.param('packId'))
+    if (!parsedPackId.success) {
+      return apiError(c, 400, 'invalid_id', 'El parámetro `packId` tiene formato inválido.', {
+        issues: parsedPackId.error.issues,
+      })
+    }
+
+    const raw = await c.req.json().catch(() => null)
+    const parsed = PostSaleReplyBodySchema.safeParse(raw)
+    if (!parsed.success) {
+      return apiError(
+        c,
+        400,
+        'invalid_body',
+        parsed.error.issues[0]?.message ?? 'Falta `text` (string no vacío).',
+        { issues: parsed.error.issues },
+      )
+    }
+
+    const message = await mlService.sendPackMessage(
+      parsedPackId.data,
+      parsed.data.text,
+      parsed.data.toUserId ? { toUserId: parsed.data.toUserId } : undefined,
+    )
+    return c.json(message, 200)
+  })
+
+  // --- Read-only product reviews (`GET /reviews/item/{ITEM_ID}`) -----------
+  app.get('/api/items/:id/reviews', async (c) => {
+    const parsedId = IdSchema.safeParse(c.req.param('id'))
+    if (!parsedId.success) {
+      return apiError(c, 400, 'invalid_id', 'El parámetro `id` del ítem tiene formato inválido.', {
+        issues: parsedId.error.issues,
+      })
+    }
+
+    const refreshParam = c.req.query('refresh')
+    const refresh = refreshParam === 'true' || refreshParam === '1'
+
+    c.header('cache-control', 'no-store')
+    const reviews = await mlService.getItemReviews(parsedId.data, { refresh })
+    return c.json(reviews, 200)
   })
 
   // --- Dev/Test only: simulate incoming buyer question ---------------------
