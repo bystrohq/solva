@@ -21,13 +21,20 @@ import type {
   DirectKit,
   EvaluationResult,
   FeeLine,
+  ItemCondition,
   ItemSize,
+  MlFeeOverrides,
   NetBreakdown,
   PriceComp,
   RecommendedChannel,
   RoomItem,
 } from '@solva/shared'
-import type { EvaluateItemRequest, ValuationService } from '../contracts.js'
+import type {
+  EvaluateItemRequest,
+  MlFeeQuote,
+  MlFeeQuoteProvider,
+  ValuationService,
+} from '../contracts.js'
 import { getEffectiveSearchApiKey } from '../env.js'
 import type { Env } from '../env.js'
 import { publish } from '../lib/bus.js'
@@ -43,6 +50,12 @@ export const PACKAGING_COSTS: Record<CountrySite, Record<ItemSize, number>> = {
 }
 
 const MIN_WEB_COMPARABLES = 3
+const MAX_TOTAL_RATE = 0.9
+
+function clampRate(value: number): number {
+  if (!Number.isFinite(value) || value < 0) return 0
+  return Math.min(value, MAX_TOTAL_RATE)
+}
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100
@@ -135,6 +148,7 @@ function applyPackagingToMlNet(
   site: CountrySite,
   size: ItemSize,
   costBasis?: number,
+  mlOverrides?: MlFeeOverrides,
 ): NetBreakdown {
   const fees: FeeLine[] = [...baseMlNet.fees]
   const normalizedPackaging = Math.max(0, round2(packagingCost))
@@ -158,11 +172,25 @@ function applyPackagingToMlNet(
       : undefined
 
   const table = getFeeTable(site)
-  const totalRate = Math.min(
-    0.9,
-    table.ml.commissionRate + table.ml.installmentsRate + table.ml.taxRate,
-  )
-  const fixedCosts = table.ml.fixedFee + table.ml.shippingPaidBySeller[size] + normalizedPackaging
+  const price = baseMlNet.listPrice
+  const commissionRate =
+    mlOverrides?.commissionRate !== undefined
+      ? clampRate(mlOverrides.commissionRate)
+      : price > 0 && mlOverrides?.commissionAmount !== undefined
+        ? clampRate(Math.max(0, mlOverrides.commissionAmount) / price)
+        : table.ml.commissionRate
+  const installmentsRate =
+    mlOverrides?.installmentsRate !== undefined
+      ? clampRate(mlOverrides.installmentsRate)
+      : price > 0 && mlOverrides?.installmentsAmount !== undefined
+        ? clampRate(Math.max(0, mlOverrides.installmentsAmount) / price)
+        : table.ml.installmentsRate
+  const taxRate = clampRate(table.ml.taxRate)
+  const totalRate = clampRate(commissionRate + installmentsRate + taxRate)
+
+  const fixedFee = Math.max(0, mlOverrides?.fixedFee ?? table.ml.fixedFee)
+  const shippingCost = Math.max(0, mlOverrides?.shippingCost ?? table.ml.shippingPaidBySeller[size])
+  const fixedCosts = fixedFee + shippingCost + normalizedPackaging
   const baseCost = costBasis ?? 0
   const breakEvenRaw = (baseCost + fixedCosts) / (1 - totalRate)
   const recommendedRaw = (baseCost * (1 + DEFAULT_TARGET_MARGIN_PCT) + fixedCosts) / (1 - totalRate)
@@ -183,6 +211,7 @@ export interface ValuationServiceDeps {
   store: ServerStore
   config: Env
   searchFn?: SearchCompsFn
+  mlFeeQuoteProvider?: MlFeeQuoteProvider
 }
 
 export function createValuationService(deps: ValuationServiceDeps): ValuationService {
@@ -273,15 +302,43 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
         confidence = comps.length > 0 ? 0.5 : 0.4
       }
 
+      const condition: ItemCondition = input.condition ?? item.condition
+      let quote: MlFeeQuote | undefined
+      if (deps.mlFeeQuoteProvider) {
+        try {
+          quote = await deps.mlFeeQuoteProvider({
+            siteId: site,
+            price: listPrice,
+            item,
+            condition,
+            size,
+            ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+            ...(input.listingTypeId ? { listingTypeId: input.listingTypeId } : {}),
+          })
+        } catch {
+          quote = undefined
+        }
+      }
+
+      const mlOverrides = quote?.source === 'ml-live' ? quote.overrides : undefined
+
       const baseMlNet = computeNetBreakdown({
         site,
         channel: 'ml',
         price: listPrice,
         ...(input.costBasis !== undefined ? { costBasis: input.costBasis } : {}),
         size,
+        ...(mlOverrides ? { mlOverrides } : {}),
       })
 
-      const mlNet = applyPackagingToMlNet(baseMlNet, packagingCost, site, size, input.costBasis)
+      const mlNet = applyPackagingToMlNet(
+        baseMlNet,
+        packagingCost,
+        site,
+        size,
+        input.costBasis,
+        mlOverrides,
+      )
 
       const directNet = computeNetBreakdown({
         site,
@@ -304,6 +361,11 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
           ? `${comps.length} comparables usados reales en ${site} (mediana ${formatMoney(suggestedPrice, currency)}).`
           : `Tasación con precio manual (${formatMoney(listPrice, currency)}).`
 
+      const feeConfirmationSummary =
+        quote?.source === 'ml-live'
+          ? ` Costos reales confirmados con Mercado Libre (${quote.listingTypeId}, categoría ${quote.categoryId}).`
+          : ''
+
       const now = new Date().toISOString()
       const evaluation: EvaluationResult = EvaluationResultSchema.parse({
         itemId: item.id,
@@ -318,7 +380,7 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
         packagingCost,
         fbWaKit,
         confidence,
-        rationale: `${sourceSummary} ${channelSummary}`.slice(0, 1200),
+        rationale: `${sourceSummary} ${channelSummary}${feeConfirmationSummary}`.slice(0, 1200),
         source,
         createdAt: now,
       })
