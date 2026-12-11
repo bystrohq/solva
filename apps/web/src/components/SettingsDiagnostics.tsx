@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION } from '@vendetodo/shared'
+import { CONTRACT_VERSION } from '@solva/shared'
 import { API_BASE } from '../lib/api'
 import type { AppState, Runtime } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'

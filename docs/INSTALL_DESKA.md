@@ -1,6 +1,6 @@
 # Instalar el panel en Deska
 
-Cómo cargar el panel de VendeTodo en Deska y probar sus acciones. No hace falta saber
+Cómo cargar el panel de Solva en Deska y probar sus acciones. No hace falta saber
 programar: copiá cada comando tal cual. Tiempo estimado: 10 minutos.
 
 Si sólo querés ver el panel dentro de Deska, hacé las secciones **1**, **3** y **4**.
@@ -11,7 +11,7 @@ Necesitás:
 
 - [Deska](https://deska.dev/download) de escritorio, versión 2.9.0 o más nueva.
 - [Node.js](https://nodejs.org) 22 o más nuevo.
-- La carpeta del proyecto `vendetodo` en tu computadora.
+- La carpeta del proyecto `solva` en tu computadora.
 
 Abrí una terminal dentro de la carpeta del proyecto (en Windows: clic derecho sobre la
 carpeta → **Abrir en Terminal**) y corré, de a un comando:
@@ -26,8 +26,8 @@ pnpm check:panel     # lo revisa con las reglas de Deska
 Salió bien si los dos últimos terminan con líneas como estas:
 
 ```
-[panel] dist listo para Deska: panel.json (19 KB), index.html (1 KB), 12 agent.actions, id "vendetodo-room"
-[check:panel] OK — id "vendetodo-room" · sdk 8 · 12 acciones · permissions [agent, notify]
+[panel] dist listo para Deska: panel.json (19 KB), index.html (1 KB), 12 agent.actions, id "solva-room"
+[check:panel] OK — id "solva-room" · sdk 8 · 12 acciones · permissions [agent, notify]
 ```
 
 ## 2. Los dos modos
@@ -68,7 +68,7 @@ pnpm dev:panel       # terminal 2: panel en http://localhost:5173
 1. Corré `pnpm build:panel` (sección 1).
 2. En Deska: **Marketplace → Yours → My panels → Create a panel**.
 3. Elegí **Load a folder**.
-4. Seleccioná la carpeta **`dist`**, que está en `vendetodo` → `apps` → `deska-panel` → `dist`.
+4. Seleccioná la carpeta **`dist`**, que está en `solva` → `apps` → `deska-panel` → `dist`.
 5. El panel se abre en la portada para subir una foto. El chip de arriba dice **Simulación** y
    hay un enlace **Ver la lista de 4 objetos sin foto** para recorrer los datos de ejemplo
    sin subir nada.
@@ -76,7 +76,7 @@ pnpm dev:panel       # terminal 2: panel en http://localhost:5173
 Si Deska muestra **What to fix**, copiá ese texto y buscalo en la sección 7.
 
 > [!IMPORTANT]
-> Elegí siempre `dist`. **Nunca** la carpeta `vendetodo` ni `deska-panel`: tienen
+> Elegí siempre `dist`. **Nunca** la carpeta `solva` ni `deska-panel`: tienen
 > `node_modules` (miles de archivos) y Deska las rechaza.
 
 Adentro de `dist` tiene que haber: `panel.json`, `index.html`, `icon.svg`,
@@ -147,7 +147,7 @@ Las 12 las atiende el mismo puente (`runAgentAction`, en
 desactualizado. Después de cualquier cambio en shared:
 
 ```bash
-pnpm --filter @vendetodo/panel sync:actions
+pnpm --filter @solva/panel sync:actions
 pnpm build:panel
 pnpm check:panel
 ```
@@ -155,14 +155,14 @@ pnpm check:panel
 ## 6. Que lo use otro agente
 
 Con el panel cargado como carpeta (modo B), abrí una task en Deska. El agente usa
-`panels_connected` para ver los paneles y `panel_action` con el panel `vendetodo-room`
+`panels_connected` para ver los paneles y `panel_action` con el panel `solva-room`
 para llamar una acción. Si el panel está **instalado** (no sólo cargado) y permitiste su
-MCP, las acciones aparecen como herramientas propias: `vendetodo_room__read_state`,
-`vendetodo_room__stage_answer`, etc.
+MCP, las acciones aparecen como herramientas propias: `solva_room__read_state`,
+`solva_room__stage_answer`, etc.
 
 Prompt de ejemplo:
 
-> Usá `panels_connected` para encontrar el panel `vendetodo-room`. Con `panel_action`
+> Usá `panels_connected` para encontrar el panel `solva-room`. Con `panel_action`
 > llamá `read_state` y decime cuántos ítems hay y qué preguntas están sin responder.
 > Para la primera, prepará una respuesta con `stage_answer`, sin teléfonos, emails, links
 > ni redes sociales. No la envíes: la apruebo yo.

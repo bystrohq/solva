@@ -1,4 +1,4 @@
-# Contrato VendeTodo v1
+# Contrato Solva v1
 
 **Versión:** 1.0.0 · **Estado:** congelado (sólo cambios aditivos) · **Última revisión:** 2026-12-10
 
@@ -76,7 +76,7 @@ El panel detecta el modo con un `GET /health` de 1,2 s de timeout y lo muestra e
 ```json
 {
   "ok": true,
-  "service": "vendetodo-server",
+  "service": "solva-server",
   "contract": "1.0.0",
   "uptimeSec": 42,
   "ml": {
@@ -133,7 +133,7 @@ Devuelve `PanelSnapshot` completo. Es la única fuente de verdad del panel: los 
     "updatedAt": "2026-12-10T17:34:00.000Z"
   },
   "policy": null,
-  "ml": { "connected": true, "siteId": "MLA", "nickname": "VENDETODO.DEMO", "scopes": [], "tokenHealth": "ok" },
+  "ml": { "connected": true, "siteId": "MLA", "nickname": "SOLVA.DEMO", "scopes": [], "tokenHealth": "ok" },
   "updatedAt": "2026-12-10T18:04:00.000Z"
 }
 ```

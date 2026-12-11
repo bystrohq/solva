@@ -4,7 +4,7 @@
  * sitio; no son una tasación real (la tasación real la produce el agente con
  * comparables de Mercado Libre).
  */
-import type { CountrySite, Currency, ItemSize, ItemStatus, NegotiationTone } from '@vendetodo/shared'
+import type { CountrySite, Currency, ItemSize, ItemStatus, NegotiationTone } from '@solva/shared'
 import type { Decision, Settings, Stage } from './model'
 
 export const DEMO_PHOTO_URL = `${import.meta.env.BASE_URL}demo-room.svg`
@@ -165,7 +165,7 @@ export const QUESTION_POOL: { text: string; askers: string[] }[] = [
   },
 ]
 
-export const DEMO_SELLER = 'vendetodo.demo'
+export const DEMO_SELLER = 'solva.demo'
 
 /** Las 12 acciones que declara `panel.json` (contrato v1 + verbos de producto). */
 export const DECLARED_ACTIONS: { name: string; kind: 'read' | 'write'; hint: string }[] = [

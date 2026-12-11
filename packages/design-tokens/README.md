@@ -1,6 +1,6 @@
-# @vendetodo/design-tokens
+# @solva/design-tokens
 
-La única fuente de verdad visual de VendeTodo: **Web App**, **PWA instalada** y **panel de Deska** toman de acá los colores, la tipografía, las sombras y el movimiento.
+La única fuente de verdad visual de Solva: **Web App**, **PWA instalada** y **panel de Deska** toman de acá los colores, la tipografía, las sombras y el movimiento.
 
 ## Uso
 
@@ -8,13 +8,13 @@ En el CSS de entrada de la app, después de Tailwind:
 
 ```css
 @import 'tailwindcss';
-@import '@vendetodo/design-tokens/tokens.css';
+@import '@solva/design-tokens/tokens.css';
 ```
 
 Y declarar la dependencia:
 
 ```json
-"dependencies": { "@vendetodo/design-tokens": "workspace:*" }
+"dependencies": { "@solva/design-tokens": "workspace:*" }
 ```
 
 Eso expone:

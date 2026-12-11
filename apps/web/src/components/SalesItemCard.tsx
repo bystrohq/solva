@@ -9,7 +9,7 @@ import {
   Store,
 } from 'lucide-react'
 import { memo, useState } from 'react'
-import type { BuyerQuestion, RoomItem } from '@vendetodo/shared'
+import type { BuyerQuestion, RoomItem } from '@solva/shared'
 import type { Comparison } from '../lib/compare'
 import { STAGE_META } from '../lib/constants'
 import { money } from '../lib/format'

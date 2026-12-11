@@ -9,7 +9,7 @@ const LOCALHOST_ORIGIN_RE = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/
 
 /** Public origins that host the OAuth callback bridge (HTTPS -> localhost). */
 const TRUSTED_PUBLIC_ORIGINS: ReadonlySet<string> = new Set([
-  'https://vendetodoo.vercel.app',
+  'https://app-solva.vercel.app',
 ])
 
 function isStrictLocalhostOrigin(origin: string): boolean {

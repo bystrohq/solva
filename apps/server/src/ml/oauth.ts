@@ -12,8 +12,8 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { CountrySiteSchema } from '@vendetodo/shared'
-import type { CountrySite, MlConnectionStatus } from '@vendetodo/shared'
+import { CountrySiteSchema } from '@solva/shared'
+import type { CountrySite, MlConnectionStatus } from '@solva/shared'
 import type { FetchLike, MlOAuthCallbackResult } from '../contracts.js'
 import type { Env } from '../env.js'
 import { publish } from '../lib/bus.js'

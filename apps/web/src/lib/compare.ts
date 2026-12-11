@@ -13,7 +13,7 @@ import {
   type Currency,
   type FeeLine,
   type ItemSize,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import { pct } from './format'
 import type { SalesGoal } from './model'
 

@@ -20,7 +20,7 @@ describe('GET /health', () => {
       ml: { siteId: string }
     }
     expect(body.ok).toBe(true)
-    expect(body.service).toBe('vendetodo-server')
+    expect(body.service).toBe('solva-server')
     expect(body.contract).toBe('1.0.0')
     expect(body.ml.siteId).toBe('MLA')
   })

@@ -6,7 +6,7 @@
  *   al ~64% centrada, adentro de la zona segura del 80% que recorta Android.
  * - `apple-touch-icon`: 180 px opaco, iOS no respeta transparencias.
  *
- * Si cambia el logo, corré `pnpm --filter @vendetodo/web icons` y commiteá los
+ * Si cambia el logo, corré `pnpm --filter @solva/web icons` y commiteá los
  * PNG. La fuente es el SVG de esta app: el panel de Deska mantiene el suyo.
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'

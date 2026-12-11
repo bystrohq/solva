@@ -4,8 +4,8 @@
  * Si en la demo hay más de un proceso (no debería), los eventos no cruzan:
  * el panel igual refresca con `GET /api/state` al reconectar.
  */
-import { makeSseEvent } from '@vendetodo/shared'
-import type { EventPayloads, SseEvent, SseEventName } from '@vendetodo/shared'
+import { makeSseEvent } from '@solva/shared'
+import type { EventPayloads, SseEvent, SseEventName } from '@solva/shared'
 
 type Listener = (event: SseEvent) => void
 

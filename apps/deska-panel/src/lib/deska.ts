@@ -64,7 +64,7 @@ declare global {
 }
 
 export const MOCK_INIT: DeskaInit = {
-  panel: { id: 'mock-local', name: 'VendeTodo', version: null, dev: true },
+  panel: { id: 'mock-local', name: 'Solva', version: null, dev: true },
   place: 'panel',
   theme: { mode: 'light', tokens: {} },
   visibility: { visible: true, idle: false },

@@ -4,7 +4,7 @@
  * Used when local dev cannot receive public HTTPS webhooks.
  * Respects `429` rate limits with exponential backoff and `Retry-After`.
  */
-import type { CountrySite } from '@vendetodo/shared'
+import type { CountrySite } from '@solva/shared'
 import type { Env } from '../env.js'
 import type { ServerStore } from '../store.js'
 import type { MlApiClient } from './client.js'

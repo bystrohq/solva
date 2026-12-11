@@ -1,4 +1,4 @@
-import { currencyForSite } from '@vendetodo/shared'
+import { currencyForSite } from '@solva/shared'
 import { TONE_LABEL, TONE_OPTIONS } from '../lib/constants'
 import { money } from '../lib/format'
 import type { AppState, PanelCommands } from '../lib/model'

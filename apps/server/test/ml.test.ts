@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BuyerQuestion, RoomItem, SseEvent } from '@vendetodo/shared'
+import type { BuyerQuestion, RoomItem, SseEvent } from '@solva/shared'
 import type { FetchLike } from '../src/contracts.js'
 import { subscribe } from '../src/lib/bus.js'
 import { decryptToken, encryptToken } from '../src/lib/crypto.js'

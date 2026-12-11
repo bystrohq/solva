@@ -54,7 +54,7 @@ function buildMockMlFetch(): FetchLike {
 
     if (url.endsWith('/users/me')) {
       return new Response(
-        JSON.stringify({ id: 112233, nickname: 'VENDETODO.INT', site_id: 'MLA' }),
+        JSON.stringify({ id: 112233, nickname: 'SOLVA.INT', site_id: 'MLA' }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       )
     }
@@ -141,7 +141,7 @@ function buildMockMlFetch(): FetchLike {
 }
 
 beforeEach(() => {
-  cropsDir = mkdtempSync(join(tmpdir(), 'vendetodo-int-crops-'))
+  cropsDir = mkdtempSync(join(tmpdir(), 'solva-int-crops-'))
   answeredMlPayloads = []
   mlUpdatePayloads = []
 
@@ -208,10 +208,10 @@ describe('REST + SSE integration with mocked ML API', () => {
     expect(deskaNullRes.headers.get('access-control-allow-origin')).toBe('null')
 
     const vercelRes = await runtime.app.request('/health', {
-      headers: { Origin: 'https://vendetodoo.vercel.app' },
+      headers: { Origin: 'https://app-solva.vercel.app' },
     })
     expect(vercelRes.headers.get('access-control-allow-origin')).toBe(
-      'https://vendetodoo.vercel.app',
+      'https://app-solva.vercel.app',
     )
 
     const evilRes = await runtime.app.request('/health', {
@@ -224,14 +224,14 @@ describe('REST + SSE integration with mocked ML API', () => {
     const res = await runtime.app.request('/api/ml/callback', {
       method: 'OPTIONS',
       headers: {
-        Origin: 'https://vendetodoo.vercel.app',
+        Origin: 'https://app-solva.vercel.app',
         'Access-Control-Request-Method': 'GET',
         'Access-Control-Request-Private-Network': 'true',
       },
     })
     expect(res.status).toBe(204)
     expect(res.headers.get('access-control-allow-origin')).toBe(
-      'https://vendetodoo.vercel.app',
+      'https://app-solva.vercel.app',
     )
     expect(res.headers.get('access-control-allow-private-network')).toBe('true')
   })
@@ -250,8 +250,8 @@ describe('REST + SSE integration with mocked ML API', () => {
     expect(htmlRes.headers.get('cache-control')).toBe('no-store')
     const html = await htmlRes.text()
     expect(html).toContain('¡Mercado Libre conectado!')
-    expect(html).toContain('Volver a VendeTodo')
-    expect(html).toContain('VENDETODO.INT')
+    expect(html).toContain('Volver a Solva')
+    expect(html).toContain('SOLVA.INT')
   })
 
   it('renders a clear HTML error when ML denies access or the state is invalid', async () => {
@@ -288,7 +288,7 @@ describe('REST + SSE integration with mocked ML API', () => {
       const healthRes = await runtime.app.request('/health')
       const health = (await healthRes.json()) as { ml: { connected: boolean; nickname?: string } }
       expect(health.ml.connected).toBe(true)
-      expect(health.ml.nickname).toBe('VENDETODO.INT')
+      expect(health.ml.nickname).toBe('SOLVA.INT')
 
       // Scan room with real sharp PNG
       const png = await makeSyntheticPng()

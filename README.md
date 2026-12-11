@@ -1,4 +1,4 @@
-# VendeTodo
+# Solva
 
 **Escaneás una habitación, el agente la vende.** Identifica cada objeto, lo tasa con los costos reales de Mercado Libre, responde a los compradores y publica — con una persona aprobando lo importante.
 
@@ -30,13 +30,14 @@ El panel expone **6 acciones MCP** (`read_state`, `focus_item`, `apply_evaluatio
 ## Estructura
 
 ```
-vendetodo/
+solva/
 ├── packages/shared/        CONTRATO CONGELADO v1 (tipos, zod, fees, SSE, acciones)
-├── apps/server/            API Hono (salud, estado, SSE, anti-ban; ML pendiente)
+├── apps/server/            API Hono (salud, estado, SSE, OAuth ML, tasación)
 ├── apps/deska-panel/       Panel (panel.json + build listo para "Load a folder")
-├── apps/web/               Web App + PWA instalable → vendetodoo.vercel.app
+├── apps/web/               Web App + PWA instalable → app-solva.vercel.app
+├── apps/marketing/         Landing pública → getsolva.vercel.app
 ├── docs/                   CONTRACT · INSTALL_DESKA · SECURITY · DEMO_SCRIPT
-├── .agents/skills/         deska-panel · mercadolibre-api · agent-sync
+├── .agents/skills/         deska-panel · mercadolibre-api · agent-sync · design-system
 └── scripts/validate-panel.mjs
 ```
 
@@ -45,8 +46,8 @@ vendetodo/
 Requisitos: **Node ≥ 22** y **pnpm ≥ 10**.
 
 ```bash
-git clone https://github.com/bystrohq/vendetodo.git
-cd vendetodo
+git clone https://github.com/bystrohq/solva.git
+cd solva
 pnpm install
 cp .env.example .env      # completá ML_CLIENT_ID/SECRET y TOKEN_ENCRYPTION_KEY
 pnpm dev:server           # API en http://127.0.0.1:3456
@@ -75,7 +76,7 @@ En Deska: **Build a panel → Load a folder** → `apps/deska-panel/dist`.
 
 ## Web App + PWA
 
-`apps/web` (`@vendetodo/web`) es la misma app en pantalla completa, instalable en móvil y escritorio, y se publica en **<https://vendetodoo.vercel.app>** (proyecto Vercel `vendetodoo`, Root Directory `apps/web`; ver `apps/web/vercel.json`).
+`apps/web` (`@solva/web`) es la misma app en pantalla completa, instalable en móvil y escritorio, y se publica en **<https://app-solva.vercel.app>** (proyecto Vercel `app-solva`, Root Directory `apps/web`; ver `apps/web/vercel.json`).
 
 ```bash
 pnpm dev:web              # Vite en http://127.0.0.1:5180
@@ -88,7 +89,7 @@ pnpm build:web            # build + validación de PWA (manifest, íconos, sw.js
 - **Instalable**: `manifest.webmanifest`, íconos 192/512 (`any` y `maskable`) generados desde `apps/deska-panel/icon.svg`, `apple-touch-icon` y service worker con app shell en caché. `/api/*` y `/health` nunca se cachean.
 - **`callback.html`** (redirect URI de Mercado Libre, issue #16) viaja en `apps/web/public/` y forma parte del deploy.
 
-Los íconos se regeneran con `pnpm --filter @vendetodo/web icons` cuando cambia el logo.
+Los íconos se regeneran con `pnpm --filter @solva/web icons` cuando cambia el logo.
 
 ## El detalle que define la arquitectura
 

@@ -30,7 +30,7 @@ import {
   type PanelEvaluationView,
   type PanelSnapshot,
   type RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import {
   ApiError,
   delistItem,
@@ -91,7 +91,7 @@ import type {
 } from './model'
 import { priceOf } from './model'
 
-const STORAGE_KEY = 'vendetodo/panel/v2'
+const STORAGE_KEY = 'solva/panel/v2'
 
 interface Persisted {
   version: 2
@@ -1305,7 +1305,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           !initRef.current.declined.includes('notify')
         ) {
           void bridgeRef.current
-            .notify?.({ title: 'VendeTodo', body: `${item.name} está en Mercado Libre.` })
+            .notify?.({ title: 'Solva', body: `${item.name} está en Mercado Libre.` })
             .catch(() => {})
         }
       } catch (error) {

@@ -1,4 +1,4 @@
-import { currencyForSite, type BoundingBox } from '@vendetodo/shared'
+import { currencyForSite, type BoundingBox } from '@solva/shared'
 import { ChevronLeft, ChevronRight, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import {
   createContext,

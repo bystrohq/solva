@@ -1,5 +1,5 @@
 /**
- * VendeTodo — Eventos SSE v1.
+ * Solva — Eventos SSE v1.
  *
  * Transporte: `GET /api/events` (text/event-stream, sin compresión, sin buffer).
  * Un único stream por cliente. El servidor manda `hello` al conectar y `ping`

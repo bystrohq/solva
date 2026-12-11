@@ -1,6 +1,6 @@
 import { MessageSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { currencyForSite, type BuyerQuestion } from '@vendetodo/shared'
+import { currencyForSite, type BuyerQuestion } from '@solva/shared'
 import { InboxComposer } from '../components/InboxComposer'
 import { InboxConversation, type InboxItemContext } from '../components/InboxConversation'
 import { InboxList } from '../components/InboxList'

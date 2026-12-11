@@ -8,9 +8,9 @@
     "types": ["vite/client", "node"],
     "baseUrl": ".",
     "paths": {
-      "@vendetodo/shared/fees": ["../../packages/shared/src/fees.ts"],
-      "@vendetodo/shared/contact": ["../../packages/shared/src/deska-actions.ts"],
-      "@vendetodo/shared/demo": ["../../packages/shared/src/demo.ts"]
+      "@solva/shared/fees": ["../../packages/shared/src/fees.ts"],
+      "@solva/shared/contact": ["../../packages/shared/src/deska-actions.ts"],
+      "@solva/shared/demo": ["../../packages/shared/src/demo.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]

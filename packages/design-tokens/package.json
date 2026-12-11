@@ -1,8 +1,8 @@
 {
-  "name": "@vendetodo/design-tokens",
+  "name": "@solva/design-tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "Tokens de diseño de VendeTodo: la única fuente de verdad visual de la Web App, la PWA y el panel de Deska.",
+  "description": "Tokens de diseño de Solva: la única fuente de verdad visual de la Web App, la PWA y el panel de Deska.",
   "type": "module",
   "files": [
     "tokens.css"

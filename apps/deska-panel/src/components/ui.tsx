@@ -5,7 +5,7 @@
 import { AlertCircle, Check, Package, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useEffect } from 'react'
-import type { BoundingBox } from '@vendetodo/shared'
+import type { BoundingBox } from '@solva/shared'
 import type { PhotoState } from '../lib/model'
 
 export function cx(...parts: (string | false | null | undefined)[]): string {

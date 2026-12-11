@@ -4,7 +4,7 @@
  * sitio; no son una tasación real (la tasación real la produce el agente con
  * comparables de Mercado Libre).
  */
-import type { CountrySite, Currency, ItemSize, ItemStatus, NegotiationTone } from '@vendetodo/shared'
+import type { CountrySite, Currency, ItemSize, ItemStatus, NegotiationTone } from '@solva/shared'
 import type { Decision, Settings, Stage } from './model'
 
 export const DEMO_PHOTO_URL = `${import.meta.env.BASE_URL}demo-room.svg`

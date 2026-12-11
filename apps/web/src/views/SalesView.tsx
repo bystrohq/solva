@@ -1,6 +1,6 @@
 import { Camera, PackageCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { currencyForSite } from '@vendetodo/shared'
+import { currencyForSite } from '@solva/shared'
 import { SalesActivityFeed } from '../components/SalesActivityFeed'
 import type { SalesGroup, SalesRow } from '../components/SalesItemCard'
 import { SalesPipeline, type SalesFilter } from '../components/SalesPipeline'

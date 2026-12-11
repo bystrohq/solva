@@ -1,12 +1,12 @@
 {
-  "name": "@vendetodo/web",
+  "name": "@solva/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Web App + PWA instalable de VendeTodo: cuarto, tasación, ventas y bandeja.",
+  "description": "Web App + PWA instalable de Solva: cuarto, tasación, ventas y bandeja.",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @vendetodo/shared build && vite --port 5180 --strictPort",
-    "build": "pnpm --filter @vendetodo/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/check-build.mjs",
+    "dev": "pnpm --filter @solva/shared build && vite --port 5180 --strictPort",
+    "build": "pnpm --filter @solva/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/check-build.mjs",
     "preview": "vite preview --port 5181 --strictPort",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "icons": "node scripts/generate-icons.mjs"
@@ -22,8 +22,8 @@
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@vendetodo/design-tokens": "workspace:*",
-    "@vendetodo/shared": "workspace:*",
+    "@solva/design-tokens": "workspace:*",
+    "@solva/shared": "workspace:*",
     "@vitejs/plugin-react": "^5.0.0",
     "sharp": "^0.34.0",
     "tailwindcss": "^4.1.0",

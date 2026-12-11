@@ -148,17 +148,17 @@ describe('CORS hardening (isAllowedOrigin)', () => {
   })
 
   it('permite orígenes configurados, Origin: null (Deska) y localhost estricto, rechazando remotos arbitrarios', () => {
-    const configured = 'https://panel.vendetodo.local, https://demo.vendetodo.local'
+    const configured = 'https://panel.solva.local, https://demo.solva.local'
 
     expect(isAllowedOrigin('null', configured)).toBe('null')
     expect(isAllowedOrigin('http://localhost:5173', configured)).toBe('http://localhost:5173')
     expect(isAllowedOrigin('http://127.0.0.1:3456', configured)).toBe('http://127.0.0.1:3456')
     expect(isAllowedOrigin('http://localhost', configured)).toBe('http://localhost')
-    expect(isAllowedOrigin('https://panel.vendetodo.local', configured)).toBe(
-      'https://panel.vendetodo.local',
+    expect(isAllowedOrigin('https://panel.solva.local', configured)).toBe(
+      'https://panel.solva.local',
     )
-    expect(isAllowedOrigin('https://demo.vendetodo.local', configured)).toBe(
-      'https://demo.vendetodo.local',
+    expect(isAllowedOrigin('https://demo.solva.local', configured)).toBe(
+      'https://demo.solva.local',
     )
 
     // Must reject arbitrary remote origins and malformed localhost bypass attempts

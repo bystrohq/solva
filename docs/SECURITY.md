@@ -1,9 +1,9 @@
-# Seguridad y Modelo de Amenazas — VendeTodo
+# Seguridad y Modelo de Amenazas — Solva
 
-Este documento describe la arquitectura de seguridad, el modelo de amenazas, los controles criptográficos, los guardrails determinísticos y el runbook de respuesta a incidentes de **VendeTodo** (servidor local en `apps/server/` + panel sandboxed en `apps/deska-panel/`).
+Este documento describe la arquitectura de seguridad, el modelo de amenazas, los controles criptográficos, los guardrails determinísticos y el runbook de respuesta a incidentes de **Solva** (servidor local en `apps/server/` + panel sandboxed en `apps/deska-panel/`).
 
 > [!IMPORTANT]
-> **Alcance actual:** VendeTodo v1 está diseñado para correr **localmente** (`127.0.0.1`) como asistente personal de consignación conectado a **Deska** y **Mercado Libre**. La sección 9 detalla los controles adicionales obligatorios antes de exponerlo a internet o habilitar multiusuario.
+> **Alcance actual:** Solva v1 está diseñado para correr **localmente** (`127.0.0.1`) como asistente personal de consignación conectado a **Deska** y **Mercado Libre**. La sección 9 detalla los controles adicionales obligatorios antes de exponerlo a internet o habilitar multiusuario.
 
 ---
 
@@ -20,7 +20,7 @@ Este documento describe la arquitectura de seguridad, el modelo de amenazas, los
 | Cuenta de vendedor en Mercado Libre | Un solo mensaje con datos de contacto puede causar suspensión o ban permanente | Protegida por guardrails del servidor |
 | Política de negociación (`floorPrice`) | Pérdida económica directa si un comprador manipula al agente o conoce el piso | SQLite (`policies`) + enforcement por código |
 | `LLM_API_KEY` / `SEARCH_API_KEY` | Costo financiero no autorizado y abuso de cuota | `.env` (nunca expuesto al cliente) |
-| Preguntas y datos de compradores | PII de terceros | SQLite local (`.deska-local/vendetodo.db`) |
+| Preguntas y datos de compradores | PII de terceros | SQLite local (`.deska-local/solva.db`) |
 
 ### 1.2 Fronteras de confianza
 
@@ -63,7 +63,7 @@ Implementado en [`apps/server/src/lib/crypto.ts`](../apps/server/src/lib/crypto.
 | Algoritmo | `aes-256-gcm` (cifrado autenticado AEAD) |
 | Clave (`TOKEN_ENCRYPTION_KEY`) | Exactamente 32 bytes (256 bits), aceptada en `base64` (44 chars) o `hex` (64 chars). Validada por `decodeKey()` antes de cifrar o descifrar. |
 | IV / Nonce | 12 bytes aleatorios por cada operación (`randomBytes(12)`). Nunca se reutiliza un IV. |
-| AAD (Associated Data) | Constante fija `vendetodo:oauth-token:v1` (UTF-8). Ata criptográficamente el ciphertext a este contexto para prevenir ataques de sustitución entre tablas o propósitos. |
+| AAD (Associated Data) | Constante fija `solva:oauth-token:v1` (UTF-8). Ata criptográficamente el ciphertext a este contexto para prevenir ataques de sustitución entre tablas o propósitos. |
 | Tag de autenticación | 16 bytes (128 bits), verificado obligatoriamente antes de liberar plaintext. Cualquier alteración en versión, IV, tag o ciphertext lanza error. |
 | Formato persistido | `v1.<iv_base64url>.<tag_base64url>.<ciphertext_base64url>` |
 
@@ -146,7 +146,7 @@ Implementada en [`apps/server/src/security/cors.ts`](../apps/server/src/security
 | --- | --- |
 | Bind exclusivo en loopback | El servidor escucha únicamente en `127.0.0.1` (`hostname: '127.0.0.1'`). Nunca en `0.0.0.0` ni interfaces de LAN. |
 | Modo desarrollo/Deska (`CORS_ORIGIN=*`) | `isAllowedOrigin(origin, '*')` devuelve `'*'`. No existen cookies ni credenciales de sesión, por lo que `'*'` habilita el origen opaco del sandbox de Deska (`Origin: null`) sin habilitar CSRF basado en cookies. |
-| Modo restringido (`CORS_ORIGIN=https://...`) | Permite únicamente: (1) coincidencias exactas en la lista separada por comas de `CORS_ORIGIN`, (2) `'null'` para el sandbox de Deska, (3) el origen del callback OAuth en Vercel (`https://vendetodoo.vercel.app`) y (4) orígenes locales estrictos `http://localhost[:puerto]` y `http://127.0.0.1[:puerto]` validados sintácticamente y con `new URL()` (sin userinfo, subdominios trampa como `localhost.evil.com` ni puertos fuera de `1..65535`). Cualquier origen remoto arbitrario (`https://evil.com`) devuelve `null` y es rechazado. |
+| Modo restringido (`CORS_ORIGIN=https://...`) | Permite únicamente: (1) coincidencias exactas en la lista separada por comas de `CORS_ORIGIN`, (2) `'null'` para el sandbox de Deska, (3) el origen del callback OAuth en Vercel (`https://app-solva.vercel.app`) y (4) orígenes locales estrictos `http://localhost[:puerto]` y `http://127.0.0.1[:puerto]` validados sintácticamente y con `new URL()` (sin userinfo, subdominios trampa como `localhost.evil.com` ni puertos fuera de `1..65535`). Cualquier origen remoto arbitrario (`https://evil.com`) devuelve `null` y es rechazado. |
 | Puente HTTPS → localhost | `callback.html` en Vercel devuelve `code`/`state` a `http://localhost:3456/api/ml/callback`. El servidor responde al preflight de *Private Network Access* de Chrome/Edge con `Access-Control-Allow-Private-Network: true`; sin esa cabecera el navegador bloquea la conexión desde un origen público. |
 | Cabeceras anti-caché | `/api/state` y `/api/events` desactivan caché (`no-store` / `no-cache, no-transform`). |
 
@@ -155,7 +155,7 @@ Implementada en [`apps/server/src/security/cors.ts`](../apps/server/src/security
 ## 6. Validación de entradas, imágenes y archivos
 
 1. **Validación estricta con Zod en todos los bordes HTTP:**
-   - Ningún body JSON se castea a ciegas; se parsea con `.catch(() => null)` y se valida contra los schemas congelados de `@vendetodo/shared` (`IdSchema`, `MlItemIdSchema`, `NegotiationPolicySchema`, etc.).
+   - Ningún body JSON se castea a ciegas; se parsea con `.catch(() => null)` y se valida contra los schemas congelados de `@solva/shared` (`IdSchema`, `MlItemIdSchema`, `NegotiationPolicySchema`, etc.).
    - Las respuestas a compradores tienen un límite estricto de 2.000 caracteres y no pueden estar vacías.
 2. **Validación de imágenes en `POST /api/scan-room`:**
    - Tamaño máximo estricto de **8 MB** decodificados (HTTP `413 image_too_large`).
@@ -199,7 +199,7 @@ La suite Vitest de seguridad y QA vive en `apps/server/test/`:
 - [`apps/server/test/guardrails.test.ts`](../apps/server/test/guardrails.test.ts): pruebas exhaustivas de *prompt injection* por debajo de `floorPrice`, fuga de piso, fuga de system prompt/tokens, evasiones Unicode/leet de contacto y `blockedTerms`.
 - [`apps/server/test/crypto-pkce.test.ts`](../apps/server/test/crypto-pkce.test.ts): roundtrip AES-256-GCM (base64 y hex), IVs únicos, detección de manipulación de ciphertext/tag/IV, PKCE S256, `state` de un solo uso y TTL, política CORS y `sanitizeForLog`.
 - [`apps/server/test/fees.test.ts`](../apps/server/test/fees.test.ts): determinismo de `computeNetBreakdown` (MLA/MLM/MLC) y detección de margen negativo en ítems baratos frente a canales directos.
-- [`apps/server/test/smoke.ts`](../apps/server/test/smoke.ts): smoke E2E de extremo a extremo (`pnpm --filter @vendetodo/server test:smoke`).
+- [`apps/server/test/smoke.ts`](../apps/server/test/smoke.ts): smoke E2E de extremo a extremo (`pnpm --filter @solva/server test:smoke`).
 
 ---
 
@@ -224,7 +224,7 @@ La suite Vitest de seguridad y QA vive en `apps/server/test/`:
    - En Mercado Libre Developers, revocar la autorización de la app y rotar `ML_CLIENT_SECRET` (esto invalida todos los access y refresh tokens emitidos).
    - Rotar `LLM_API_KEY` y `SEARCH_API_KEY` en sus respectivos paneles de proveedor.
 3. **Rotar clave local:** generar una nueva `TOKEN_ENCRYPTION_KEY` de 32 bytes y actualizar `.env`.
-4. **Limpiar persistencia:** borrar los registros de `ml_connections` y `ml_oauth_states` (o eliminar `.deska-local/vendetodo.db`).
+4. **Limpiar persistencia:** borrar los registros de `ml_connections` y `ml_oauth_states` (o eliminar `.deska-local/solva.db`).
 5. **Auditar:** revisar publicaciones, cambios de precio y respuestas recientes en la cuenta de Mercado Libre.
 6. **Recuperar:** reiniciar el servidor y reconectar la cuenta vía `GET /api/ml/auth`.
 

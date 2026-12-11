@@ -1,11 +1,11 @@
 /**
- * SQLite-backed persistence store for VendeTodo server.
+ * SQLite-backed persistence store for Solva server.
  *
  * Serves as the single source of truth for rooms, items, evaluations,
  * buyer questions, negotiation policies, ML OAuth connections, PKCE states,
  * and webhook deduplication.
  */
-import { createDemoSnapshot, DEMO_ROOM_ID } from '@vendetodo/shared'
+import { createDemoSnapshot, DEMO_ROOM_ID } from '@solva/shared'
 import type {
   BlockReason,
   BoundingBox,
@@ -20,7 +20,7 @@ import type {
   PanelEvaluationView,
   PanelSnapshot,
   RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import { createDatabase } from './db.js'
 import type { SqliteDatabase } from './db.js'
 

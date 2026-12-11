@@ -6,7 +6,7 @@ import { comparisonFor } from '../lib/store'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
 import { Button, Chip, cx } from './ui'
 
-const PANEL_ID = 'vendetodo-room'
+const PANEL_ID = 'solva-room'
 
 /** Input de ejemplo para cada acción declarada, armado con datos de la sala. */
 function exampleInput(action: string, state: AppState): Record<string, unknown> {

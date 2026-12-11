@@ -8,7 +8,7 @@ import {
   formatMoney,
   getFeeTable,
   type ItemSize,
-} from '@vendetodo/shared/fees'
+} from '@solva/shared/fees'
 
 export { computeNetBreakdown, getFeeTable }
 export type { ItemSize }

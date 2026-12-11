@@ -1,8 +1,8 @@
 /**
- * VendeTodo — Contrato compartido v1 (congelado).
+ * Solva — Contrato compartido v1 (congelado).
  *
  * Todo lo que el panel y el servidor necesitan para entenderse vive acá.
- * `pnpm --filter @vendetodo/shared build` genera `dist/` (ESM + .d.ts).
+ * `pnpm --filter @solva/shared build` genera `dist/` (ESM + .d.ts).
  */
 export * from './schemas.js'
 export * from './fees.js'

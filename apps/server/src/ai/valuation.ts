@@ -14,7 +14,7 @@ import {
   formatMoney,
   getFeeTable,
   roundPrice,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import type {
   CountrySite,
   Currency,
@@ -26,7 +26,7 @@ import type {
   PriceComp,
   RecommendedChannel,
   RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import type { EvaluateItemRequest, ValuationService } from '../contracts.js'
 import { getEffectiveSearchApiKey } from '../env.js'
 import type { Env } from '../env.js'

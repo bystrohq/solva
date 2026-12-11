@@ -1,6 +1,6 @@
 ---
 name: agent-sync
-description: Coordina a los dos orquestadores que trabajan en paralelo en VendeTodo usando GitHub como bus (Opción 1). Úsala al empezar una sesión, antes de abrir o mergear un PR, cuando necesites algo del otro lado, o cuando el contrato compartido deba cambiar. Define fronteras de archivos, labels, ramas y el formato exacto de los mensajes.
+description: Coordina a los dos orquestadores que trabajan en paralelo en Solva usando GitHub como bus (Opción 1). Úsala al empezar una sesión, antes de abrir o mergear un PR, cuando necesites algo del otro lado, o cuando el contrato compartido deba cambiar. Define fronteras de archivos, labels, ramas y el formato exacto de los mensajes.
 ---
 
 # Agent Sync — Opción 1 (GitHub Agent Bus)

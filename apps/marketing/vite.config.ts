@@ -8,8 +8,8 @@ import { defineConfig, loadEnv } from 'vite'
  * Environment Variables). Los defaults viven sólo acá: si el proyecto cambia
  * de nombre, se cambia la variable y no el código.
  */
-const DEFAULT_SITE_URL = 'https://vendetodo-marketing.vercel.app'
-const DEFAULT_APP_URL = 'https://vendetodoo.vercel.app'
+const DEFAULT_SITE_URL = 'https://getsolva.vercel.app'
+const DEFAULT_APP_URL = 'https://app-solva.vercel.app'
 
 const shared = (file: string) =>
   fileURLToPath(new URL(`../../packages/shared/src/${file}`, import.meta.url))
@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       {
-        name: 'vendetodo-site-meta',
+        name: 'solva-site-meta',
         transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', siteUrl),
       },
     ],
@@ -38,9 +38,9 @@ export default defineConfig(({ mode }) => {
       // Sólo módulos puros del contrato: la misma fórmula de neto y el mismo
       // filtro anti-ban que usan el panel y el servidor, sin el barrel entero.
       alias: {
-        '@vendetodo/shared/fees': shared('fees.ts'),
-        '@vendetodo/shared/contact': shared('deska-actions.ts'),
-        '@vendetodo/shared/demo': shared('demo.ts'),
+        '@solva/shared/fees': shared('fees.ts'),
+        '@solva/shared/contact': shared('deska-actions.ts'),
+        '@solva/shared/demo': shared('demo.ts'),
       },
     },
     build: {

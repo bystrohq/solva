@@ -1,5 +1,5 @@
 /**
- * VendeTodo — End-to-End Smoke Test (`pnpm test:smoke`).
+ * Solva — End-to-End Smoke Test (`pnpm test:smoke`).
  *
  * Exercises the complete backend lifecycle in-process with real SQLite (`:memory:`),
  * real AES-256-GCM encryption + PKCE S256, real Sharp object cropping from a synthetic
@@ -71,7 +71,7 @@ function createMockMlFetch(): FetchLike {
 
     if (url.endsWith('/users/me') && method === 'GET') {
       return new Response(
-        JSON.stringify({ id: 987654, nickname: 'VENDETODO.SMOKE', site_id: 'MLA' }),
+        JSON.stringify({ id: 987654, nickname: 'SOLVA.SMOKE', site_id: 'MLA' }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       )
     }
@@ -188,7 +188,7 @@ async function readInitialSseFrames(response: Response, timeoutMs = 3_000): Prom
 }
 
 async function runSmoke(): Promise<void> {
-  const cropsDir = mkdtempSync(join(tmpdir(), 'vendetodo-smoke-crops-'))
+  const cropsDir = mkdtempSync(join(tmpdir(), 'solva-smoke-crops-'))
   const config = parseEnv({
     NODE_ENV: 'test',
     ML_CLIENT_ID: 'smoke-client-id',
@@ -218,7 +218,7 @@ async function runSmoke(): Promise<void> {
     const healthRes = await app.request('/health')
     assert(healthRes.status === 200, `GET /health expected 200, got ${healthRes.status}`)
     const health = (await healthRes.json()) as { ok: boolean; service: string; contract: string }
-    assert(health.ok === true && health.service === 'vendetodo-server', 'valid /health payload')
+    assert(health.ok === true && health.service === 'solva-server', 'valid /health payload')
 
     console.log('[smoke] 2/10 GET /api/ml/auth -> GET /api/ml/callback (OAuth PKCE + AES-256-GCM)')
     const authRes = await app.request('/api/ml/auth')
@@ -234,7 +234,7 @@ async function runSmoke(): Promise<void> {
     )
     assert(cbRes.status === 200, `GET /api/ml/callback expected 200, got ${cbRes.status}`)
     const cbBody = (await cbRes.json()) as { ok: boolean; nickname?: string }
-    assert(cbBody.ok === true && cbBody.nickname === 'VENDETODO.SMOKE', 'OAuth callback succeeded')
+    assert(cbBody.ok === true && cbBody.nickname === 'SOLVA.SMOKE', 'OAuth callback succeeded')
 
     console.log('[smoke] 3/10 POST /api/scan-room (synthetic PNG via sharp)')
     const pngBuffer = await generateSyntheticRoomPng()

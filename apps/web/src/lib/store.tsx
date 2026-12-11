@@ -33,7 +33,7 @@ import {
   type PanelEvaluationView,
   type PanelSnapshot,
   type RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import {
   ApiError,
   delistItem,
@@ -85,7 +85,7 @@ import type {
 } from './model'
 import { priceOf } from './model'
 
-const STORAGE_KEY = 'vendetodo/web/v1'
+const STORAGE_KEY = 'solva/web/v1'
 
 interface Persisted {
   version: 2

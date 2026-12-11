@@ -1,6 +1,6 @@
-# @vendetodo/web
+# @solva/web
 
-Web App + PWA instalable de **Solva**, publicada en <https://vendetodoo.vercel.app>.
+Web App + PWA instalable de **Solva**, publicada en <https://app-solva.vercel.app>.
 
 Es la **misma app** que el panel de Deska, sin el sandbox de Deska: pantalla completa, instalable, con cámara en vivo y conexión al backend real.
 
@@ -16,15 +16,15 @@ Es la **misma app** que el panel de Deska, sin el sandbox de Deska: pantalla com
 | `src/lib/actions.ts` | No existe: las 12 acciones MCP viven sólo en el panel. |
 | `src/App.tsx` | Shell de pantalla completa (rail en escritorio, tabs abajo en móvil, safe areas). |
 
-Regla: si cambia algo de producto en `src/lib`, `src/components` o `src/views` del panel, se replica acá en el mismo PR. Lo que no cambia nunca es el contrato (`@vendetodo/shared`).
+Regla: si cambia algo de producto en `src/lib`, `src/components` o `src/views` del panel, se replica acá en el mismo PR. Lo que no cambia nunca es el contrato (`@solva/shared`).
 
 ## Comandos
 
 ```bash
-pnpm --filter @vendetodo/web dev        # http://127.0.0.1:5180
-pnpm --filter @vendetodo/web typecheck
-pnpm --filter @vendetodo/web build      # incluye scripts/check-build.mjs
-pnpm --filter @vendetodo/web icons      # regenera los PNG desde ../../deska-panel/icon.svg
+pnpm --filter @solva/web dev        # http://127.0.0.1:5180
+pnpm --filter @solva/web typecheck
+pnpm --filter @solva/web build      # incluye scripts/check-build.mjs
+pnpm --filter @solva/web icons      # regenera los PNG desde ../../deska-panel/icon.svg
 ```
 
 ## PWA y deploy
@@ -35,12 +35,12 @@ pnpm --filter @vendetodo/web icons      # regenera los PNG desde ../../deska-pan
 - `vercel.json`: framework Vite, `dist` como salida y rewrite de SPA a `/index.html`.
   `base: '/'` en `vite.config.ts`: la app vive en la raíz de su dominio.
 
-El deploy corre en Vercel, proyecto **vendetodoo** con Root Directory `apps/web`.
-Si `pnpm` no resuelve `@vendetodo/design-tokens` desde la raíz del monorepo, el
+El deploy corre en Vercel, proyecto **app-solva** con Root Directory `apps/web`.
+Si `pnpm` no resuelve `@solva/design-tokens` desde la raíz del monorepo, el
 camino que funciona es build local + `--prebuilt`:
 
 ```bash
-pnpm --filter @vendetodo/web build
+pnpm --filter @solva/web build
 pnpm dlx vercel@latest deploy --prebuilt --prod   # desde apps/web
 ```
 

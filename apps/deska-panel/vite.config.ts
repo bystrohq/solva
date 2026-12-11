@@ -17,7 +17,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@vendetodo/shared': fileURLToPath(
+      '@solva/shared': fileURLToPath(
         new URL('../../packages/shared/dist/index.js', import.meta.url),
       ),
     },

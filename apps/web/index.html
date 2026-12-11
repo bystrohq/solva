@@ -25,13 +25,13 @@
     <!--
       Tema antes del primer pintado: sin esto la app arranca clara y salta a
       oscuro cuando React monta. Lee el mismo storage que `src/lib/store.tsx`
-      (`vendetodo/web/v1` → `settings.theme`) y cae al tema del sistema.
+      (`solva/web/v1` → `settings.theme`) y cae al tema del sistema.
     -->
     <script>
       (() => {
         let theme = null
         try {
-          const raw = localStorage.getItem('vendetodo/web/v1')
+          const raw = localStorage.getItem('solva/web/v1')
           if (raw) {
             const saved = JSON.parse(raw)
             if (saved && saved.settings && saved.settings.theme !== 'auto') {

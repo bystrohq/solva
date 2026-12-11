@@ -1,6 +1,6 @@
 ---
 name: mercadolibre-api
-description: Integra Mercado Libre desde el servidor de VendeTodo (OAuth 2.0 + PKCE, refresh cada 6 h, publicar ítems, responder preguntas, webhooks y polling). Úsala antes de tocar apps/server/** en todo lo que hable con api.mercadolibre.com, cuando un endpoint devuelva 401/403/429, o al tasar usados con comparables.
+description: Integra Mercado Libre desde el servidor de Solva (OAuth 2.0 + PKCE, refresh cada 6 h, publicar ítems, responder preguntas, webhooks y polling). Úsala antes de tocar apps/server/** en todo lo que hable con api.mercadolibre.com, cuando un endpoint devuelva 401/403/429, o al tasar usados con comparables.
 ---
 
 # Mercado Libre API
@@ -186,7 +186,7 @@ Las categorías **sí** funcionan y son la fuente de verdad para publicar:
 | `url` | `http://`, `https://`, `www.` |
 | `social` | `instagram`, `ig`, `facebook`, `fb`, `tiktok`, `telegram`, `twitter`, `x.com` |
 
-Implementación: `detectContactLeaks()` en `@vendetodo/shared`. Si hay match:
+Implementación: `detectContactLeaks()` en `@solva/shared`. Si hay match:
 
 - La pregunta queda `blocked`, se guardan los motivos y **no se llama a ML**.
 - Se devuelve `422 { error: { code: "contact_leak", details: { reasons } } }`.

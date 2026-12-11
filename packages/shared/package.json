@@ -1,8 +1,8 @@
 {
-  "name": "@vendetodo/shared",
+  "name": "@solva/shared",
   "version": "1.0.0",
   "private": true,
-  "description": "Contrato congelado v1 de VendeTodo: tipos, schemas Zod, tablas de fees y eventos SSE.",
+  "description": "Contrato congelado v1 de Solva: tipos, schemas Zod, tablas de fees y eventos SSE.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

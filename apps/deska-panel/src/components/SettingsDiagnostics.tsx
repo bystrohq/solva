@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION } from '@vendetodo/shared'
+import { CONTRACT_VERSION } from '@solva/shared'
 import { API_BASE } from '../lib/api'
 import type { AppState, Runtime } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
@@ -62,7 +62,7 @@ export function SettingsDiagnostics({ state }: { state: AppState }) {
       </SettingsBlock>
 
       <p className="text-[13px] leading-snug text-muted">
-        <strong className="display text-[15px] text-ink">VendeTodo v1</strong> · Bystro Labs. El
+        <strong className="display text-[15px] text-ink">Solva v1</strong> · Bystro Labs. El
         panel no guarda secretos: las credenciales de Mercado Libre viven cifradas en el servidor.
       </p>
     </>

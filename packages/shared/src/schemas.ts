@@ -1,5 +1,5 @@
 /**
- * VendeTodo — Contrato compartido v1
+ * Solva — Contrato compartido v1
  * Schemas Zod. Fuente de verdad de todas las formas que cruzan procesos.
  *
  * Reglas de evolución (ver docs/CONTRACT.md):
@@ -352,7 +352,7 @@ export type ApiError = z.infer<typeof ApiErrorSchema>
 
 export const HealthResponseSchema = z.object({
   ok: z.literal(true),
-  service: z.literal('vendetodo-server'),
+  service: z.literal('solva-server'),
   contract: z.string(),
   uptimeSec: z.number().nonnegative(),
   ml: MlConnectionStatusSchema,

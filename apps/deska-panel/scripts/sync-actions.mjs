@@ -14,7 +14,7 @@ const sharedEntry = join(root, '../../packages/shared/dist/deska-actions.js')
 const check = process.argv.includes('--check')
 
 if (!existsSync(sharedEntry)) {
-  console.error('[actions] falta packages/shared/dist. Corré `pnpm --filter @vendetodo/shared build`.')
+  console.error('[actions] falta packages/shared/dist. Corré `pnpm --filter @solva/shared build`.')
   process.exit(1)
 }
 
@@ -41,7 +41,7 @@ if (check) {
   console.error(` - faltan en panel.json: ${shared.filter((n) => !local.includes(n)).join(', ') || 'ninguna'}`)
   console.error(` - sobran en panel.json: ${local.filter((n) => !shared.includes(n)).join(', ') || 'ninguna'}`)
   console.error(` - con contenido distinto: ${changed.join(', ') || 'ninguna'}`)
-  console.error('Corré `pnpm --filter @vendetodo/panel sync:actions`.')
+  console.error('Corré `pnpm --filter @solva/panel sync:actions`.')
   process.exit(1)
 }
 

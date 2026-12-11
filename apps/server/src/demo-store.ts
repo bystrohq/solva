@@ -4,8 +4,8 @@
  * Cuando Orq 2 conecte `items`/`questions` de SQLite, este módulo pasa a ser
  * el adaptador de lectura: mismas funciones, otra fuente.
  */
-import { createDemoSnapshot } from '@vendetodo/shared'
-import type { BuyerQuestion, PanelSnapshot, RoomItem } from '@vendetodo/shared'
+import { createDemoSnapshot } from '@solva/shared'
+import type { BuyerQuestion, PanelSnapshot, RoomItem } from '@solva/shared'
 
 let snapshot: PanelSnapshot = createDemoSnapshot()
 

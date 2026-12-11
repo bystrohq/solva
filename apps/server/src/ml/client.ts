@@ -10,8 +10,8 @@
  * - Hard guard preventing calls to blocked CloudFront search endpoints.
  * - Mandatory anti-ban `detectContactLeaks` check before `POST /answers`.
  */
-import { detectContactLeaks } from '@vendetodo/shared'
-import type { CountrySite } from '@vendetodo/shared'
+import { detectContactLeaks } from '@solva/shared'
+import type { CountrySite } from '@solva/shared'
 import type { FetchLike } from '../contracts.js'
 import { MlHttpError, isMlHttpError } from './errors.js'
 import type { MlOAuth } from './oauth.js'

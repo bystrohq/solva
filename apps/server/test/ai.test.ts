@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   detectContactLeaks,
   isBoundingBoxInsideFrame,
-} from '@vendetodo/shared'
-import type { BuyerQuestion, NegotiationPolicy, PriceComp, RoomItem, SseEvent } from '@vendetodo/shared'
+} from '@solva/shared'
+import type { BuyerQuestion, NegotiationPolicy, PriceComp, RoomItem, SseEvent } from '@solva/shared'
 import { parseEnv } from '../src/env.js'
 import type { Env } from '../src/env.js'
 import { subscribe } from '../src/lib/bus.js'
@@ -92,7 +92,7 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
   let store: ServerStore
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'vendetodo-ai-test-'))
+    tempDir = await mkdtemp(join(tmpdir(), 'solva-ai-test-'))
     store = new ServerStore()
   })
 

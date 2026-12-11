@@ -1,10 +1,10 @@
 @import 'tailwindcss';
-@import '@vendetodo/design-tokens/tokens.css';
+@import '@solva/design-tokens/tokens.css';
 
 /* ---------------------------------------------------------------------------
    Landing pública.
    Tokens, tipografía base, foco y entradas cortas vienen de
-   `@vendetodo/design-tokens`. Acá queda sólo lo propio de esta superficie:
+   `@solva/design-tokens`. Acá queda sólo lo propio de esta superficie:
    scroll de documento, revelados por scroll y la caja de detección como firma.
 --------------------------------------------------------------------------- */
 

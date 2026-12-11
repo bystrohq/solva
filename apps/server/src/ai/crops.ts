@@ -9,8 +9,8 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 import sharp from 'sharp'
-import { isBoundingBoxInsideFrame } from '@vendetodo/shared'
-import type { BoundingBox } from '@vendetodo/shared'
+import { isBoundingBoxInsideFrame } from '@solva/shared'
+import type { BoundingBox } from '@solva/shared'
 import { AiHttpError } from './errors.js'
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024

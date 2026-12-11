@@ -2,5 +2,5 @@
 export const APP_URL = import.meta.env.VITE_APP_URL
 export const APP_HOST = new URL(APP_URL).host
 export const DESKA_DOWNLOAD_URL = 'https://deska.dev/download'
-export const REPO_URL = 'https://github.com/bystrohq/vendetodo'
+export const REPO_URL = 'https://github.com/bystrohq/solva'
 export const DESKA_GUIDE_URL = `${REPO_URL}/blob/main/docs/INSTALL_DESKA.md`

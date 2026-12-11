@@ -7,7 +7,7 @@
  *    (SSE incluido) y una respuesta vieja mentiría sobre precios y preguntas;
  *  - todo lo cross-origin se deja pasar sin tocar.
  *
- * El scope es `/`: la app vive en la raíz de `https://vendetodoo.vercel.app`.
+ * El scope es `/`: la app vive en la raíz de `https://app-solva.vercel.app`.
  * Al cambiar el shell subí `VERSION` para que el `activate` borre la caché
  * anterior.
  */

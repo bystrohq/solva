@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NegotiationPolicy } from '@vendetodo/shared'
+import type { NegotiationPolicy } from '@solva/shared'
 import {
   detectAllContactLeaks,
   extractMentionedPrices,

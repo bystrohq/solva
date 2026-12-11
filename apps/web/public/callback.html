@@ -121,14 +121,11 @@
        * Puente de vuelta del OAuth de Mercado Libre (issue #16).
        *
        * Mercado Libre sólo acepta un redirect URI HTTPS público. El redirect
-       * configurado en DevCenter sigue siendo
-       * `https://bystrohq.github.io/vendetodo/callback.html`; este mismo archivo
-       * se sirve también en `https://vendetodoo.vercel.app/callback.html`, así
-       * que funciona con cualquiera de los dos mientras se actualice el
-       * redirect en DevCenter (paso manual, ver issue #19).
+       * registrado en DevCenter es `https://app-solva.vercel.app/callback.html`
+       * (coincidencia exacta); este archivo se sirve en esa misma ruta.
        *
-       * En ambos casos devolvemos `code` + `state` al servidor que corre en la
-       * máquina de la persona (`http://localhost:3456`).
+       * Devuelve `code` + `state` al servidor que corre en la máquina de la
+       * persona (`http://localhost:3456`).
        *
        * Vive en `apps/web/public/` para que el deploy no lo pierda: si se
        * borra, el login real de ML deja de funcionar.

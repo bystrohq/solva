@@ -1,4 +1,4 @@
-import { getFeeTable, type FeeKind, type RoomItem } from '@vendetodo/shared'
+import { getFeeTable, type FeeKind, type RoomItem } from '@solva/shared'
 import { Check, ChevronRight, CircleDollarSign, Loader2, Pause, Send, Store } from 'lucide-react'
 import { useMemo } from 'react'
 import type { Comparison } from '../lib/compare'

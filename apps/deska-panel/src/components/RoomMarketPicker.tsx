@@ -1,4 +1,4 @@
-import type { CountrySite } from '@vendetodo/shared'
+import type { CountrySite } from '@solva/shared'
 import { SITE_OPTIONS } from '../lib/constants'
 import { useStore } from '../lib/store'
 import { cx } from './ui'

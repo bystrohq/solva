@@ -1,5 +1,5 @@
 /**
- * Live Mercado Libre OAuth doctor (`pnpm --filter @vendetodo/server ml:doctor`).
+ * Live Mercado Libre OAuth doctor (`pnpm --filter @solva/server ml:doctor`).
  *
  * Reads the repo-root `.env`, verifies the stored connection, then forces a
  * real `grant_type=refresh_token` round-trip. Mercado Libre refresh tokens are
