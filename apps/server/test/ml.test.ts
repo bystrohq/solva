@@ -651,6 +651,123 @@ describe('Mercado Libre integration', () => {
       })
     })
 
+    it('falls back to the public crop URL when ML blocks the picture upload endpoint', async () => {
+      seedConnectedMl(store)
+      const publicCrop = 'https://demo.trycloudflare.com/api/crops/itm-sillon.jpg'
+      store.updateItem('itm-sillon', { imageUrl: publicCrop })
+      const tinyPng = await createTinyTestPng()
+
+      let createPayload: Record<string, unknown> | null = null
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+
+        if (method === 'POST' && url.endsWith('/pictures/items/upload')) {
+          return jsonResponse(
+            {
+              status: 403,
+              code: 'PA_UNAUTHORIZED_RESULT_FROM_POLICIES',
+              blocked_by: 'PolicyAgent',
+              message: 'At least one policy returned UNAUTHORIZED.',
+            },
+            403,
+          )
+        }
+
+        if (method === 'GET' && url.endsWith('/categories/MLA436380/attributes')) {
+          return jsonResponse([{ id: 'ITEM_CONDITION', tags: { required: true } }])
+        }
+
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          createPayload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          return jsonResponse({
+            id: 'MLA4306707473',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-4306707473-sillon-_JM',
+          })
+        }
+
+        if (method === 'POST' && url.endsWith('/items/MLA4306707473/description')) {
+          return jsonResponse({ plain_text: 'ok' })
+        }
+
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn,
+        baseRetryDelayMs: 0,
+        resolveLocalImage: async () => tinyPng,
+      })
+
+      const published = await ml.publishItem('itm-sillon', { price: 320000 })
+      expect(published.mlItemId).toBe('MLA4306707473')
+      expect(createPayload).toMatchObject({ pictures: [{ source: publicCrop }] })
+      expect(store.getItemMlPictureIds('itm-sillon')).toEqual([])
+    })
+
+    it('uses the demo public-image fallback when upload is blocked and the crop is local', async () => {
+      seedConnectedMl(store)
+      store.updateItem('itm-sillon', {
+        imageUrl: 'http://127.0.0.1:3456/api/crops/itm-sillon.jpg',
+      })
+      const tinyPng = await createTinyTestPng()
+
+      let createPayload: Record<string, unknown> | null = null
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+
+        if (method === 'POST' && url.endsWith('/pictures/items/upload')) {
+          return jsonResponse(
+            {
+              status: 403,
+              code: 'PA_UNAUTHORIZED_RESULT_FROM_POLICIES',
+              blocked_by: 'PolicyAgent',
+              message: 'At least one policy returned UNAUTHORIZED.',
+            },
+            403,
+          )
+        }
+
+        if (method === 'GET' && url.endsWith('/categories/MLA436380/attributes')) {
+          return jsonResponse([{ id: 'ITEM_CONDITION', tags: { required: true } }])
+        }
+
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          createPayload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          return jsonResponse({
+            id: 'MLA4306707474',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-4306707474-sillon-_JM',
+          })
+        }
+
+        if (method === 'POST' && url.endsWith('/items/MLA4306707474/description')) {
+          return jsonResponse({ plain_text: 'ok' })
+        }
+
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn,
+        baseRetryDelayMs: 0,
+        resolveLocalImage: async () => tinyPng,
+        uploadPublicImage: async () => 'https://files.catbox.moe/demo-crop.jpg',
+      })
+
+      const published = await ml.publishItem('itm-sillon', { price: 320000 })
+      expect(published.mlItemId).toBe('MLA4306707474')
+      expect(createPayload).toMatchObject({
+        pictures: [{ source: 'https://files.catbox.moe/demo-crop.jpg' }],
+      })
+    })
+
     it('links an existing ML item and delists (pause + sold emitting item:sold)', async () => {
       seedConnectedMl(store)
 

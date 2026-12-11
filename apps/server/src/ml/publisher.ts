@@ -55,6 +55,8 @@ export interface MlPublisherDeps {
   resolveLocalImage?: ResolveLocalImage
   resolveCategoryId?: MlCategoryResolverFn
   getRealFeeQuote?: MlFeeQuoteProvider
+  /** Demo-only: public-host upload used when ML blocks the pictures endpoint. */
+  uploadPublicImage?: (buffer: Buffer) => Promise<string | null>
 }
 
 export { resolveUsedCategoryId } from './categories.js'
@@ -80,7 +82,10 @@ export function sanitizeMlTitle(raw: string, maxLength = 60): string {
     : finalTitle.slice(0, effectiveMax).trimEnd()
 }
 
-export function isPublicHttpUrl(rawUrl: string): boolean {
+export function isPublicHttpUrl(
+  rawUrl: string,
+  options: { allowCropPath?: boolean } = {},
+): boolean {
   let parsed: URL
   try {
     parsed = new URL(rawUrl.trim())
@@ -92,8 +97,10 @@ export function isPublicHttpUrl(rawUrl: string): boolean {
     return false
   }
 
+  // Our own `/api/crops/` path is only acceptable when the caller explicitly trusts the
+  // configured public base URL (e.g. an HTTPS tunnel used during a demo).
   const pathnameLower = parsed.pathname.toLowerCase()
-  if (pathnameLower.includes('/api/crops/')) {
+  if (!options.allowCropPath && pathnameLower.includes('/api/crops/')) {
     return false
   }
 
@@ -195,6 +202,7 @@ export class MlPublisher {
   private readonly resolveLocalImage?: ResolveLocalImage
   private readonly resolveCategoryId?: MlCategoryResolverFn
   private readonly getRealFeeQuote?: MlFeeQuoteProvider
+  private readonly uploadPublicImage?: (buffer: Buffer) => Promise<string | null>
 
   constructor(deps: MlPublisherDeps) {
     this.store = deps.store
@@ -209,6 +217,9 @@ export class MlPublisher {
     }
     if (deps.getRealFeeQuote) {
       this.getRealFeeQuote = deps.getRealFeeQuote
+    }
+    if (deps.uploadPublicImage) {
+      this.uploadPublicImage = deps.uploadPublicImage
     }
   }
 
@@ -647,6 +658,7 @@ export class MlPublisher {
     inputPictures?: string[],
   ): Promise<Array<{ id: string } | { source: string }>> {
     const result: Array<{ id: string } | { source: string }> = []
+    let uploadForbidden = false
 
     const cachedIds = this.store.getItemMlPictureIds(item.id)
     if (cachedIds.length > 0) {
@@ -657,13 +669,33 @@ export class MlPublisher {
       const rawBuffer = await this.resolveLocalImage(item.imageUrl)
       if (rawBuffer && rawBuffer.length > 0) {
         const optimized = await optimizeImageForMl(rawBuffer)
-        const uploaded = await this.client.uploadPicture(
-          optimized,
-          `${item.id}.jpg`,
-          'image/jpeg',
-        )
-        this.store.setItemMlPictureIds(item.id, [uploaded.id])
-        result.push({ id: uploaded.id })
+        try {
+          const uploaded = await this.client.uploadPicture(
+            optimized,
+            `${item.id}.jpg`,
+            'image/jpeg',
+          )
+          this.store.setItemMlPictureIds(item.id, [uploaded.id])
+          result.push({ id: uploaded.id })
+        } catch (uploadErr) {
+          // Some apps have `pictures/items/upload` blocked by PolicyAgent while items
+          // can still be published.
+          if (!(isMlHttpError(uploadErr) && uploadErr.status === 403)) {
+            throw uploadErr
+          }
+          if (isPublicHttpUrl(item.imageUrl, { allowCropPath: true })) {
+            // The crop is already reachable from a public HTTPS base URL (e.g. a tunnel).
+            uploadForbidden = true
+          } else if (this.uploadPublicImage) {
+            // Demo-only fallback (DEMO_IMAGE_HOST=catbox): publish the optimized crop via a
+            // public host instead of failing the whole publication.
+            const publicUrl = await this.uploadPublicImage(optimized)
+            if (!publicUrl) throw uploadErr
+            result.push({ source: publicUrl })
+          } else {
+            throw uploadErr
+          }
+        }
       }
     }
 
@@ -677,7 +709,7 @@ export class MlPublisher {
     }
 
     if (result.length === 0) {
-      if (item.imageUrl && isPublicHttpUrl(item.imageUrl)) {
+      if (item.imageUrl && isPublicHttpUrl(item.imageUrl, { allowCropPath: uploadForbidden })) {
         result.push({ source: item.imageUrl.trim() })
       } else if (item.imageUrl?.trim()) {
         // Never send localhost/private/crop URLs as `{ source }` to Mercado Libre.

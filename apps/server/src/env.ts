@@ -11,6 +11,8 @@ const EnvSchema = z.object({
   /** Container/PaaS deploys set `0.0.0.0`; local stays loopback-only. */
   HOST: z.string().default('127.0.0.1'),
   PUBLIC_BASE_URL: z.string().default('http://127.0.0.1:3456'),
+  /** Demo-only: public image host used when ML blocks `/pictures/items/upload`. */
+  DEMO_IMAGE_HOST: z.enum(['', 'catbox']).default(''),
   /** `*` in dev/Deska because Deska panel runs with opaque origin (`Origin: null`). */
   CORS_ORIGIN: z.string().default('*'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
