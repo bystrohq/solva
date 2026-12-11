@@ -416,6 +416,141 @@ details[open] > .reveal {
   box-shadow: 0 0 0 1px var(--vt-accent-ink);
 }
 
+/* --------------------------------------------------------------------------
+   Cámara en vivo. Las cajas siguen al objeto con una transición corta (el
+   detector corre cada ~130 ms) para que se deslicen en vez de saltar.
+   Rastreando: sólo esquinas, en blanco. Bloqueada: contorno entero en acento.
+-------------------------------------------------------------------------- */
+
+.det-box {
+  --corner: 18px;
+  position: absolute;
+  border-radius: 18px;
+  transition:
+    left 0.16s ease-out,
+    top 0.16s ease-out,
+    width 0.16s ease-out,
+    height 0.16s ease-out,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+  animation: vt-det-in 0.18s ease-out both;
+}
+
+.det-box::before,
+.det-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+/* Esquinas: el mismo contorno, enmascarado para dejar sólo los cuatro ángulos. */
+.det-box::before {
+  border: 2.5px solid #fff;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.45));
+  -webkit-mask:
+    conic-gradient(at var(--corner) var(--corner), #0000 75%, #000 0) 0 0 /
+    calc(100% - var(--corner)) calc(100% - var(--corner));
+  mask:
+    conic-gradient(at var(--corner) var(--corner), #0000 75%, #000 0) 0 0 /
+    calc(100% - var(--corner)) calc(100% - var(--corner));
+}
+
+.det-box::after {
+  border: 2.5px solid var(--vt-accent);
+  opacity: 0;
+}
+
+.det-box[data-locked='true'] {
+  background-color: color-mix(in srgb, var(--vt-accent) 9%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--vt-accent) 22%, transparent),
+    0 10px 30px -8px rgb(0 0 0 / 0.45);
+  animation: vt-det-lock 0.22s ease-out both;
+}
+.det-box[data-locked='true']::before {
+  opacity: 0;
+}
+.det-box[data-locked='true']::after {
+  opacity: 1;
+}
+
+.det-label {
+  background: rgb(0 0 0 / 0.58);
+  color: #fff;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px -4px rgb(0 0 0 / 0.5);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.det-box[data-locked='true'] .det-label {
+  background: var(--vt-accent);
+  color: var(--vt-accent-ink);
+}
+
+@keyframes vt-det-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vt-det-lock {
+  0% {
+    transform: scale(1.035);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Obturador: aro + disco, como una cámara de verdad. */
+.shutter {
+  transition: transform 0.15s ease-out;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.4));
+}
+.shutter:hover .shutter-core {
+  transform: scale(0.94);
+}
+.shutter:active .shutter-core {
+  transform: scale(0.84);
+}
+.shutter:disabled {
+  cursor: progress;
+}
+.shutter-core {
+  transition:
+    transform 0.15s ease-out,
+    scale 0.15s ease-out;
+}
+.shutter-progress {
+  transition:
+    stroke-dashoffset 0.14s linear,
+    opacity 0.2s ease;
+}
+
+/* Destello corto al disparar. */
+.cam-flash {
+  background: #fff;
+  animation: vt-flash 0.24s ease-out both;
+}
+@keyframes vt-flash {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
