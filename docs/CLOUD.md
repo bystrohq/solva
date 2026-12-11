@@ -109,6 +109,7 @@ Termina con `ROLLBACK`: no deja datos. En el proyecto actual se corrió y devolv
 | `ML_CLIENT_SECRET` | sí | **secreto** |
 | `ML_REDIRECT_URI` | sí | exactamente el redirect de DevCenter |
 | `TOKEN_ENCRYPTION_KEY` | sí | 32 bytes base64/hex |
+| `PUBLIC_BASE_URL` | sí | `https://api-solva.vercel.app` |
 | `APP_BASE_URL` | sí | `https://app-solva.vercel.app` |
 | `CORS_ORIGINS` | sí | `https://app-solva.vercel.app` (+ localhost en dev) |
 | `PORT` / `HOST` | no | `3457` / `127.0.0.1` local, `0.0.0.0` en contenedor |
@@ -186,7 +187,24 @@ Errores: `{ error: { code, message, details? } }`, igual que el contrato v1.
 
 ## 7. Deploy
 
-### API cloud
+### API cloud en Vercel (proyecto `api-solva`)
+
+El API usa el **framework Hono de Vercel** (`apps/cloud/vercel.json`). El entry
+`apps/cloud/src/index.ts` exporta la app por default y sólo abre un puerto si
+`VERCEL !== '1'`; en Vercel cada ruta corre como Function con Fluid compute.
+
+1. Proyecto con **Root Directory** `apps/cloud` y framework `hono`.
+2. Cargar las variables de la sección 3 (las secretas como *Encrypted*).
+   `PUBLIC_BASE_URL` y `ML_REDIRECT_URI` usan el dominio del API.
+3. Deploy con `vercel deploy --prod` desde la raíz del repo, o push si el
+   proyecto está conectado a GitHub.
+4. Verificar `GET https://api-solva.vercel.app/health`.
+
+SSE: en Hobby cada request corta a los 60 s y `EventSource` reconecta solo con
+un ticket nuevo. Para streams más largos hace falta Pro o el Dockerfile en
+Railway/Render.
+
+Local o contenedor:
 
 ```bash
 pnpm --filter @solva/cloud build
