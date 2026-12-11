@@ -1,9 +1,11 @@
 import 'dotenv/config'
 import { serve } from '@hono/node-server'
+import { Hono } from 'hono'
 import { createCloudApp } from './create-app.js'
 import { env } from './env.js'
 
-const app = createCloudApp()
+// El import de `hono` es requisito del detector de entrypoints de Vercel.
+const app: Hono = createCloudApp()
 
 // Vercel (framework `hono`) importa este archivo y usa el default export.
 export default app
