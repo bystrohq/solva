@@ -1,6 +1,7 @@
 import { Camera, Check, MessageSquare, Settings2, Store } from 'lucide-react'
 import { useEffect } from 'react'
 import { PhotoViewerProvider } from './components/PhotoViewer'
+import CameraModal from './components/CameraModal'
 import { Segmented } from './components/ui'
 import type { Tab } from './lib/model'
 import { useStore } from './lib/store'
@@ -118,6 +119,7 @@ export default function App() {
 
         <KitModal />
         <SettingsSheet />
+        <CameraModal />
       </div>
     </PhotoViewerProvider>
   )
