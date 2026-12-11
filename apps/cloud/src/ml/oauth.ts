@@ -144,8 +144,9 @@ export class CloudMlOAuth implements MlOAuthPort {
     url.searchParams.set('state', state)
     url.searchParams.set('code_challenge', challenge)
     url.searchParams.set('code_challenge_method', 'S256')
-    url.searchParams.set('scope', OAUTH_SCOPES)
-
+    // Sin `scope`, ML pide todos los permisos funcionales de la app. Pedir
+    // sólo `read write` devuelve un token sin publish-sync/comunication y
+    // items/search responde 403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES.
     return { url: url.toString(), state, expiresAt }
   }
 

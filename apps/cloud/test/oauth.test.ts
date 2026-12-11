@@ -143,7 +143,7 @@ describe('OAuth ML por tenant', () => {
     const url = new URL(result.url)
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     expect(url.searchParams.get('redirect_uri')).toBe(config().ML_REDIRECT_URI)
-    expect(url.searchParams.get('scope')).toBe('offline_access read write')
+    expect(url.searchParams.get('scope')).toBeNull()
     expect(url.searchParams.get('state')).toBe(result.state)
 
     const stored = store.states.get(result.state)

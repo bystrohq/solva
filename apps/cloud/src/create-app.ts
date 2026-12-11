@@ -693,7 +693,7 @@ function mapMlError(error: unknown): CloudHttpError {
     return new CloudHttpError(
       502,
       'ml_forbidden',
-      'Mercado Libre bloqueó publicaciones y preguntas para la app de Solva: falta la certificación en DevCenter.',
+      'Mercado Libre bloqueó la operación por permisos de la app. Reconectá Mercado Libre; si persiste, revisá los permisos funcionales en DevCenter.',
       error.details,
     )
   }
