@@ -1,12 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BuyerQuestion, RoomItem, SseEvent } from '@solva/shared'
-import type { FetchLike } from '../src/contracts.js'
+import type { BuyerQuestion, EvaluationResult, RoomItem, SseEvent } from '@solva/shared'
+import type { FetchLike, MlCategoryResolverFn, MlFeeQuoteProvider } from '../src/contracts.js'
 import { subscribe } from '../src/lib/bus.js'
 import { decryptToken, encryptToken } from '../src/lib/crypto.js'
+import { buildItemAttributes } from '../src/ml/attributes.js'
 import { createMlService, resolveUsedCategoryId, sanitizeMlTitle } from '../src/ml/index.js'
-import type { MlHttpError, MlServiceDeps } from '../src/ml/index.js'
+import type { MlCategoryAttribute, MlHttpError, MlServiceDeps } from '../src/ml/index.js'
+import {
+  MAX_ML_PICTURE_BYTES,
+  MAX_ML_PICTURE_DIMENSION,
+  MlPublisher,
+  isPublicHttpUrl,
+  optimizeImageForMl,
+} from '../src/ml/publisher.js'
 import { ServerStore } from '../src/store.js'
 
 const TEST_ENCRYPTION_KEY = randomBytes(32).toString('base64')
@@ -418,6 +426,8 @@ describe('Mercado Libre integration', () => {
       })
 
       let uploadCalls = 0
+      let createCalls = 0
+      let reactivateCalls = 0
       let capturedCreatePayload: Record<string, unknown> | null = null
       let capturedDescription = ''
 
@@ -456,8 +466,32 @@ describe('Mercado Libre integration', () => {
         }
 
         if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          createCalls += 1
           capturedCreatePayload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
-          return jsonResponse({ id: 'MLA1999888777', status: 'active' })
+          return jsonResponse({
+            id: 'MLA1999888777',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-1999888777-sillon-pana',
+          })
+        }
+
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/items/MLA1999888777') {
+          return jsonResponse({
+            id: 'MLA1999888777',
+            status: 'paused',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-1999888777-sillon-pana',
+          })
+        }
+
+        if (method === 'PUT' && url === 'https://api.mercadolibre.com/items/MLA1999888777') {
+          reactivateCalls += 1
+          const patch = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          expect(patch).toMatchObject({ status: 'active', price: 310000, available_quantity: 1 })
+          return jsonResponse({
+            id: 'MLA1999888777',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-1999888777-sillon-pana',
+          })
         }
 
         if (
@@ -482,9 +516,16 @@ describe('Mercado Libre integration', () => {
       const published = await ml.publishItem('itm-sillon', { price: 320000 })
       expect(published.status).toBe('published')
       expect(published.mlItemId).toBe('MLA1999888777')
+      expect(published.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-1999888777-sillon-pana',
+      )
       expect(published.price).toBe(320000)
       expect(uploadCalls).toBe(1)
+      expect(createCalls).toBe(1)
       expect(store.getItemMlPictureIds('itm-sillon')).toEqual(['PIC-9001'])
+      expect(store.findItem('itm-sillon')?.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-1999888777-sillon-pana',
+      )
 
       expect(capturedCreatePayload).toMatchObject({
         category_id: 'MLA436380',
@@ -493,15 +534,20 @@ describe('Mercado Libre integration', () => {
         buying_mode: 'buy_it_now',
         condition: 'used',
         listing_type_id: 'gold_special',
+        seller_custom_field: 'itm-sillon',
         pictures: [{ id: 'PIC-9001' }],
       })
 
-      const attrs = capturedCreatePayload?.attributes as Array<{ id: string; value_name: string }>
+      const attrs = capturedCreatePayload?.attributes as Array<{
+        id: string
+        value_id?: string
+        value_name?: string
+      }>
       expect(attrs).toEqual(
         expect.arrayContaining([
-          { id: 'BRAND', value_name: 'Renzo' },
-          { id: 'ITEM_CONDITION', value_name: 'Usado' },
-          { id: 'COLOR', value_name: 'Verde' },
+          expect.objectContaining({ id: 'BRAND', value_name: 'Renzo' }),
+          expect.objectContaining({ id: 'ITEM_CONDITION', value_id: '2230581', value_name: 'Usado' }),
+          expect.objectContaining({ id: 'COLOR', value_id: '1', value_name: 'Verde' }),
         ]),
       )
       expect(attrs.some((a) => a.id === 'MODEL')).toBe(true)
@@ -514,15 +560,22 @@ describe('Mercado Libre integration', () => {
       })
       expect(store.findItem('itm-sillon')?.status).toBe('published')
 
-      // Pause then republish -> must reuse cached picture ID without uploading again
+      // Pause then republish -> reactivates via PUT without duplicating POST /items or re-uploading picture
       store.updateItem('itm-sillon', { status: 'paused' })
-      await ml.publishItem('itm-sillon', { price: 310000 })
+      const reactivated = await ml.publishItem('itm-sillon', { price: 310000 })
+      expect(reactivated.status).toBe('published')
+      expect(reactivated.price).toBe(310000)
       expect(uploadCalls).toBe(1)
+      expect(createCalls).toBe(1)
+      expect(reactivateCalls).toBe(1)
 
       // Helper assertions
       expect(resolveUsedCategoryId({ name: 'Monitor Dell 27' }, 'MLA')).toBe('MLA14407')
       expect(resolveUsedCategoryId({ name: 'Bicicleta MTB' }, 'MLM')).toBe('MLM6143')
       expect(sanitizeMlTitle('Monitor Dell $250.000 envío gratis oferta')).toBe('Monitor Dell')
+      expect(sanitizeMlTitle('Título muy largo para probar recorte personalizado', 20)).toBe(
+        'Título muy largo par',
+      )
     })
 
     it('links an existing ML item and delists (pause + sold emitting item:sold)', async () => {
@@ -533,7 +586,12 @@ describe('Mercado Libre integration', () => {
         const url = String(input)
         const method = init?.method ?? 'GET'
         if (method === 'GET' && url === 'https://api.mercadolibre.com/items/MLA777666555') {
-          return jsonResponse({ id: 'MLA777666555', price: 295000, status: 'active' })
+          return jsonResponse({
+            id: 'MLA777666555',
+            price: 295000,
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-777666555-sillon',
+          })
         }
         if (method === 'PUT' && url === 'https://api.mercadolibre.com/items/MLA777666555') {
           const patch = JSON.parse(String(init?.body ?? '{}')) as { status: string }
@@ -553,6 +611,10 @@ describe('Mercado Libre integration', () => {
 
       const linked = await ml.linkMlItem('itm-sillon', { mlItemId: 'MLA777666555' })
       expect(linked.mlItemId).toBe('MLA777666555')
+      expect(linked.mlPermalink).toBe('https://articulo.mercadolibre.com.ar/MLA-777666555-sillon')
+      expect(store.findItem('itm-sillon')?.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-777666555-sillon',
+      )
       expect(linked.status).toBe('published')
 
       const paused = await ml.delistItem('itm-sillon', { reason: 'pause' })
@@ -570,6 +632,580 @@ describe('Mercado Libre integration', () => {
         expect(soldEvent.data.mlItemId).toBe('MLA777666555')
         expect(soldEvent.data.currency).toBe('ARS')
       }
+    })
+
+    it('optimizeImageForMl enforces <= 1200px and <= 1MB even on a noisy high-entropy large PNG', async () => {
+      const width = 1800
+      const height = 1600
+      const noisyRaw = randomBytes(width * height * 3)
+      const largeNoisyPng = await sharp(noisyRaw, {
+        raw: { width, height, channels: 3 },
+      })
+        .png({ compressionLevel: 0 })
+        .toBuffer()
+
+      expect(largeNoisyPng.byteLength).toBeGreaterThan(MAX_ML_PICTURE_BYTES)
+
+      const optimized = await optimizeImageForMl(largeNoisyPng)
+      expect(optimized.byteLength).toBeLessThanOrEqual(MAX_ML_PICTURE_BYTES)
+      expect(optimized[0]).toBe(0xff)
+      expect(optimized[1]).toBe(0xd8)
+
+      const meta = await sharp(optimized).metadata()
+      expect(meta.format).toBe('jpeg')
+      expect(meta.width ?? 0).toBeLessThanOrEqual(MAX_ML_PICTURE_DIMENSION)
+      expect(meta.height ?? 0).toBeLessThanOrEqual(MAX_ML_PICTURE_DIMENSION)
+    })
+
+    it('rejects localhost and private crop URLs with 422 ml_picture_unresolvable and never sends them as { source }', async () => {
+      seedConnectedMl(store)
+      store.updateItem('itm-sillon', {
+        imageUrl: 'http://127.0.0.1:3456/api/crops/missing.jpg',
+      })
+
+      // Direct unit checks for isPublicHttpUrl
+      expect(isPublicHttpUrl('https://http2.mlstatic.com/D_12345-O.jpg')).toBe(true)
+      expect(isPublicHttpUrl('http://cdn.example.com/photo.jpg')).toBe(true)
+      expect(isPublicHttpUrl('http://127.0.0.1:3456/api/crops/missing.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://localhost:3456/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://[::1]:3456/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://0.0.0.0:3456/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://10.0.0.1/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://192.168.1.50/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://172.16.0.5/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://172.31.255.1/img.jpg')).toBe(false)
+      expect(isPublicHttpUrl('http://169.254.169.254/latest/meta-data')).toBe(false)
+      expect(isPublicHttpUrl('http://printer.local/photo.jpg')).toBe(false)
+      expect(isPublicHttpUrl('https://example.com/api/crops/itm-1.jpg')).toBe(false)
+
+      let createCalled = false
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          createCalled = true
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn,
+        resolveLocalImage: async () => null,
+      })
+
+      await expect(ml.publishItem('itm-sillon', { price: 320000 })).rejects.toMatchObject({
+        status: 422,
+        code: 'ml_picture_unresolvable',
+      })
+      expect(createCalled).toBe(false)
+      expect(store.findItem('itm-sillon')?.status).toBe('error')
+    })
+
+    it('builds dynamic ML attributes covering ITEM_CONDITION, EMPTY_GTIN_REASON, list, boolean, number, number_unit and read_only/hidden', () => {
+      const categoryAttributes: MlCategoryAttribute[] = [
+        {
+          id: 'ITEM_CONDITION',
+          value_type: 'list',
+          tags: { required: true },
+          values: [
+            { id: '2230284', name: 'Nuevo' },
+            { id: '2230581', name: 'Usado' },
+          ],
+        },
+        {
+          id: 'GTIN',
+          value_type: 'string',
+          tags: { catalog_required: true },
+        },
+        {
+          id: 'EMPTY_GTIN_REASON',
+          value_type: 'list',
+          values: [
+            { id: '17055160', name: 'El producto no tiene código registrado' },
+            { id: '17055161', name: 'Otro motivo' },
+          ],
+        },
+        {
+          id: 'BRAND',
+          value_type: 'string',
+          tags: { required: true },
+        },
+        {
+          id: 'MODEL',
+          value_type: 'string',
+          value_max_length: 25,
+          tags: { required: true },
+        },
+        {
+          id: 'COLOR',
+          value_type: 'list',
+          tags: { required: true },
+          values: [
+            { id: '10', name: 'Blanco' },
+            { id: '20', name: 'Negro' },
+            { id: '30', name: 'Otro' },
+          ],
+        },
+        {
+          id: 'MATERIAL',
+          value_type: 'list',
+          tags: { required: true },
+          values: [
+            { id: '100', name: 'Cuero' },
+            { id: '200', name: 'Otro' },
+          ],
+        },
+        {
+          id: 'IS_GAMER',
+          value_type: 'boolean',
+          tags: { required: true },
+          values: [
+            { id: '242085', name: 'Sí' },
+            { id: '242084', name: 'No' },
+          ],
+        },
+        {
+          id: 'HDMI_PORTS',
+          value_type: 'number',
+          tags: { required: true },
+        },
+        {
+          id: 'SCREEN_SIZE',
+          value_type: 'number_unit',
+          tags: { required: true },
+          default_unit: 'cm',
+          allowed_units: [
+            { id: '"', name: '"' },
+            { id: 'cm', name: 'cm' },
+          ],
+        },
+        {
+          id: 'WIDTH',
+          value_type: 'number_unit',
+          tags: { required: true },
+          default_unit: 'cm',
+          allowed_units: [{ id: 'cm', name: 'cm' }],
+        },
+        {
+          id: 'SHORT_NOTE',
+          value_type: 'string',
+          value_max_length: 5,
+          tags: { required: true },
+        },
+        {
+          id: 'READ_ONLY_FIELD',
+          value_type: 'string',
+          tags: { required: true, read_only: true },
+        },
+        {
+          id: 'HIDDEN_FIELD',
+          value_type: 'string',
+          tags: { required: true, hidden: true },
+        },
+      ]
+
+      const attrs = buildItemAttributes(
+        {
+          name: 'Monitor Dell 27" Negro IPS',
+          description: 'Panel IPS de 27" en excelente estado',
+          brand: 'Dell',
+          model: 'UltraSharp U2720Q 4K USB-C Professional',
+          condition: 'used',
+        },
+        categoryAttributes,
+        // Even if caller mistakenly sends "No aplica" for GTIN, it must be stripped in favor of EMPTY_GTIN_REASON
+        [{ id: 'GTIN', value_name: 'No aplica' }],
+      )
+
+      const byId = new Map(attrs.map((a) => [a.id, a]))
+
+      expect(byId.get('ITEM_CONDITION')).toEqual({
+        id: 'ITEM_CONDITION',
+        value_id: '2230581',
+        value_name: 'Usado',
+      })
+      expect(byId.has('GTIN')).toBe(false)
+      expect(byId.get('EMPTY_GTIN_REASON')).toEqual({
+        id: 'EMPTY_GTIN_REASON',
+        value_id: '17055160',
+        value_name: 'El producto no tiene código registrado',
+      })
+      expect(byId.get('BRAND')).toEqual({ id: 'BRAND', value_name: 'Dell' })
+      expect(byId.get('MODEL')?.value_name?.length).toBeLessThanOrEqual(25)
+      expect(byId.get('COLOR')).toEqual({ id: 'COLOR', value_id: '20', value_name: 'Negro' })
+      expect(byId.get('MATERIAL')).toEqual({ id: 'MATERIAL', value_id: '200', value_name: 'Otro' })
+      expect(byId.get('IS_GAMER')).toEqual({ id: 'IS_GAMER', value_id: '242084', value_name: 'No' })
+      expect(byId.get('HDMI_PORTS')).toEqual({ id: 'HDMI_PORTS', value_name: '1' })
+      expect(byId.get('SCREEN_SIZE')).toEqual({ id: 'SCREEN_SIZE', value_name: '27 "' })
+      expect(byId.get('WIDTH')).toEqual({ id: 'WIDTH', value_name: '1 cm' })
+      expect(byId.get('SHORT_NOTE')).toEqual({ id: 'SHORT_NOTE', value_name: 'No ap' })
+      expect(byId.has('READ_ONLY_FIELD')).toBe(false)
+      expect(byId.has('HIDDEN_FIELD')).toBe(false)
+
+      // When caller supplies a valid numeric barcode, preserve GTIN and skip EMPTY_GTIN_REASON
+      const withBarcode = buildItemAttributes(
+        { name: 'Producto nuevo', condition: 'new' },
+        categoryAttributes,
+        [{ id: 'GTIN', value_name: '7790895000997' }],
+      )
+      const barcodeMap = new Map(withBarcode.map((a) => [a.id, a]))
+      expect(barcodeMap.get('ITEM_CONDITION')).toEqual({
+        id: 'ITEM_CONDITION',
+        value_id: '2230284',
+        value_name: 'Nuevo',
+      })
+      expect(barcodeMap.get('GTIN')).toEqual({ id: 'GTIN', value_name: '7790895000997' })
+      expect(barcodeMap.has('EMPTY_GTIN_REASON')).toBe(false)
+    })
+
+    it('recovers existing item by SKU on POST /items timeout/upstream failure without creating duplicates', async () => {
+      seedConnectedMl(store, { userId: '998877' })
+
+      let postAttempts = 0
+      let skuSearchCalls = 0
+      let putReactivateCalls = 0
+      let capturedSku = ''
+
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/categories/MLA436380/attributes') {
+          return jsonResponse([{ id: 'ITEM_CONDITION', tags: { required: true } }])
+        }
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          postAttempts += 1
+          const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          capturedSku = String(body.seller_custom_field ?? '')
+          return jsonResponse({ message: 'gateway timeout' }, 503)
+        }
+        if (
+          method === 'GET' &&
+          url === 'https://api.mercadolibre.com/users/998877/items/search?sku=itm-sillon'
+        ) {
+          skuSearchCalls += 1
+          return jsonResponse({ results: ['MLA555444333'] })
+        }
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/items/MLA555444333') {
+          return jsonResponse({
+            id: 'MLA555444333',
+            status: 'paused',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-555444333-recovered',
+          })
+        }
+        if (method === 'PUT' && url === 'https://api.mercadolibre.com/items/MLA555444333') {
+          putReactivateCalls += 1
+          return jsonResponse({
+            id: 'MLA555444333',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-555444333-recovered',
+          })
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn,
+        maxRetries: 0,
+        baseRetryDelayMs: 0,
+      })
+
+      const recovered = await ml.publishItem('itm-sillon', { price: 320000 })
+      expect(postAttempts).toBe(1)
+      expect(capturedSku).toBe('itm-sillon')
+      expect(skuSearchCalls).toBe(1)
+      expect(putReactivateCalls).toBe(1)
+      expect(recovered.status).toBe('published')
+      expect(recovered.mlItemId).toBe('MLA555444333')
+      expect(recovered.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-555444333-recovered',
+      )
+      expect(store.findItem('itm-sillon')?.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-555444333-recovered',
+      )
+    })
+
+    it('uses injected resolveCategoryId and live feeQuote in MlPublisher to update stored evaluation and shipping', async () => {
+      seedConnectedMl(store)
+
+      const existingEval: EvaluationResult = {
+        itemId: 'itm-sillon',
+        currency: 'ARS',
+        suggestedPrice: 320000,
+        priceRange: { low: 290000, high: 350000 },
+        comparableCount: 4,
+        comps: [
+          {
+            title: 'Sillón pana 3 cuerpos usado',
+            price: 330000,
+            currency: 'ARS',
+            source: 'web',
+            retrievedAt: new Date().toISOString(),
+          },
+        ],
+        net: {
+          channel: 'ml',
+          currency: 'ARS',
+          listPrice: 320000,
+          fees: [],
+          totalFees: 68600,
+          netPerUnit: 251400,
+          breakEvenPrice: 10000,
+          recommendedPrice: 320000,
+        },
+        fbWaKit: {
+          title: 'Sillón 3 cuerpos',
+          body: 'En excelente estado',
+          price: 300000,
+          currency: 'ARS',
+        },
+        confidence: 0.85,
+        rationale: 'Basado en 4 comparables',
+        source: 'web-search',
+        createdAt: new Date().toISOString(),
+      }
+      store.saveEvaluation(existingEval)
+
+      let capturedPayload: Record<string, unknown> | null = null
+
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/categories/MLA99999/attributes') {
+          return jsonResponse([{ id: 'ITEM_CONDITION', tags: { required: true } }])
+        }
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          capturedPayload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          return jsonResponse({
+            id: 'MLA888777666',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-888777666-sillon',
+          })
+        }
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items/MLA888777666/description') {
+          return jsonResponse({ plain_text: 'ok' })
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml = createMlService({ store, config: makeConfig(), fetchFn })
+
+      const resolveCategoryId: MlCategoryResolverFn = async () => ({
+        categoryId: 'MLA99999',
+        categoryName: 'Sillones de Living',
+        source: 'category-tree',
+        detail: {
+          id: 'MLA99999',
+          name: 'Sillones de Living',
+          settings: { max_title_length: 45 },
+        },
+      })
+
+      const getRealFeeQuote: MlFeeQuoteProvider = async () => ({
+        source: 'ml-live',
+        siteId: 'MLA',
+        categoryId: 'MLA99999',
+        listingTypeId: 'gold_pro',
+        listingTypeName: 'Premium',
+        requiresPicture: true,
+        shippingMode: 'me2',
+        localPickUp: true,
+        freeShipping: true,
+        sellerPaysShipping: true,
+        overrides: {
+          commissionRate: 0.16,
+          commissionAmount: 51200,
+          fixedFee: 1000,
+          installmentsRate: 0.08,
+          installmentsAmount: 25600,
+          shippingCost: 9500,
+          commissionLabel: 'Comisión ML Premium (16%)',
+          shippingLabel: 'Mercado Envíos gratis (vendedor)',
+          notes: 'Cotización real desde listing_prices + shipping_preferences.',
+        },
+      })
+
+      const publisher = new MlPublisher({
+        store,
+        oauth: ml.oauth,
+        client: ml.client,
+        defaultSiteId: 'MLA',
+        resolveCategoryId,
+        getRealFeeQuote,
+      })
+
+      const published = await publisher.publishItem('itm-sillon', { price: 320000 })
+      expect(published.status).toBe('published')
+      expect(published.mlItemId).toBe('MLA888777666')
+      expect(published.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-888777666-sillon',
+      )
+
+      expect(capturedPayload).toMatchObject({
+        category_id: 'MLA99999',
+        listing_type_id: 'gold_pro',
+        shipping: {
+          mode: 'me2',
+          local_pick_up: true,
+          free_shipping: true,
+        },
+      })
+      expect(String(capturedPayload?.title ?? '').length).toBeLessThanOrEqual(45)
+
+      // Stored evaluation updated with real ML fees while preserving comps & fbWaKit
+      const updatedEval = store.getLatestEvaluation('itm-sillon')
+      expect(updatedEval).toBeDefined()
+      expect(updatedEval?.net.totalFees).toBe(51200 + 1000 + 25600 + 9500)
+      expect(updatedEval?.net.netPerUnit).toBe(320000 - (51200 + 1000 + 25600 + 9500))
+      expect(updatedEval?.comps).toHaveLength(1)
+      expect(updatedEval?.fbWaKit?.title).toBe('Sillón 3 cuerpos')
+    })
+
+    it('handles delistItem idempotently when ML item is already closed/paused and emits item:updated + item:sold', async () => {
+      seedConnectedMl(store)
+      store.updateItem('itm-sillon', {
+        mlItemId: 'MLA333222111',
+        status: 'published',
+        price: 320000,
+      })
+
+      let remoteStatus: 'paused' | 'closed' = 'paused'
+      let getItemChecks = 0
+
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method === 'PUT' && url === 'https://api.mercadolibre.com/items/MLA333222111') {
+          return jsonResponse(
+            {
+              error: 'validation_error',
+              message: 'Cannot transition item status',
+              status: 400,
+            },
+            400,
+          )
+        }
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/items/MLA333222111') {
+          getItemChecks += 1
+          return jsonResponse({ id: 'MLA333222111', status: remoteStatus })
+        }
+        throw new Error(`Unexpected: ${method} ${url}`)
+      }
+
+      const ml = createMlService({ store, config: makeConfig(), fetchFn })
+
+      // Already paused remotely -> pause succeeds idempotently and emits item:updated
+      const paused = await ml.delistItem('itm-sillon', { reason: 'pause' })
+      expect(paused.status).toBe('paused')
+      expect(getItemChecks).toBe(1)
+      expect(
+        events.some((e) => e.type === 'item:updated' && e.data.item.status === 'paused'),
+      ).toBe(true)
+
+      // Already closed remotely -> sold succeeds idempotently and emits item:updated + item:sold
+      remoteStatus = 'closed'
+      const sold = await ml.delistItem('itm-sillon', { reason: 'sold' })
+      expect(sold.status).toBe('sold')
+      expect(getItemChecks).toBe(2)
+      expect(
+        events.some((e) => e.type === 'item:updated' && e.data.item.status === 'sold'),
+      ).toBe(true)
+      expect(
+        events.some((e) => e.type === 'item:sold' && e.data.mlItemId === 'MLA333222111'),
+      ).toBe(true)
+    })
+
+    it('falls through to fresh POST /items (reusing cached pictures) when previous mlItemId is closed, and recovers error retries by SKU', async () => {
+      seedConnectedMl(store, { userId: '998877' })
+
+      // Part 1: existing mlItemId is closed remotely -> creates fresh listing & reuses cached picture ID
+      store.updateItem('itm-sillon', {
+        status: 'delisted',
+        mlItemId: 'MLA111000111',
+        mlPermalink: 'https://articulo.mercadolibre.com.ar/MLA-111000111-old',
+      })
+      store.setItemMlPictureIds('itm-sillon', ['PIC-CACHED-1'])
+
+      let createCalls = 0
+      let capturedPictures: unknown = null
+
+      const fetchFnClosed: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/items/MLA111000111') {
+          return jsonResponse({ id: 'MLA111000111', status: 'closed' })
+        }
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/categories/MLA436380/attributes') {
+          return jsonResponse([{ id: 'ITEM_CONDITION', tags: { required: true } }])
+        }
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          createCalls += 1
+          const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          capturedPictures = body.pictures
+          return jsonResponse({
+            id: 'MLA222000222',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-222000222-fresh',
+          })
+        }
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items/MLA222000222/description') {
+          return jsonResponse({ plain_text: 'ok' })
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml1 = createMlService({ store, config: makeConfig(), fetchFn: fetchFnClosed })
+      const republished = await ml1.publishItem('itm-sillon', { price: 300000 })
+      expect(createCalls).toBe(1)
+      expect(capturedPictures).toEqual([{ id: 'PIC-CACHED-1' }])
+      expect(republished.mlItemId).toBe('MLA222000222')
+      expect(republished.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-222000222-fresh',
+      )
+
+      // Part 2: retrying from 'error' without mlItemId adopts active remote SKU item with zero POST /items
+      store.updateItem('itm-sillon', {
+        status: 'error',
+        mlItemId: undefined,
+        mlPermalink: undefined,
+      })
+
+      let postCalledOnRetry = false
+      const fetchFnRetry: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (
+          method === 'GET' &&
+          url === 'https://api.mercadolibre.com/users/998877/items/search?sku=itm-sillon'
+        ) {
+          return jsonResponse({ results: ['MLA222000222'] })
+        }
+        if (method === 'GET' && url === 'https://api.mercadolibre.com/items/MLA222000222') {
+          return jsonResponse({
+            id: 'MLA222000222',
+            status: 'active',
+            permalink: 'https://articulo.mercadolibre.com.ar/MLA-222000222-fresh',
+          })
+        }
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          postCalledOnRetry = true
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml2 = createMlService({ store, config: makeConfig(), fetchFn: fetchFnRetry })
+      const adopted = await ml2.publishItem('itm-sillon', { price: 300000 })
+      expect(postCalledOnRetry).toBe(false)
+      expect(adopted.status).toBe('published')
+      expect(adopted.mlItemId).toBe('MLA222000222')
+      expect(adopted.mlPermalink).toBe(
+        'https://articulo.mercadolibre.com.ar/MLA-222000222-fresh',
+      )
     })
   })
 
