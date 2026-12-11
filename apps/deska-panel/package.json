@@ -23,6 +23,7 @@
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@vendetodo/design-tokens": "workspace:*",
     "@vendetodo/shared": "workspace:*",
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.1.0",
