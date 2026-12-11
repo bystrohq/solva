@@ -1,4 +1,4 @@
-import { Camera, MessageSquare, Settings2, Store } from 'lucide-react'
+import { Camera, Cloud, MessageSquare, Settings2, Store } from 'lucide-react'
 import type { Tab } from '../lib/model'
 import { cx } from './ui'
 
@@ -23,10 +23,35 @@ interface NavProps {
   onTab: (tab: Tab) => void
   badge: number
   status: ShellStatus
-  onSettings: () => void
 }
 
 const HOVER_ON_PAPER_2 = 'hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_86%,var(--solva-ink))]'
+
+/** Enlace del rail a una página suelta (`/cuenta`, `/ajustes`). */
+function RailLink({
+  href,
+  label,
+  icon: Icon,
+}: {
+  href: string
+  label: string
+  icon: typeof Cloud
+}) {
+  return (
+    <a
+      href={href}
+      title={label}
+      className={cx(
+        'flex items-center gap-3 rounded-2xl font-semibold text-muted transition-[background-color,color] duration-150 hover:text-ink',
+        'size-12 justify-center lg:h-11 lg:w-full lg:justify-start lg:px-3.5',
+        HOVER_ON_PAPER_2,
+      )}
+    >
+      <Icon className="size-5 shrink-0 lg:size-[18px]" strokeWidth={2} />
+      <span className="hidden text-[15px] lg:inline">{label}</span>
+    </a>
+  )
+}
 
 /**
  * Brand mark: the loose symbol (no box). It inherits the text color, so it
@@ -68,7 +93,7 @@ function Badge({ value, className }: { value: number; className?: string }) {
  * Side rail for tablet (icons only) and desktop (icon + label). Hidden on
  * phones, where `TabBar` takes over.
  */
-export function NavRail({ tab, onTab, badge, status, onSettings }: NavProps) {
+export function NavRail({ tab, onTab, badge, status }: NavProps) {
   return (
     <nav
       aria-label="Secciones"
@@ -106,48 +131,42 @@ export function NavRail({ tab, onTab, badge, status, onSettings }: NavProps) {
         })}
       </ul>
 
-      <div className="mt-auto flex justify-center p-3 lg:block">
-        <button
-          type="button"
-          onClick={onSettings}
+      <div className="mt-auto flex flex-col items-center gap-1.5 p-3 lg:items-stretch">
+        <span
           title={status.description}
-          aria-label={`${status.description}. Abrir ajustes`}
-          className={cx(
-            'relative flex items-center gap-2.5 rounded-2xl text-ink transition-[background-color,transform] duration-150 active:scale-[0.97]',
-            'size-12 justify-center lg:h-12 lg:w-full lg:justify-start lg:px-3.5',
-            HOVER_ON_PAPER_2,
-          )}
+          className="mb-0.5 flex size-6 items-center justify-center lg:hidden"
         >
-          <Settings2 className="size-5 text-muted lg:hidden" />
-          <span
-            className={cx(
-              'size-2 shrink-0 rounded-full',
-              'absolute right-2.5 top-2.5 lg:static',
-              status.dot,
-            )}
-          />
-          <span className="hidden min-w-0 flex-1 text-left lg:block">
-            <span className="block truncate text-[14px] font-semibold leading-tight">{status.label}</span>
+          <span className={cx('size-2 rounded-full', status.dot)} />
+        </span>
+        <span
+          title={status.description}
+          className="mb-1.5 hidden w-full items-center gap-2.5 px-3.5 lg:flex"
+        >
+          <span className={cx('size-2 shrink-0 rounded-full', status.dot)} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-semibold leading-tight">
+              {status.label}
+            </span>
             <span className="block truncate text-[13px] leading-tight text-muted">
               Mercado Libre {status.siteId}
             </span>
           </span>
-          <Settings2 className="hidden size-[18px] shrink-0 text-muted lg:block" />
-        </button>
+        </span>
+        <RailLink href="/cuenta" label="Cuenta cloud" icon={Cloud} />
+        <RailLink href="/ajustes" label="Ajustes" icon={Settings2} />
       </div>
     </nav>
   )
 }
 
-/** Phone header: brand on the left, the single status control on the right. */
-export function MobileHeader({ status, onSettings }: Pick<NavProps, 'status' | 'onSettings'>) {
+/** Phone header: brand on the left, connection status that opens Ajustes. */
+export function MobileHeader({ status }: Pick<NavProps, 'status'>) {
   return (
     <header className="mobile-header flex shrink-0 items-center gap-2.5 sm:hidden">
       <BrandMark className="size-8" />
       <span className="wordmark text-[17px]">Solva</span>
-      <button
-        type="button"
-        onClick={onSettings}
+      <a
+        href="/ajustes"
         title={status.description}
         aria-label={`${status.description}. Abrir ajustes`}
         className={cx(
@@ -158,7 +177,7 @@ export function MobileHeader({ status, onSettings }: Pick<NavProps, 'status' | '
         <span className={cx('size-2 rounded-full', status.dot)} />
         {status.siteId}
         <Settings2 className="size-4 text-muted" />
-      </button>
+      </a>
     </header>
   )
 }
@@ -195,6 +214,16 @@ export function TabBar({ tab, onTab, badge }: Pick<NavProps, 'tab' | 'onTab' | '
           </button>
         )
       })}
+      <a
+        href="/cuenta"
+        aria-label="Cuenta cloud"
+        className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[13px] font-semibold text-muted transition-colors duration-150"
+      >
+        <span className="grid h-8 w-14 place-items-center rounded-full">
+          <Cloud className="size-5" strokeWidth={2} />
+        </span>
+        <span className="truncate">Cuenta</span>
+      </a>
     </nav>
   )
 }

@@ -77,6 +77,10 @@ export default function AccountPage() {
   const autoSyncedRef = useRef(false)
 
   useEffect(() => {
+    document.title = 'Cuenta · Solva'
+  }, [])
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
     const authError =
@@ -265,7 +269,7 @@ export default function AccountPage() {
   }, [])
 
   return (
-    <div className="min-h-dvh bg-paper text-ink">
+    <div className="page bg-paper text-ink">
       <header className="sticky top-0 z-10 bg-paper/95 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-[760px] items-center gap-3 px-4 pt-[var(--solva-safe-top)]">
           <a

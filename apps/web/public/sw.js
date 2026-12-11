@@ -12,7 +12,7 @@
  * anterior.
  */
 
-const VERSION = 'solva-web-v4'
+const VERSION = 'solva-web-v5'
 const SHELL = `${VERSION}-shell`
 const RUNTIME = `${VERSION}-runtime`
 
