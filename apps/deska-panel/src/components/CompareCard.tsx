@@ -57,30 +57,31 @@ export default function CompareCard({ item }: { item: RoomItem }) {
   if (otherFees > 0) lines.splice(5, 0, { label: 'Otros cargos', ml: -otherFees, direct: null })
 
   const winnerTag = goal === 'speed' ? 'Más rápido' : 'Te conviene'
+  const decision = state.decisions[item.id] ?? 'pending'
+  const choose = (next: 'sell_ml' | 'sell_direct') =>
+    commands.decide(item.id, decision === next ? 'pending' : next)
+  const costShare = price > 0 ? Math.round((ml.totalFees / price) * 100) : 0
 
   return (
     <section
       aria-label="Comparador: Mercado Libre contra mano a mano"
-      className="rounded-2xl bg-card p-3 shadow-panel"
+      className="compare rounded-[22px] bg-card p-4 shadow-panel"
     >
-      <header className="flex items-center gap-2">
-        <h3 className="text-[12px] font-semibold">¿Dónde venderlo?</h3>
-        <Segmented
-          value={goal}
-          options={GOALS}
-          onChange={(next) => commands.setSettings({ goal: next })}
-          className="ml-auto"
-        />
-      </header>
-
+      <Segmented
+        value={goal}
+        options={GOALS}
+        onChange={(next) => commands.setSettings({ goal: next })}
+        className="mb-3"
+      />
       {price <= 0 ? (
-        <div className="px-2 py-7 text-center">
-          <p className="display text-[18px] leading-tight">Poné un precio y hacemos la cuenta</p>
-          <p className="mx-auto mt-1.5 max-w-[32ch] text-[12px] leading-snug text-muted">
-            Vas a ver cuánto te queda en Mercado Libre y cuánto mano a mano.
+        <div className="px-2 py-6 text-center">
+          <p className="display text-[19px] leading-tight">¿Cuánto pedís?</p>
+          <p className="mx-auto mt-1.5 max-w-[28ch] text-[14px] leading-snug text-muted">
+            Con un precio te mostramos cuánto te queda en cada canal.
           </p>
           <Button
             variant="primary"
+            size="lg"
             className="mt-4"
             onClick={() => document.getElementById(PRICE_INPUT_ID)?.focus()}
           >
@@ -92,33 +93,36 @@ export default function CompareCard({ item }: { item: RoomItem }) {
           <p
             key={`${comparison.headline}-${goal}`}
             aria-live="polite"
-            className="display fade mt-2 text-[16px] leading-[1.2]"
+            className="display fade text-[18px] leading-[1.2]"
           >
             {comparison.delta === 0 && goal === 'money'
               ? 'Los dos caminos te dejan lo mismo'
               : comparison.headline}
           </p>
-          <p className="num mt-0.5 text-[11.5px] leading-snug text-muted">{swing(comparison, goal)}</p>
+          {goal === 'speed' ? (
+            <p className="num mt-1 text-[13px] leading-snug text-muted">{swing(comparison, goal)}</p>
+          ) : null}
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div role="group" aria-label="Dónde lo vendés" className="channel-grid mt-3">
             <Channel
               name="Mercado Libre"
               pocket={ml.pocket}
               currency={currency}
-              tag={winner === 'ml' ? winnerTag : null}
-              note={
-                ml.totalFees >= price
-                  ? 'Los costos superan el precio'
-                  : `ML se queda con el ${pct(Math.round((ml.totalFees / price) * 100))}`
-              }
-              bad
+              winner={winner === 'ml' ? winnerTag : null}
+              chosen={decision === 'sell_ml'}
+              onChoose={() => choose('sell_ml')}
+              note={ml.totalFees >= price ? 'Pierde plata' : `Costos ${pct(costShare)}`}
+              tone="bad"
             />
             <Channel
               name="Mano a mano"
               pocket={direct.pocket}
               currency={currency}
-              tag={winner === 'direct' ? winnerTag : null}
-              note="Sin comisión ni envío"
+              winner={winner === 'direct' ? winnerTag : null}
+              chosen={decision === 'sell_direct'}
+              onChoose={() => choose('sell_direct')}
+              note="Sin costos"
+              tone="good"
             />
           </div>
 
@@ -126,47 +130,47 @@ export default function CompareCard({ item }: { item: RoomItem }) {
         </>
       )}
 
-      <details className="group mt-1">
-        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg py-1 text-[12px] font-medium text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-3.5 transition-transform duration-200 group-open:rotate-90" />
-          Ver cómo se calcula
-        </summary>
-        <div className="reveal mt-2">
-          {price > 0 ? (
-            <dl className="rounded-2xl bg-paper px-3 py-2">
-              <div className="flex items-baseline gap-2 pb-1 text-[11px] font-medium text-muted">
-                <dt className="min-w-0 flex-1" />
-                <dd className="m-0 w-[84px] text-right">ML</dd>
-                <dd className="m-0 w-[84px] text-right">Mano a mano</dd>
-              </div>
-              {lines.map((line, index) => (
-                <div key={line.label} className="flex items-baseline gap-2 py-[3px] text-[12px]">
-                  <dt className="min-w-0 flex-1 truncate text-muted">{line.label}</dt>
-                  <Amount value={line.ml} sign={index > 0} currency={currency} />
-                  <Amount value={line.direct} sign={index > 0} currency={currency} />
+      <div className="mt-2">
+        <details className="group">
+          <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[14px] font-medium text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform duration-200 group-open:rotate-90" />
+            Cómo se calcula
+          </summary>
+          <div className="reveal mt-1">
+            {price > 0 ? (
+              <dl className="rounded-2xl bg-paper px-3.5 py-2.5">
+                <div className="flex items-baseline gap-2 pb-1 text-[13px] font-medium text-muted">
+                  <dt className="min-w-0 flex-1" />
+                  <dd className="m-0 w-[84px] text-right">ML</dd>
+                  <dd className="m-0 w-[84px] text-right">Mano</dd>
                 </div>
-              ))}
-              <div className="mt-1 flex items-baseline gap-2 pt-1.5 text-[12.5px] font-semibold">
-                <dt className="min-w-0 flex-1">Te queda</dt>
-                <dd className="num m-0 w-[84px] text-right">{money(ml.pocket, currency)}</dd>
-                <dd className="num m-0 w-[84px] text-right">{money(direct.pocket, currency)}</dd>
-              </div>
-            </dl>
-          ) : null}
-          <p className="mt-2 text-[11.5px] leading-snug text-muted">
-            Son estimaciones: comisión, cuotas y envío pueden variar según la categoría y tu
-            cuenta. Embalaje ({money(ml.extra, currency)}) y regateo (
-            {pct(state.settings.directHagglePct)}) son supuestos tuyos.{' '}
-            <button
-              type="button"
-              onClick={commands.openSettings}
-              className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-2"
-            >
-              Cambiarlos
-            </button>
-          </p>
-        </div>
-      </details>
+                {lines.map((line, index) => (
+                  <div key={line.label} className="flex items-baseline gap-2 py-[3px] text-[14px]">
+                    <dt className="min-w-0 flex-1 truncate text-muted">{line.label}</dt>
+                    <Amount value={line.ml} sign={index > 0} currency={currency} />
+                    <Amount value={line.direct} sign={index > 0} currency={currency} />
+                  </div>
+                ))}
+                <div className="mt-1 flex items-baseline gap-2 pt-1.5 text-[14px] font-semibold">
+                  <dt className="min-w-0 flex-1">Te queda</dt>
+                  <dd className="num m-0 w-[84px] text-right">{money(ml.pocket, currency)}</dd>
+                  <dd className="num m-0 w-[84px] text-right">{money(direct.pocket, currency)}</dd>
+                </div>
+              </dl>
+            ) : null}
+            <p className="mt-2 text-[13px] leading-snug text-muted">
+              Estimado. Embalaje y regateo son supuestos tuyos.{' '}
+              <button
+                type="button"
+                onClick={commands.openSettings}
+                className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-2"
+              >
+                Cambiarlos
+              </button>
+            </p>
+          </div>
+        </details>
+      </div>
     </section>
   )
 }
@@ -207,42 +211,61 @@ function Channel({
   name,
   pocket,
   currency,
-  tag,
+  winner,
+  chosen,
+  onChoose,
   note,
-  bad,
+  tone,
 }: {
   name: string
   pocket: number
   currency: Comparison['currency']
-  tag: string | null
+  winner: string | null
+  chosen: boolean
+  onChoose: () => void
   note: string
-  bad?: boolean
+  tone: 'good' | 'bad'
 }) {
   const total = money(pocket, currency)
   return (
-    <div
+    <button
+      type="button"
+      aria-pressed={chosen}
+      onClick={onChoose}
+      title={chosen ? 'Elegido. Tocá para desmarcar.' : `Elegir ${name}`}
+      aria-label={`${name}: te quedan ${total}${winner ? `. ${winner}` : ''}`}
       className={cx(
-        'relative flex min-w-0 flex-col rounded-xl px-3 py-2 transition-colors duration-200',
-        tag ? 'bg-accent-soft' : 'bg-paper-2',
+        'channel min-w-0 rounded-2xl px-3.5 py-3 text-left transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98]',
+        winner ? 'bg-accent-soft' : 'bg-paper-2',
+        chosen
+          ? 'shadow-[inset_0_0_0_2px_var(--vt-ink)]'
+          : 'hover:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--vt-ink)_18%,transparent)]',
       )}
     >
-      {tag ? (
-        <span className="pop absolute -top-2.5 right-3 inline-flex items-center gap-0.5 rounded-full bg-accent px-2 py-[3px] text-[10.5px] font-bold leading-none text-accent-ink shadow-panel">
-          <Check className="size-2.5" strokeWidth={3.5} />
-          {tag}
-        </span>
-      ) : null}
-      <span className="truncate text-[12px] font-semibold">{name}</span>
+      <span className="channel-name truncate text-[13px] font-semibold text-muted">{name}</span>
       <span
+        aria-hidden="true"
         className={cx(
-          'display num mt-1 block whitespace-nowrap leading-none',
-          total.length > 11 ? 'text-[18px]' : 'text-[22px]',
+          'channel-dot grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-200',
+          chosen
+            ? 'bg-ink text-paper'
+            : 'shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--vt-ink)_28%,transparent)]',
         )}
       >
+        {chosen ? <Check className="pop size-3" strokeWidth={3.5} /> : null}
+      </span>
+      <span className="channel-amount figure whitespace-nowrap" data-long={total.length > 11 ? '' : undefined}>
         {total}
       </span>
-      <p className={cx('mt-1 text-[11px] leading-tight', bad ? 'text-bad' : 'text-good')}>{note}</p>
-    </div>
+      <span
+        className={cx(
+          'channel-note truncate text-[13px] font-medium leading-tight',
+          tone === 'bad' ? 'text-bad' : 'text-good',
+        )}
+      >
+        {note}
+      </span>
+    </button>
   )
 }
 
@@ -254,51 +277,48 @@ function Actions({ item, winner }: { item: RoomItem; winner: 'ml' | 'direct' }) 
 
   if (item.status === 'sold') {
     return (
-      <p className="mt-3 flex items-center gap-1.5 rounded-2xl bg-good-soft px-3.5 py-3 text-[13px] font-semibold text-good">
-        <Check className="size-4" strokeWidth={3} /> Vendido. Buen negocio.
+      <p className="mt-3 flex h-11 items-center gap-2 rounded-full bg-good-soft px-4 text-[15px] font-semibold text-good">
+        <Check className="size-4" strokeWidth={3} /> Vendido
       </p>
     )
   }
 
-  if (state.decisions[item.id] === 'discarded') {
-    return (
-      <div className="mt-3 flex items-center gap-2 rounded-2xl bg-paper-2 py-1.5 pl-3.5 pr-1.5">
-        <p className="mr-auto text-[12px] text-muted">Lo descartaste.</p>
-        <Button variant="secondary" size="sm" onClick={() => commands.decide(item.id, 'pending')}>
-          Quiero venderlo
-        </Button>
-      </div>
-    )
-  }
+  // El descarte se resuelve abajo, en las opciones del objeto.
+  if (state.decisions[item.id] === 'discarded') return null
 
   if (item.status === 'published') {
     return (
-      <div className="mt-3">
-        <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-good">
-          <Check className="size-3.5" strokeWidth={3} /> Publicado en Mercado Libre
-        </p>
-        <div className="flex gap-1.5">
-          <Button
-            variant="primary"
-            size="lg"
-            className="min-w-0 flex-1"
-            disabled={delisting}
-            onClick={() => void commands.markSold(item.id)}
-          >
-            <CircleDollarSign className="size-4" /> Ya lo vendí
-          </Button>
-          <Button
-            variant="secondary"
-            size="lg"
-            disabled={delisting}
-            onClick={() => void commands.delist(item.id, 'pause')}
-          >
-            <Pause className="size-3.5" /> Pausar
-          </Button>
-          <Button variant="secondary" size="lg" onClick={() => commands.openKit(item.id)}>
-            <Send className="size-3.5" /> Kit FB/WA
-          </Button>
-        </div>
+      <div className="mt-3 flex gap-2">
+        <Button
+          variant="primary"
+          size="lg"
+          className="min-w-0 flex-1"
+          disabled={delisting}
+          onClick={() => void commands.markSold(item.id)}
+        >
+          <CircleDollarSign className="size-[18px]" /> Ya lo vendí
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          aria-label="Pausar publicación"
+          title="Pausar publicación"
+          className="w-11 px-0!"
+          disabled={delisting}
+          onClick={() => void commands.delist(item.id, 'pause')}
+        >
+          <Pause className="size-[18px]" />
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          aria-label="Kit para Facebook y WhatsApp"
+          title="Kit para Facebook y WhatsApp"
+          className="w-11 px-0!"
+          onClick={() => commands.openKit(item.id)}
+        >
+          <Send className="size-[18px]" />
+        </Button>
       </div>
     )
   }
@@ -308,18 +328,18 @@ function Actions({ item, winner }: { item: RoomItem; winner: 'ml' | 'direct' }) 
       key="publish"
       variant={primary ? 'primary' : 'secondary'}
       size="lg"
-      className={primary ? 'min-w-0 flex-1' : 'shrink-0'}
+      className="min-w-0 flex-1"
       disabled={publishing}
       onClick={() => void commands.publish(item.id)}
     >
-      {publishing ? <Loader2 className="size-4 animate-spin" /> : <Store className="size-4" />}
-      {publishing
-        ? 'Publicando…'
-        : primary
-          ? item.status === 'paused'
-            ? 'Reactivar en Mercado Libre'
-            : 'Publicar en Mercado Libre'
-          : 'Publicar en ML'}
+      {publishing ? (
+        <Loader2 className="size-[18px] animate-spin" />
+      ) : (
+        <Store className="size-[18px]" />
+      )}
+      <span className="truncate">
+        {publishing ? 'Publicando…' : item.status === 'paused' ? 'Reactivar' : 'Publicar en ML'}
+      </span>
     </Button>
   )
 
@@ -328,16 +348,17 @@ function Actions({ item, winner }: { item: RoomItem; winner: 'ml' | 'direct' }) 
       key="kit"
       variant={primary ? 'primary' : 'secondary'}
       size="lg"
-      className={primary ? 'min-w-0 flex-1' : 'shrink-0'}
+      className="min-w-0 flex-1"
+      title="Aviso listo para Facebook y WhatsApp"
       onClick={() => commands.openKit(item.id)}
     >
-      <Send className="size-4" />
-      {primary ? 'Abrir kit FB/WA' : 'Kit FB/WA'}
+      <Send className="size-[18px]" />
+      <span className="truncate">Kit FB/WA</span>
     </Button>
   )
 
   return (
-    <div className="mt-2 flex gap-1.5">
+    <div className="mt-3 flex gap-2">
       {winner === 'ml'
         ? [publishButton(true), kitButton(false)]
         : [kitButton(true), publishButton(false)]}

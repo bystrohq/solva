@@ -31,9 +31,9 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
 }
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-[11.5px]',
-  md: 'h-8 px-3 text-[12px]',
-  lg: 'h-9 px-4 text-[12.5px]',
+  sm: 'h-8 px-2.5 text-[13px]',
+  md: 'h-9 px-3.5 text-[14px]',
+  lg: 'h-11 px-4 text-[15px]',
 }
 
 export function Button({
@@ -69,7 +69,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        'grid size-8 shrink-0 place-items-center rounded-full text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-95 disabled:opacity-40',
+        'grid size-9 shrink-0 place-items-center rounded-full text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-95 disabled:opacity-40',
         className,
       )}
       {...props}
@@ -111,12 +111,12 @@ export function Chip({
     <span
       title={title}
       className={cx(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium leading-none',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium leading-none',
         CHIP_TONE[tone],
         className,
       )}
     >
-      {Icon ? <Icon className="size-3" strokeWidth={2.4} /> : null}
+      {Icon ? <Icon className="size-3.5" strokeWidth={2.4} /> : null}
       {children}
     </span>
   )
@@ -150,7 +150,7 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md'
 }) {
   return (
-    <div role="tablist" className={cx('inline-flex items-center gap-0.5 rounded-full bg-paper-2 p-[3px]', className)}>
+    <div role="tablist" className={cx('inline-flex items-center gap-0.5 rounded-full bg-paper-2 p-1', className)}>
       {options.map((option) => {
         const active = option.value === value
         const Icon = option.icon
@@ -163,14 +163,14 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cx(
               'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-[background-color,color,box-shadow] duration-150',
-              size === 'sm' ? 'h-6 px-2.5 text-[11.5px]' : 'h-7 px-3 text-[12px]',
+              size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-9 px-3.5 text-[14px]',
               active ? 'bg-raise text-ink shadow-panel' : 'text-muted hover:text-ink',
             )}
           >
-            {Icon ? <Icon className="size-3.5" /> : null}
+            {Icon ? <Icon className="size-4" /> : null}
             {option.label}
             {option.badge && option.badge > 0 ? (
-              <span className="num grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-accent-ink">
+              <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[12px] font-bold leading-none text-accent-ink">
                 {option.badge}
               </span>
             ) : null}
@@ -202,8 +202,8 @@ export function Switch({
       )}
     >
       <span className="min-w-0">
-        <span className="block text-[12.5px] font-semibold leading-tight">{label}</span>
-        {hint ? <span className="mt-0.5 block text-[11px] leading-snug text-muted">{hint}</span> : null}
+        <span className="block text-[14px] font-semibold leading-tight">{label}</span>
+        {hint ? <span className="mt-0.5 block text-[13px] leading-snug text-muted">{hint}</span> : null}
       </span>
       <button
         type="button"
@@ -213,7 +213,7 @@ export function Switch({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cx(
-          'relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200',
+          'relative h-7 w-10 shrink-0 rounded-full transition-colors duration-200',
           checked ? 'bg-ink' : 'bg-[color-mix(in_srgb,var(--vt-ink)_16%,transparent)]',
         )}
       >
@@ -247,7 +247,7 @@ export function Field({
         {label}
       </label>
       <div className="mt-1.5">{children}</div>
-      {hint ? <p className="mt-1.5 text-[11px] leading-snug text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-[13px] leading-snug text-muted">{hint}</p> : null}
     </div>
   )
 }
@@ -259,13 +259,15 @@ export function TextInput({
   return (
     <input
       className={cx(
-        'field h-8 w-full px-3 text-[12.5px] text-ink outline-none placeholder:text-faint',
+        'field h-10 w-full px-3 text-[15px] text-ink outline-none placeholder:text-faint',
         className,
       )}
       {...props}
     />
   )
 }
+
+const GROUPING_LOCALE: Record<string, string> = { ARS: 'es-AR', MXN: 'es-MX', CLP: 'es-CL' }
 
 export function MoneyInput({
   value,
@@ -275,9 +277,12 @@ export function MoneyInput({
   className,
   id,
   label,
+  labelHidden,
 }: {
   /** Etiqueta dentro del campo, para filas compactas. */
   label?: string
+  /** La etiqueta queda sólo para lectores de pantalla; el campo muestra "$". */
+  labelHidden?: boolean
   value: number
   onChange: (value: number) => void
   currency: string
@@ -285,25 +290,35 @@ export function MoneyInput({
   className?: string
   id?: string
 }) {
+  const grouped =
+    value > 0 ? new Intl.NumberFormat(GROUPING_LOCALE[currency] ?? 'es-AR').format(value) : ''
   return (
-    <div className={cx('field flex h-8 items-center overflow-hidden', className)}>
+    <div className={cx('field flex h-11 items-center overflow-hidden', className)}>
       {label ? (
-        <label htmlFor={id} className="label shrink-0 pl-3">
+        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'label shrink-0 pl-3.5'}>
           {label}
         </label>
+      ) : null}
+      {labelHidden || !label ? (
+        <span aria-hidden="true" className="shrink-0 pl-3.5 text-[18px] font-semibold text-muted">
+          $
+        </span>
       ) : null}
       <input
         id={id}
         inputMode="numeric"
-        value={value > 0 ? String(value) : ''}
+        value={grouped}
         onChange={(event) => {
           const digits = event.target.value.replace(/[^\d]/g, '')
           onChange(digits ? Number(digits) : 0)
         }}
         placeholder={placeholder ?? '0'}
-        className="h-full min-w-0 flex-1 bg-transparent px-3 text-[13px] font-medium tabular-nums outline-none placeholder:text-faint"
+        className={cx(
+          'h-full min-w-0 flex-1 bg-transparent pr-2 text-[18px] font-semibold tabular-nums tracking-tight outline-none placeholder:text-faint',
+          labelHidden || !label ? 'pl-1.5' : 'pl-3',
+        )}
       />
-      <span className="shrink-0 pr-3 text-[11px] font-medium text-muted">{currency}</span>
+      <span className="shrink-0 pr-3.5 text-[13px] font-medium text-muted">{currency}</span>
     </div>
   )
 }
@@ -337,9 +352,9 @@ export function SectionTitle({
 }) {
   return (
     <div className={cx('flex items-center gap-2', className)}>
-      {Icon ? <Icon className="size-3.5 shrink-0 text-muted" strokeWidth={2.2} /> : null}
-      <span className="text-[13px] font-semibold">{title}</span>
-      {hint ? <span className="truncate text-[11px] text-faint">{hint}</span> : null}
+      {Icon ? <Icon className="size-4 shrink-0 text-muted" strokeWidth={2.2} /> : null}
+      <span className="text-[15px] font-semibold">{title}</span>
+      {hint ? <span className="truncate text-[13px] text-faint">{hint}</span> : null}
       {right ? <div className="ml-auto flex shrink-0 items-center gap-1.5">{right}</div> : null}
     </div>
   )
@@ -359,9 +374,9 @@ export function Stat({
   const color = tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-ink'
   return (
     <div className="rounded-2xl bg-card px-3 py-2.5 shadow-panel">
-      <div className="truncate text-[11px] font-medium text-muted">{label}</div>
-      <div className={cx('num mt-1 text-[18px] font-semibold leading-none', color)}>{value}</div>
-      {hint ? <div className="mt-1 truncate text-[11px] text-muted">{hint}</div> : null}
+      <div className="truncate text-[13px] font-medium text-muted">{label}</div>
+      <div className={cx('num mt-1 text-[22px] font-semibold leading-none', color)}>{value}</div>
+      {hint ? <div className="mt-1 truncate text-[13px] text-muted">{hint}</div> : null}
     </div>
   )
 }
@@ -384,8 +399,8 @@ export function EmptyState({
           <Icon className="size-5" strokeWidth={1.9} />
         </div>
       ) : null}
-      <p className="text-[13px] font-semibold">{title}</p>
-      {body ? <p className="max-w-[30ch] text-[12px] leading-snug text-muted">{body}</p> : null}
+      <p className="text-[15px] font-semibold">{title}</p>
+      {body ? <p className="max-w-[30ch] text-[14px] leading-snug text-muted">{body}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   )
@@ -442,9 +457,9 @@ export function Modal({
       >
         <div className="flex items-start gap-3 px-4 pb-1 pt-3">
           <div className="min-w-0 flex-1">
-            <h2 className="display text-[15px] leading-tight">{title}</h2>
+            <h2 className="display text-[17px] leading-tight">{title}</h2>
             {subtitle ? (
-              <p className="mt-0.5 text-[12px] leading-snug text-muted">{subtitle}</p>
+              <p className="mt-0.5 text-[14px] leading-snug text-muted">{subtitle}</p>
             ) : null}
           </div>
           <IconButton label="Cerrar" onClick={onClose} className="-mr-2 -mt-1">
@@ -548,7 +563,7 @@ export function ItemThumb({
   alt?: string
 }) {
   const dimensions =
-    size === 'xs' ? 'size-8' : size === 'sm' ? 'size-10' : size === 'md' ? 'size-12' : 'size-16'
+    size === 'xs' ? 'size-9' : size === 'sm' ? 'size-10' : size === 'md' ? 'size-12' : 'size-16'
   if (!photo || !bbox) {
     return (
       <div
@@ -575,8 +590,8 @@ export function ItemThumb({
 
 export function AntiBanBanner({ reasons }: { reasons: string[] }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-[12px] leading-snug text-bad">
-      <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+    <div className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-[14px] leading-snug text-bad">
+      <AlertCircle className="mt-0.5 size-4 shrink-0" />
       <span>
         <strong className="font-semibold">No se puede enviar:</strong> incluye {reasons.join(', ')}.
         Mercado Libre puede sancionar tu cuenta si sacás la charla del sitio.
@@ -588,7 +603,7 @@ export function AntiBanBanner({ reasons }: { reasons: string[] }) {
 export function CheckLine({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1 text-good">
-      <Check className="size-3" strokeWidth={3} />
+      <Check className="size-3.5" strokeWidth={3} />
       {children}
     </span>
   )

@@ -70,11 +70,11 @@ export const SalesItemCard = memo(function SalesItemCard({
   return (
     <li
       className={cx(
-        'flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors duration-150 hover:bg-paper/70',
+        'flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors duration-150 hover:bg-paper/70',
         isNew && 'rise',
       )}
     >
-      <ZoomableThumb item={item} />
+      <ZoomableThumb item={item} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <button
@@ -84,25 +84,25 @@ export const SalesItemCard = memo(function SalesItemCard({
               commands.selectItem(item.id)
               commands.setTab('room')
             }}
-            className="min-w-0 truncate text-left text-[13px] font-semibold hover:underline"
+            className="min-w-0 truncate text-left text-[15px] font-semibold hover:underline"
           >
             {item.name}
           </button>
-          <span className="display num ml-auto shrink-0 text-[14px]">
+          <span className="display num ml-auto shrink-0 text-[16px]">
             {price > 0 ? money(price, currency) : 'Sin precio'}
           </span>
         </div>
 
-        <div className="mt-0.5 flex h-7 items-center gap-2">
+        <div className="mt-0.5 flex h-8 items-center gap-2">
           {confirmingSale ? (
             <>
-              <span className="pop mr-auto truncate text-[12px] font-semibold">¿Se vendió?</span>
+              <span className="pop mr-auto truncate text-[14px] font-semibold">¿Se vendió?</span>
               <Button
                 size="sm"
                 variant="primary"
                 autoFocus
                 disabled={busy}
-                className="h-7!"
+                className="h-8!"
                 onClick={() => {
                   setConfirmingSale(false)
                   void commands.markSold(item.id)
@@ -110,7 +110,7 @@ export const SalesItemCard = memo(function SalesItemCard({
               >
                 Sí, se vendió
               </Button>
-              <Button size="sm" variant="ghost" className="h-7!" onClick={() => setConfirmingSale(false)}>
+              <Button size="sm" variant="ghost" className="h-8!" onClick={() => setConfirmingSale(false)}>
                 Cancelar
               </Button>
             </>
@@ -125,32 +125,29 @@ export const SalesItemCard = memo(function SalesItemCard({
                     commands.selectItem(item.id)
                     commands.setTab('inbox')
                   }}
-                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-bad-soft px-2 text-[11.5px] font-semibold text-bad transition-transform duration-150 active:scale-95"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-bad-soft px-2 text-[13px] font-semibold text-bad transition-transform duration-150 active:scale-95"
                 >
-                  <MessageSquare className="size-3" /> Responder
+                  <MessageSquare className="size-3.5" /> Responder
                 </button>
               ) : (
-                <span className={cx('inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium', meta.tone)}>
+                <span className={cx('inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium', meta.tone)}>
                   <Dot className={meta.dot} />
                   {meta.label}
                 </span>
               )}
 
-              {price > 0 ? (
+              {price > 0 && !finished ? (
                 <span
-                  title={finished ? undefined : comparison.headline}
-                  className="num flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-muted"
+                  title={comparison.headline}
+                  className="num hidden min-w-0 truncate text-[13px] text-muted min-[560px]:inline"
                 >
-                  <Net
-                    label="ML"
-                    value={money(comparison.ml.pocket, currency)}
-                    best={!finished && comparison.winner === 'ml'}
-                  />
-                  <Net
-                    label="Mano"
-                    value={money(comparison.direct.pocket, currency)}
-                    best={!finished && comparison.winner === 'direct'}
-                  />
+                  {comparison.winner === 'ml' ? 'ML' : 'Mano a mano'}{' '}
+                  <strong className="font-semibold text-ink">
+                    {money(
+                      comparison.winner === 'ml' ? comparison.ml.pocket : comparison.direct.pocket,
+                      currency,
+                    )}
+                  </strong>
                 </span>
               ) : null}
 
@@ -159,12 +156,12 @@ export const SalesItemCard = memo(function SalesItemCard({
                   <Button
                     size="sm"
                     variant="primary"
-                    className="h-7!"
+                    className="h-8!"
                     disabled={busy || price <= 0}
                     title={price <= 0 ? 'Poné un precio en el Cuarto primero' : undefined}
                     onClick={() => void commands.publish(item.id)}
                   >
-                    {stage === 'pausado' ? <Play className="size-3" /> : <Store className="size-3" />}
+                    {stage === 'pausado' ? <Play className="size-3.5" /> : <Store className="size-3.5" />}
                     {publishing ? 'Publicando…' : publishLabel}
                   </Button>
                 ) : null}
@@ -172,25 +169,25 @@ export const SalesItemCard = memo(function SalesItemCard({
                   <IconButton
                     label="Marcar vendido"
                     disabled={busy}
-                    className="size-7!"
+                    className="size-8!"
                     onClick={() => setConfirmingSale(true)}
                   >
-                    <CircleDollarSign className="size-3.5" />
+                    <CircleDollarSign className="size-4" />
                   </IconButton>
                 ) : null}
                 {!finished ? (
-                  <IconButton label="Kit FB/WA" className="size-7!" onClick={() => commands.openKit(item.id)}>
-                    <Share2 className="size-3.5" />
+                  <IconButton label="Kit FB/WA" className="size-8!" onClick={() => commands.openKit(item.id)}>
+                    <Share2 className="size-4" />
                   </IconButton>
                 ) : null}
                 {group === 'live' ? (
                   <IconButton
                     label={delisting ? 'Pausando…' : 'Pausar'}
                     disabled={busy}
-                    className="size-7!"
+                    className="size-8!"
                     onClick={() => void commands.delist(item.id, 'pause')}
                   >
-                    <Pause className="size-3.5" />
+                    <Pause className="size-4" />
                   </IconButton>
                 ) : null}
                 {listingUrl ? (
@@ -201,17 +198,17 @@ export const SalesItemCard = memo(function SalesItemCard({
                       rel="noreferrer"
                       aria-label="Ver en ML"
                       title="Ver en ML"
-                      className="grid size-7 place-items-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+                      className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink"
                     >
-                      <ArrowUpRight className="size-3.5" />
+                      <ArrowUpRight className="size-4" />
                     </a>
                   ) : (
                     <IconButton
                       label="Copiar link de ML"
-                      className="size-7!"
+                      className="size-8!"
                       onClick={() => void commands.copy(listingUrl, 'Link')}
                     >
-                      <Copy className="size-3.5" />
+                      <Copy className="size-4" />
                     </IconButton>
                   )
                 ) : null}
@@ -223,13 +220,3 @@ export const SalesItemCard = memo(function SalesItemCard({
     </li>
   )
 })
-
-/** Neto de un canal; el que conviene va resaltado. */
-function Net({ label, value, best }: { label: string; value: string; best: boolean }) {
-  return (
-    <span className={cx('rounded-full px-1.5 py-0.5', best && 'bg-accent-soft')}>
-      {label} <strong className="font-semibold text-ink">{value}</strong>
-      {best ? <span className="sr-only"> (te conviene)</span> : null}
-    </span>
-  )
-}

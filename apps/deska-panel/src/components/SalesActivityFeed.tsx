@@ -55,20 +55,20 @@ function readableDetail(entry: ActivityEvent): string | null {
 function ConnectionBadge({ mode, connection }: { mode: DataMode; connection: Connection }) {
   if (mode === 'mock') {
     return (
-      <span title="Datos de ejemplo: nada sale a internet" className="text-[11px] font-medium text-muted">
+      <span title="Datos de ejemplo: nada sale a internet" className="text-[13px] font-medium text-muted">
         Simulación
       </span>
     )
   }
   if (connection === 'live') {
     return (
-      <span title="Las novedades llegan solas" className="inline-flex items-center gap-1.5 text-[11px] font-medium text-good">
+      <span title="Las novedades llegan solas" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-good">
         <Dot className="live-dot bg-good" /> En vivo
       </span>
     )
   }
   return (
-    <span className={cx('text-[11px] font-medium', connection === 'connecting' ? 'text-muted' : 'text-bad')}>
+    <span className={cx('text-[13px] font-medium', connection === 'connecting' ? 'text-muted' : 'text-bad')}>
       {connection === 'connecting' ? 'Conectando' : 'Sin conexión'}
     </span>
   )
@@ -89,7 +89,7 @@ export const SalesActivityFeed = memo(function SalesActivityFeed({
   return (
     <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
       <div className="flex items-center px-4 pb-1 pt-3.5">
-        <h3 className="min-w-0 flex-1 text-[13px] font-semibold">Actividad</h3>
+        <h3 className="min-w-0 flex-1 text-[15px] font-semibold">Actividad</h3>
         <ConnectionBadge mode={mode} connection={connection} />
       </div>
       {activity.length === 0 ? (
@@ -117,14 +117,14 @@ export const SalesActivityFeed = memo(function SalesActivityFeed({
                     meta.className,
                   )}
                 >
-                  <Icon className="size-3" strokeWidth={2.4} />
+                  <Icon className="size-3.5" strokeWidth={2.4} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12px] font-medium leading-snug">{entry.text}</p>
+                  <p className="text-[14px] font-medium leading-snug">{entry.text}</p>
                   {detail ? (
-                    <p className="line-clamp-2 text-[11px] leading-snug text-muted">{detail}</p>
+                    <p className="line-clamp-2 text-[13px] leading-snug text-muted">{detail}</p>
                   ) : null}
-                  <time dateTime={entry.at} className="text-[10.5px] text-faint">
+                  <time dateTime={entry.at} className="text-[11.5px] text-faint">
                     {relativeTime(entry.at, now)}
                   </time>
                 </div>

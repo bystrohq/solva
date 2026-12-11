@@ -7,20 +7,19 @@ import {
 } from '@vendetodo/shared'
 import {
   ChevronRight,
-  Handshake,
   Loader2,
   MessageSquare,
   RefreshCw,
   Sparkles,
-  Store,
   Trash2,
+  Truck,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SIZE_HINT, SIZE_LABEL, SIZE_OPTIONS, STATUS_LABEL } from '../lib/constants'
 import { money, relativeTime } from '../lib/format'
 import { useStore } from '../lib/store'
 import { ZoomableThumb } from './PhotoViewer'
-import { Button, Field, MoneyInput, Segmented, TextInput, cx } from './ui'
+import { Button, MoneyInput, Segmented, TextInput, cx } from './ui'
 
 export const PRICE_INPUT_ID = 'room-price-input'
 
@@ -30,8 +29,6 @@ const CONDITIONS: { value: ItemCondition; label: string }[] = [
   { value: 'used', label: 'Usado' },
   { value: 'new', label: 'Nuevo' },
 ]
-
-const CONDITION_LABEL: Record<ItemCondition, string> = { used: 'Usado', new: 'Nuevo' }
 
 type Appraisal = 'fresh' | 'stale' | 'missing'
 
@@ -63,10 +60,13 @@ export function ItemHeader({ item }: { item: RoomItem }) {
         : 'fresh'
   }
 
+  const statusText = item.status === 'draft' ? 'Sin tasar' : STATUS_LABEL[item.status]
+  const pendingText = pending === 1 ? '1 pregunta sin responder' : `${pending} preguntas sin responder`
+
   return (
-    <section aria-label={`Detalle de ${item.name}`} className="space-y-2">
-      <div className="flex items-center gap-2.5">
-        <ZoomableThumb item={item} />
+    <section aria-label={`Detalle de ${item.name}`} className="space-y-3">
+      <div className="flex items-center gap-2">
+        <ZoomableThumb item={item} size="md" />
         <div className="min-w-0 flex-1">
           <DraftInput
             value={item.name}
@@ -74,25 +74,24 @@ export function ItemHeader({ item }: { item: RoomItem }) {
             label="Nombre del objeto"
             maxLength={160}
             required
-            className="field-ghost display -ml-2 h-6 rounded-md! px-2 text-[15px]"
+            className="field-ghost display h-8 rounded-lg! px-2 text-[19px]"
           />
-          <div className="flex items-center gap-2">
-            <p className="truncate text-[11px] text-muted">
-              Objeto {index + 1}
-              {item.status !== 'draft' ? ` · ${STATUS_LABEL[item.status]}` : ''}
-            </p>
-            {pending > 0 ? (
-              <button
-                type="button"
-                onClick={() => commands.setTab('inbox')}
-                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-bad-soft px-2 py-0.5 text-[11px] font-semibold text-bad transition-transform duration-150 active:scale-95"
-              >
-                <MessageSquare className="size-3" />
-                {pending === 1 ? '1 pregunta sin responder' : `${pending} preguntas sin responder`}
-              </button>
-            ) : null}
-          </div>
+          <p className="truncate px-2 text-[13px] text-muted">
+            <span className="num">{index + 1}</span> · {statusText}
+          </p>
         </div>
+        {pending > 0 ? (
+          <button
+            type="button"
+            onClick={() => commands.setTab('inbox')}
+            title={pendingText}
+            aria-label={`${pendingText}. Ir a la bandeja`}
+            className="num inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-bad-soft px-3 text-[14px] font-semibold text-bad transition-transform duration-150 active:scale-95"
+          >
+            <MessageSquare className="size-4" />
+            {pending}
+          </button>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2">
@@ -110,23 +109,28 @@ export function ItemHeader({ item }: { item: RoomItem }) {
           <MoneyInput
             id={PRICE_INPUT_ID}
             label="Precio"
+            labelHidden
             value={price}
             currency={currency}
             onChange={(value) => commands.updateItem(item.id, { price: value })}
           />
         </div>
-        <div className="flex shrink-0 items-center gap-1.5" title={`${SIZE_LABEL[size]}: ${SIZE_HINT[size].toLowerCase()}`}>
-          <span className="label">Envío</span>
+        <div
+          className="flex shrink-0 items-center gap-1.5"
+          title={`Tamaño para el envío. ${SIZE_LABEL[size]}: ${SIZE_HINT[size].toLowerCase()}`}
+        >
+          <Truck className="size-4 text-muted" aria-label="Envío" />
           <Segmented
             value={size}
             options={SIZE_OPTIONS.map((option) => ({ value: option, label: SIZE_SHORT[option] }))}
             onChange={(next) => commands.setSize(item.id, next)}
-            className="[&>button]:w-7 [&>button]:justify-center [&>button]:px-0"
+            size="md"
+            className="[&>button]:w-8 [&>button]:justify-center [&>button]:px-0"
           />
         </div>
       </div>
 
-      <div className="flex min-h-6 items-center gap-2 text-[11.5px] text-muted" aria-live="polite">
+      <div className="flex min-h-8 items-center gap-2 text-[14px] text-muted" aria-live="polite">
         {price <= 0 ? (
           <p>Poné un precio para tasarlo.</p>
         ) : appraisal === 'fresh' && evaluation ? (
@@ -134,14 +138,11 @@ export function ItemHeader({ item }: { item: RoomItem }) {
             <p className="num min-w-0 truncate" title={`Tasado ${relativeTime(evaluation.updatedAt)}`}>
               {evaluation.priceRange ? (
                 <>
-                  Se vende entre{' '}
-                  <strong className="font-semibold text-ink">
-                    {money(evaluation.priceRange.low, currency)}
-                  </strong>{' '}
-                  y{' '}
-                  <strong className="font-semibold text-ink">
+                  Rango{' '}
+                  <span className="font-semibold text-ink">
+                    {money(evaluation.priceRange.low, currency)} –{' '}
                     {money(evaluation.priceRange.high, currency)}
-                  </strong>
+                  </span>
                 </>
               ) : (
                 'Tasación al día'
@@ -153,25 +154,25 @@ export function ItemHeader({ item }: { item: RoomItem }) {
               title="Tasar de nuevo"
               disabled={evaluating}
               onClick={() => void commands.evaluate(item.id)}
-              className="grid size-6 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-90 disabled:opacity-50"
+              className="grid size-8 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-90 disabled:opacity-50"
             >
-              <RefreshCw className={cx('size-3.5', evaluating && 'animate-spin')} />
+              <RefreshCw className={cx('size-4', evaluating && 'animate-spin')} />
             </button>
           </>
         ) : (
           <>
-            <p>{appraisal === 'stale' ? 'La tasación quedó vieja.' : 'Todavía sin tasar.'}</p>
+            <p>{appraisal === 'stale' ? 'Cambió el precio.' : 'Sin tasar.'}</p>
             <Button
               variant="primary"
               size="sm"
               onClick={() => void commands.evaluate(item.id)}
               disabled={evaluating}
-              className="ml-auto h-6! shrink-0"
+              className="ml-auto shrink-0"
             >
               {evaluating ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <Loader2 className="size-4 animate-spin" />
               ) : (
-                <Sparkles className="size-3.5" />
+                <Sparkles className="size-4" />
               )}
               {evaluating ? 'Tasando' : 'Tasar'}
             </Button>
@@ -187,11 +188,8 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
   const { state, commands } = useStore()
   const [confirming, setConfirming] = useState<'discard' | 'remove' | null>(null)
   const decision = state.decisions[item.id] ?? 'pending'
-  const listed = item.status === 'published' || item.status === 'publishing'
-  const locked = listed || item.status === 'sold'
-
-  const choose = (next: 'sell_ml' | 'sell_direct') =>
-    commands.decide(item.id, decision === next ? 'pending' : next)
+  const locked =
+    item.status === 'published' || item.status === 'publishing' || item.status === 'sold'
 
   return (
     <section aria-label={`Opciones de ${item.name}`} className="space-y-2">
@@ -202,17 +200,16 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
           onKeyDown={(event) => {
             if (event.key === 'Escape') setConfirming(null)
           }}
-          className="pop flex items-center gap-1.5 rounded-2xl bg-bad-soft py-1.5 pl-3.5 pr-1.5"
+          className="pop flex items-center gap-2 rounded-2xl bg-bad-soft py-2 pl-4 pr-2"
         >
-          <p className="min-w-0 flex-1 text-[12px] font-semibold leading-snug text-bad">
-            {confirming === 'discard' ? '¿No vas a venderlo?' : '¿Borrarlo de la lista?'}
+          <p className="min-w-0 flex-1 text-[14px] font-semibold leading-snug text-bad">
+            {confirming === 'discard' ? '¿No lo vendés?' : '¿Lo borrás?'}
           </p>
-          <Button variant="ghost" size="sm" autoFocus onClick={() => setConfirming(null)}>
+          <Button variant="ghost" autoFocus onClick={() => setConfirming(null)}>
             Cancelar
           </Button>
           <Button
             variant="danger"
-            size="sm"
             onClick={() => {
               setConfirming(null)
               if (confirming === 'discard') commands.decide(item.id, 'discarded')
@@ -223,112 +220,68 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
           </Button>
         </div>
       ) : decision === 'discarded' ? (
-        <div className="flex items-center gap-1.5">
-          <p className="mr-auto text-[12px] text-muted">Descartado: no se vende.</p>
-          <Button variant="ghost" size="sm" onClick={() => setConfirming('remove')}>
-            <Trash2 className="size-3.5" /> Borrar
+        <div className="flex items-center gap-2 rounded-2xl bg-paper-2 py-2 pl-4 pr-2">
+          <p className="mr-auto text-[14px] text-muted">Descartado</p>
+          <Button variant="ghost" onClick={() => setConfirming('remove')}>
+            <Trash2 className="size-4" /> Borrar
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => commands.decide(item.id, 'pending')}>
+          <Button variant="primary" onClick={() => commands.decide(item.id, 'pending')}>
             Recuperar
           </Button>
         </div>
-      ) : (
-        <div role="group" aria-label="Qué hacés con este objeto" className="flex gap-1.5">
-          <DecisionButton
-            pressed={decision === 'sell_ml'}
-            onClick={() => choose('sell_ml')}
-            icon={Store}
-            label="Vender en ML"
-          />
-          <DecisionButton
-            pressed={decision === 'sell_direct'}
-            onClick={() => choose('sell_direct')}
-            icon={Handshake}
-            label="Mano a mano"
-          />
+      ) : null}
+
+      <div className="relative">
+        <details className="group">
+          <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-1 text-[14px] font-semibold text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-90" />
+            Detalles
+          </summary>
+          <div className="reveal mt-1 space-y-2">
+            <div className="flex items-center gap-2">
+              <DraftInput
+                value={item.brand ?? ''}
+                onCommit={(brand) => commands.updateItem(item.id, { brand })}
+                label="Marca"
+                placeholder="Marca"
+                maxLength={80}
+                className="min-w-0 flex-1"
+              />
+              <Segmented
+                value={item.condition}
+                options={CONDITIONS}
+                onChange={(condition) => commands.updateItem(item.id, { condition })}
+                size="md"
+                className="shrink-0"
+              />
+            </div>
+            <textarea
+              aria-label="Notas para el comprador"
+              value={item.notes ?? ''}
+              maxLength={2000}
+              rows={3}
+              onChange={(event) => commands.updateItem(item.id, { notes: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') event.currentTarget.blur()
+              }}
+              placeholder="Notas para el comprador"
+              className="field block w-full resize-none px-3 py-2.5 text-[15px] leading-snug outline-none placeholder:text-faint"
+            />
+          </div>
+        </details>
+        {decision !== 'discarded' && !confirming ? (
           <button
             type="button"
             disabled={locked}
             title={locked ? 'Ya está publicado o vendido: no se puede descartar.' : 'No venderlo'}
-            aria-label="Descartar"
             onClick={() => setConfirming('discard')}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-muted transition-[background-color,color,transform] duration-150 hover:bg-bad-soft hover:text-bad active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            className="absolute right-0 top-0.5 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-muted transition-[background-color,color,transform] duration-150 hover:bg-bad-soft hover:text-bad active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Trash2 className="size-3.5" /> Descartar
+            <Trash2 className="size-4" /> Descartar
           </button>
-        </div>
-      )}
-
-      <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-0.5 text-[12px] transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-3.5 shrink-0 text-muted transition-transform duration-200 group-open:rotate-90" />
-          <span className="shrink-0 font-semibold">Más detalles</span>
-          <span className="min-w-0 truncate text-faint group-open:hidden">
-            {[CONDITION_LABEL[item.condition], item.brand, item.notes].filter(Boolean).join(' · ')}
-          </span>
-        </summary>
-        <div className="reveal mt-2 space-y-3">
-          <div className="flex items-center gap-2">
-            <DraftInput
-              value={item.brand ?? ''}
-              onCommit={(brand) => commands.updateItem(item.id, { brand })}
-              label="Marca"
-              placeholder="Marca (opcional)"
-              maxLength={80}
-              className="min-w-0 flex-1"
-            />
-            <Segmented
-              value={item.condition}
-              options={CONDITIONS}
-              onChange={(condition) => commands.updateItem(item.id, { condition })}
-              size="md"
-              className="shrink-0"
-            />
-          </div>
-          <textarea
-            aria-label="Notas para el comprador"
-            value={item.notes ?? ''}
-            maxLength={2000}
-            rows={3}
-            onChange={(event) => commands.updateItem(item.id, { notes: event.target.value })}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') event.currentTarget.blur()
-            }}
-            placeholder="Notas para el comprador: detalles, accesorios, medidas"
-            className="field block w-full resize-none px-3 py-2.5 text-[12.5px] leading-snug outline-none placeholder:text-faint"
-          />
-        </div>
-      </details>
+        ) : null}
+      </div>
     </section>
-  )
-}
-
-function DecisionButton({
-  pressed,
-  onClick,
-  icon: Icon,
-  label,
-}: {
-  pressed: boolean
-  onClick: () => void
-  icon: typeof Store
-  label: string
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cx(
-        'inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97]',
-        pressed
-          ? 'bg-ink text-paper'
-          : 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
-      )}
-    >
-      <Icon className="size-3.5 shrink-0" />
-      <span className="truncate">{label}</span>
-    </button>
   )
 }
 

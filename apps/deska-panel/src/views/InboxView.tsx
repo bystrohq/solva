@@ -123,18 +123,15 @@ export default function InboxView() {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-2 px-3 pb-3 min-[640px]:grid-cols-[250px_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)] min-[860px]:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-3 pb-3 min-[640px]:grid-cols-[236px_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)] min-[860px]:grid-cols-[280px_minmax(0,1fr)]">
       <div className="flex min-h-0 flex-col gap-2">
+        <div className="px-1">
         <Switch
           checked={autoPilot}
           onChange={(value) => commands.setSettings({ autoPilot: value })}
-          label={autoPilot ? 'Piloto automático' : 'Aprobar antes de responder'}
-          hint={
-            autoPilot
-              ? 'Responde solo si pasa el filtro.'
-              : 'Nada se envía sin tu aprobación.'
-          }
+          label={autoPilot ? 'Piloto automático' : 'Aprobar antes de enviar'}
         />
+        </div>
         <InboxList
           questions={visible}
           counts={counts}
@@ -157,7 +154,7 @@ export default function InboxView() {
         />
       </div>
 
-      <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
+      <section className="flex min-h-0 flex-col overflow-hidden rounded-[22px] bg-card shadow-panel">
         {selected ? (
           <>
             <InboxConversation

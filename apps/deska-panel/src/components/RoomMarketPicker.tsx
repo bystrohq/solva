@@ -26,7 +26,7 @@ export default function RoomMarketPicker() {
             }
             onClick={() => void commands.setSite(option.site)}
             className={cx(
-              'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-55',
+              'inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[14px] font-semibold transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-55',
               selected ? 'bg-raise text-ink shadow-panel' : 'text-muted hover:text-ink',
             )}
           >
