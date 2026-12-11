@@ -5,7 +5,7 @@
  * every response returned here carries `readOnly: true` and uses SQLite caching
  * (`item_reviews_cache`) to minimize upstream load.
  */
-import type { ItemReviewsResponse, ProductReviewItem } from '@vendetodo/shared'
+import type { ItemReviewsResponse, ProductReviewItem } from '@solva/shared'
 import type { ServerStore } from '../store.js'
 import type { MlApiClient, MlReviewEntry } from './client.js'
 import { MlHttpError } from './errors.js'

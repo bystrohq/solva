@@ -5,7 +5,7 @@ import type {
   PostSaleMessage,
   PostSaleThread,
   SseEvent,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import { createAppRuntime } from '../src/app.js'
 import type { AppRuntime } from '../src/app.js'
 import type { FetchLike } from '../src/contracts.js'

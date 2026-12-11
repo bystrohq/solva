@@ -8,8 +8,8 @@
  *   anti-ban / security guardrails BEFORE calling Mercado Libre.
  * - Emits `message:received` and `message:sent` SSE events on the shared bus.
  */
-import { POST_SALE_MAX_LENGTH } from '@vendetodo/shared'
-import type { OrderRecord, PostSaleMessage, PostSaleThread } from '@vendetodo/shared'
+import { POST_SALE_MAX_LENGTH } from '@solva/shared'
+import type { OrderRecord, PostSaleMessage, PostSaleThread } from '@solva/shared'
 import { publish } from '../lib/bus.js'
 import { validatePostSaleMessageGuardrails } from '../security/guardrails.js'
 import type { ServerStore } from '../store.js'
