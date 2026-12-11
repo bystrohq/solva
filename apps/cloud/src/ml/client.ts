@@ -51,23 +51,20 @@ const MlSearchItemsSchema = z.object({
     .optional(),
 })
 
-const MlMultigetEntrySchema = z.object({
-  code: z.number(),
-  body: z
-    .object({
-      id: z.string(),
-      title: z.string(),
-      price: z.number().optional(),
-      currency_id: z.string().optional(),
-      status: z.string().optional(),
-      permalink: z.string().optional(),
-      thumbnail: z.string().optional(),
-      condition: z.string().optional(),
-      available_quantity: z.number().optional(),
-      sold_quantity: z.number().optional(),
-      category_id: z.string().optional(),
-    })
-    .optional(),
+// ML deprecó el multiget `/items?ids=` (responde 403 ResourceDeprecated),
+// así que el detalle se pide ítem por ítem contra `/items/{id}`.
+const MlItemDetailSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  price: z.number().optional(),
+  currency_id: z.string().optional(),
+  status: z.string().optional(),
+  permalink: z.string().optional(),
+  thumbnail: z.string().optional(),
+  condition: z.string().optional(),
+  available_quantity: z.number().optional(),
+  sold_quantity: z.number().optional(),
+  category_id: z.string().optional(),
 })
 
 const MlQuestionSchema = z.object({
@@ -110,7 +107,7 @@ const MlCategoryPredictionSchema = z.object({
   category_name: z.string().optional(),
 })
 
-export type MlItemSummary = NonNullable<z.infer<typeof MlMultigetEntrySchema>['body']>
+export type MlItemSummary = z.infer<typeof MlItemDetailSchema>
 export type MlPublishedItem = z.infer<typeof MlItemResponseSchema>
 
 export class MlApiClient {
@@ -145,26 +142,27 @@ export class MlApiClient {
 
   async getItems(accessToken: string, ids: string[]): Promise<MlItemSummary[]> {
     if (ids.length === 0) return []
-    const chunks: string[][] = []
-    for (let i = 0; i < ids.length; i += 20) {
-      chunks.push(ids.slice(i, i + 20))
-    }
-
     const items: MlItemSummary[] = []
-    for (const chunk of chunks) {
-      const params = new URLSearchParams({
-        ids: chunk.join(','),
-        attributes:
-          'id,title,price,currency_id,status,permalink,thumbnail,condition,available_quantity,sold_quantity,category_id',
-      })
-      const parsed = await this.request(
-        `/items?${params.toString()}`,
-        accessToken,
-        z.array(MlMultigetEntrySchema),
+
+    // De a 6 para no encender el rate limit de ML; el orden del search se respeta.
+    for (let i = 0; i < ids.length; i += 6) {
+      const chunk = ids.slice(i, i + 6)
+      const batch = await Promise.all(
+        chunk.map(async (id) => {
+          try {
+            return await this.request(
+              `/items/${encodeURIComponent(id)}`,
+              accessToken,
+              MlItemDetailSchema,
+            )
+          } catch (error) {
+            // Una publicación borrada no debe tirar abajo todo el sync.
+            if (error instanceof MlApiError && error.status === 404) return null
+            throw error
+          }
+        }),
       )
-      for (const entry of parsed) {
-        if (entry.code === 200 && entry.body) items.push(entry.body)
-      }
+      for (const item of batch) if (item) items.push(item)
     }
     return items
   }
