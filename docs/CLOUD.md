@@ -61,18 +61,26 @@ Orden (todas en `supabase/migrations/`):
 | `20261211000400_solva_ensure_tenant.sql` | Bootstrap idempotente para usuarios existentes (RPC `ensure_tenant`). |
 | `20261211000500_solva_tenant_cleanup.sql` | Borra el tenant cuando se va el último miembro. |
 
-Con Supabase CLI (requiere la contraseña de la base):
+Estas migraciones se aplicaron al proyecto compartido con el **MCP de Supabase**
+(`apply_migration`), que registra la versión con la hora de aplicación
+(`2026121116…`). Por eso **no corras `supabase db push` contra este proyecto**:
+el historial remoto no coincide con los timestamps de los archivos y el CLI
+puede pedir reparar historial. Para cambios futuros, aplicá el SQL por MCP o en
+el SQL Editor.
+
+En un proyecto **dedicado nuevo** (historias limpias) sí funciona el flujo CLI:
 
 ```bash
-supabase link --project-ref zculmnextunpdepjezfl
+supabase link --project-ref <nuevo-ref>
 supabase db push
-supabase gen types typescript --project-id zculmnextunpdepjezfl --schema solva \
+supabase gen types typescript --project-id <nuevo-ref> --schema solva \
   > apps/cloud/src/supabase-types.gen.ts
 ```
 
-Alternativa sin CLI: pegar cada archivo en el SQL Editor del dashboard, en orden.
-El schema `solva` tiene que estar en **Settings → API → Exposed schemas** (la
-migración de exposure lo hace por SQL; si el dashboard lo pisa, agregalo a mano).
+Alternativa sin CLI: pegar cada archivo en el SQL Editor del dashboard, en orden
+(los archivos son idempotentes). El schema `solva` tiene que estar en
+**Settings → API → Exposed schemas** (la migración de exposure lo hace por SQL;
+si el dashboard lo pisa, agregalo a mano).
 
 ### Verificar RLS
 

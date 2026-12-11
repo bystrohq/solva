@@ -298,6 +298,13 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
         'Mercado Libre exige al menos una foto pública (https) para publicar.',
       )
     }
+    if (pictures.some((picture) => !/^https:\/\//i.test(picture))) {
+      throw new CloudHttpError(
+        422,
+        'invalid_picture',
+        'Las fotos de Mercado Libre tienen que ser URLs públicas https.',
+      )
+    }
 
     const price = input.price ?? item.price
     if (price === undefined || price <= 0) {

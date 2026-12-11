@@ -8,14 +8,18 @@
 
 ## Aplicar migraciones
 
-Con CLI:
+En este proyecto compartido las migraciones se aplicaron con el **MCP de
+Supabase**, que guarda la versión con la hora de aplicación. El historial remoto
+no coincide con los timestamps de los archivos: **no usar `supabase db push`
+contra `zculmnextunpdepjezfl`**. Aplicar cambios por MCP o pegando el SQL en el
+SQL Editor, en orden (son idempotentes).
+
+En un proyecto dedicado nuevo:
 
 ```bash
-supabase link --project-ref zculmnextunpdepjezfl   # pide la contraseña de la DB
+supabase link --project-ref <nuevo-ref>
 supabase db push
 ```
-
-Sin CLI: ejecutar los archivos de `migrations/` en orden desde el SQL Editor.
 
 `20261211000000_solva_exposure.sql` agrega `solva` a `pgrst.db_schemas`. Si el
 dashboard lo pisa, agregalo en **Settings → API → Exposed schemas**:
