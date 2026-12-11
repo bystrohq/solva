@@ -166,7 +166,7 @@ export function InboxConversation({
                     'rounded-2xl px-3 py-2 text-left transition-[background-color,transform] duration-150 active:scale-[0.97]',
                     offer.belowFloor
                       ? 'bg-bad-soft'
-                      : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
+                      : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
                   )}
                 >
                   <span className="block text-[13px] font-medium text-muted">{offer.label}</span>

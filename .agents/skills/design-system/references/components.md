@@ -14,7 +14,7 @@ Todas las recetas asumen el `@import` del paquete de tokens y Tailwind 4.
 | Variante | Clases | Uso |
 | --- | --- | --- |
 | `primary` | `bg-accent text-accent-ink hover:brightness-95` | Una sola por vista: la acción que hace avanzar |
-| `secondary` | `bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]` | Acción normal |
+| `secondary` | `bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]` | Acción normal |
 | `ghost` | `text-muted hover:bg-paper-2 hover:text-ink` | Acción terciaria, toolbar |
 | `danger` | `bg-bad text-on-solid hover:brightness-95` | Sólo confirmaciones destructivas |
 | `quiet` | igual a `secondary`, sin peso visual | Filas y acciones densas |
@@ -50,13 +50,13 @@ Badge numérico: `num grid h-5 min-w-5 place-items-center rounded-full bg-accent
 
 ## Interruptor
 
-Pista: `relative h-7 w-10 shrink-0 rounded-full transition-colors duration-200`, prendido `bg-ink`, apagado `bg-[color-mix(in_srgb,var(--vt-ink)_16%,transparent)]`.
+Pista: `relative h-7 w-10 shrink-0 rounded-full transition-colors duration-200`, prendido `bg-ink`, apagado `bg-[color-mix(in_srgb,var(--solva-ink)_16%,transparent)]`.
 Perilla: `absolute top-1 size-4 rounded-full shadow-sm transition-[left,background-color] duration-200`, prendida `left-[20px] bg-accent`, apagada `left-1 bg-card`.
 Va dentro de un `<label>` con `role="switch"`, `aria-checked` y `aria-label`.
 
 ## Campo de texto
 
-Base `.field` (vive en el panel y en el paquete de tokens del panel): `background: paper-2`, `border-radius: 12px`, foco con `box-shadow: inset 0 0 0 2px var(--vt-ring)`.
+Base `.field` (vive en el panel y en el paquete de tokens del panel): `background: paper-2`, `border-radius: 12px`, foco con `box-shadow: inset 0 0 0 2px var(--solva-ring)`.
 
 - `TextInput`: `field h-10 w-full px-3 text-[15px] text-ink outline-none placeholder:text-faint`
 - `MoneyInput`: `field flex h-11 items-center overflow-hidden`, input `text-[18px] font-semibold tabular-nums tracking-tight`, código de moneda `text-[13px] font-medium text-muted`
@@ -87,7 +87,7 @@ Base `.field` (vive en el panel y en el paquete de tokens del panel): `backgroun
 | Estado | Cómo se ve |
 | --- | --- |
 | hover | Cambio de superficie (`paper-2` → mezcla 82 % con `ink`) o `brightness-95` |
-| `focus-visible` | Aro `2px var(--vt-ring)` con `outline-offset: 2px` (los campos lo resuelven con el aro inset) |
+| `focus-visible` | Aro `2px var(--solva-ring)` con `outline-offset: 2px` (los campos lo resuelven con el aro inset) |
 | presionado | `active:scale-[0.97]` / `active:scale-95` |
 | disabled | `opacity-45`, sin cursor, sin escala |
 | cargando | Barra `.scanning`, skeleton con `bg-paper-2`, o spinner sólo si la geometría es desconocida |

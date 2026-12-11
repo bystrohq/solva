@@ -153,7 +153,7 @@ export default function CameraModal() {
           ) : null}
 
           {/* HUD superior: estado a la izquierda, herramientas a la derecha. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 bg-gradient-to-b from-black/55 to-transparent pb-8 pl-[calc(12px+var(--vt-safe-left))] pr-[calc(12px+var(--vt-safe-right))] pt-[calc(12px+var(--vt-safe-top))] sm:p-2.5 sm:pb-8">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 bg-gradient-to-b from-black/55 to-transparent pb-8 pl-[calc(12px+var(--solva-safe-left))] pr-[calc(12px+var(--solva-safe-right))] pt-[calc(12px+var(--solva-safe-top))] sm:p-2.5 sm:pb-8">
             <span
               className={cx(
                 'pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-[14px] font-medium sm:h-9 sm:pl-3 sm:pr-3.5 sm:text-[13px]',
@@ -272,7 +272,7 @@ export default function CameraModal() {
 
           {/* Controles inferiores flotando sobre el video: no le roban alto en la ventana chica. */}
           {ready ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-4 bg-gradient-to-t from-black/60 via-black/25 to-transparent pb-[calc(28px+var(--vt-safe-bottom))] pl-[calc(16px+var(--vt-safe-left))] pr-[calc(16px+var(--vt-safe-right))] pt-14 sm:gap-2.5 sm:px-3 sm:pb-3 sm:pt-10">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-4 bg-gradient-to-t from-black/60 via-black/25 to-transparent pb-[calc(28px+var(--solva-safe-bottom))] pl-[calc(16px+var(--solva-safe-left))] pr-[calc(16px+var(--solva-safe-right))] pt-14 sm:gap-2.5 sm:px-3 sm:pb-3 sm:pt-10">
               {hint ? (
                 <span
                   key={hint}
@@ -331,7 +331,7 @@ export default function CameraModal() {
                         cy={SHUTTER_SIZE / 2}
                         r={RING_RADIUS}
                         fill="none"
-                        stroke="var(--vt-accent)"
+                        stroke="var(--solva-accent)"
                         strokeWidth="3.5"
                         strokeLinecap="round"
                         strokeDasharray={RING_LENGTH}

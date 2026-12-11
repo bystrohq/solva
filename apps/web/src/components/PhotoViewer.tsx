@@ -253,7 +253,7 @@ function PhotoViewer({
       onKeyDown={keys}
       className="fade fixed inset-0 z-[70] flex flex-col bg-[#0b0c0f] text-white outline-none"
     >
-      <div className="flex shrink-0 items-center gap-1 pl-[calc(16px+var(--vt-safe-left))] pr-[calc(8px+var(--vt-safe-right))] pt-[var(--vt-safe-top)] sm:h-11 sm:pt-0">
+      <div className="flex shrink-0 items-center gap-1 pl-[calc(16px+var(--solva-safe-left))] pr-[calc(8px+var(--solva-safe-right))] pt-[var(--solva-safe-top)] sm:h-11 sm:pt-0">
         <p className="min-w-0 flex-1 truncate text-[15px] font-semibold" aria-live="polite">
           {slide.name}
           {slide.price > 0 ? (
@@ -352,7 +352,7 @@ function PhotoViewer({
         ) : null}
       </div>
 
-      <div className="scroll-x flex shrink-0 px-3 pb-[calc(8px+var(--vt-safe-bottom))] pt-2 sm:pb-2">
+      <div className="scroll-x flex shrink-0 px-3 pb-[calc(8px+var(--solva-safe-bottom))] pt-2 sm:pb-2">
         <div className="mx-auto flex gap-1.5">
           {slides.map((other, at) => (
             <button

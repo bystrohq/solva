@@ -77,7 +77,7 @@ export default function App() {
             onClick={commands.openSettings}
             title={`${modeLabel} · Mercado Libre ${ml.siteId}: ${mlStatus}`}
             aria-label={`${modeLabel}. Mercado Libre ${ml.siteId}, ${mlStatus}. Abrir ajustes`}
-            className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-paper-2 pl-3 pr-2 text-[14px] font-semibold text-ink transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_86%,var(--vt-ink))] active:scale-95"
+            className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-paper-2 pl-3 pr-2 text-[14px] font-semibold text-ink transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_86%,var(--solva-ink))] active:scale-95"
           >
             <span className={`size-2 rounded-full ${modeDot}`} />
             {ml.siteId}

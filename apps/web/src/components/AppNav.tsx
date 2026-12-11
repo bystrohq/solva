@@ -26,7 +26,7 @@ interface NavProps {
   onSettings: () => void
 }
 
-const HOVER_ON_PAPER_2 = 'hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_86%,var(--vt-ink))]'
+const HOVER_ON_PAPER_2 = 'hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_86%,var(--solva-ink))]'
 
 /**
  * Brand mark: the loose symbol (no box). It inherits the text color, so it

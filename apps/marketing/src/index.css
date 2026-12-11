@@ -47,11 +47,11 @@
 
 /* Núcleo del símbolo: tinta sobre papel claro, sol (acento) sobre oscuro. */
 .solva-core {
-  fill: var(--vt-ink);
+  fill: var(--solva-ink);
 }
 
 [data-theme='dark'] .solva-core {
-  fill: var(--vt-accent);
+  fill: var(--solva-accent);
 }
 
 /* Título de sección: la escala de producto termina en 26 px; la landing necesita
@@ -75,7 +75,7 @@
 .lede {
   font-size: 17px;
   line-height: 1.5;
-  color: var(--vt-muted);
+  color: var(--solva-muted);
   text-wrap: pretty;
   @media (width >= 768px) {
     font-size: 19px;
@@ -85,7 +85,7 @@
 .eyebrow {
   font-size: 13px;
   font-weight: 600;
-  color: var(--vt-muted);
+  color: var(--solva-muted);
   letter-spacing: -0.004em;
 }
 
@@ -95,12 +95,12 @@
 
 @keyframes mk-header-lift {
   to {
-    box-shadow: var(--vt-shadow);
+    box-shadow: var(--solva-shadow);
   }
 }
 
 .site-header {
-  background: var(--vt-paper);
+  background: var(--solva-paper);
 }
 
 @supports (animation-timeline: scroll()) {
@@ -193,24 +193,24 @@
 }
 
 .det-box::before {
-  border: 2.5px solid var(--vt-card);
-  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--vt-ink) 45%, transparent));
+  border: 2.5px solid var(--solva-card);
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--solva-ink) 45%, transparent));
   -webkit-mask:
-    conic-gradient(at var(--corner) var(--corner), transparent 75%, var(--vt-ink) 0) 0 0 /
+    conic-gradient(at var(--corner) var(--corner), transparent 75%, var(--solva-ink) 0) 0 0 /
     calc(100% - var(--corner)) calc(100% - var(--corner));
   mask:
-    conic-gradient(at var(--corner) var(--corner), transparent 75%, var(--vt-ink) 0) 0 0 /
+    conic-gradient(at var(--corner) var(--corner), transparent 75%, var(--solva-ink) 0) 0 0 /
     calc(100% - var(--corner)) calc(100% - var(--corner));
 }
 
 .det-box::after {
-  border: 2.5px solid var(--vt-accent);
+  border: 2.5px solid var(--solva-accent);
   opacity: 0;
 }
 
 /* Fuera de una foto (el cierre), las esquinas van en tinta para verse en los dos temas. */
 .det-box[data-tone='ink']::before {
-  border-color: var(--vt-ink);
+  border-color: var(--solva-ink);
   filter: none;
 }
 
@@ -223,8 +223,8 @@
 }
 
 .det-box[data-state='locked'] {
-  background-color: color-mix(in srgb, var(--vt-accent) 10%, transparent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vt-accent) 24%, transparent);
+  background-color: color-mix(in srgb, var(--solva-accent) 10%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--solva-accent) 24%, transparent);
   animation: mk-det-lock 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
@@ -237,8 +237,8 @@
 }
 
 .det-label {
-  background: color-mix(in srgb, var(--vt-ink) 66%, transparent);
-  color: var(--vt-card);
+  background: color-mix(in srgb, var(--solva-ink) 66%, transparent);
+  color: var(--solva-card);
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
@@ -247,8 +247,8 @@
 }
 
 .det-box[data-state='locked'] .det-label {
-  background: var(--vt-accent);
-  color: var(--vt-accent-ink);
+  background: var(--solva-accent);
+  color: var(--solva-accent-ink);
 }
 
 .det-box[data-state='hidden'] .det-label {
@@ -298,8 +298,8 @@
   background: linear-gradient(
     180deg,
     transparent 0%,
-    color-mix(in srgb, var(--vt-accent) 22%, transparent) 88%,
-    color-mix(in srgb, var(--vt-accent) 70%, transparent) 100%
+    color-mix(in srgb, var(--solva-accent) 22%, transparent) 88%,
+    color-mix(in srgb, var(--solva-accent) 70%, transparent) 100%
   );
   animation: mk-sweep 1.1s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
@@ -318,7 +318,7 @@
   background-image: linear-gradient(
     100deg,
     transparent 30%,
-    color-mix(in srgb, var(--vt-accent) 30%, transparent) 50%,
+    color-mix(in srgb, var(--solva-accent) 30%, transparent) 50%,
     transparent 70%
   );
   background-size: 200% 100%;
@@ -347,21 +347,21 @@
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--vt-ink) 0 var(--fill, 50%),
-    var(--vt-paper-2) var(--fill, 50%) 100%
+    var(--solva-ink) 0 var(--fill, 50%),
+    var(--solva-paper-2) var(--fill, 50%) 100%
   );
 }
 
 .price-range::-moz-range-track {
   height: 6px;
   border-radius: 999px;
-  background: var(--vt-paper-2);
+  background: var(--solva-paper-2);
 }
 
 .price-range::-moz-range-progress {
   height: 6px;
   border-radius: 999px;
-  background: var(--vt-ink);
+  background: var(--solva-ink);
 }
 
 .price-range::-webkit-slider-thumb {
@@ -371,10 +371,10 @@
   height: 22px;
   margin-top: -8px;
   border-radius: 999px;
-  background: var(--vt-accent);
+  background: var(--solva-accent);
   box-shadow:
-    0 0 0 4px var(--vt-card),
-    var(--vt-shadow);
+    0 0 0 4px var(--solva-card),
+    var(--solva-shadow);
   transition: transform 0.15s ease-out;
 }
 
@@ -383,10 +383,10 @@
   height: 22px;
   border: 0;
   border-radius: 999px;
-  background: var(--vt-accent);
+  background: var(--solva-accent);
   box-shadow:
-    0 0 0 4px var(--vt-card),
-    var(--vt-shadow);
+    0 0 0 4px var(--solva-card),
+    var(--solva-shadow);
   transition: transform 0.15s ease-out;
 }
 
@@ -408,14 +408,14 @@
 
 .price-range:focus-visible::-webkit-slider-thumb {
   box-shadow:
-    0 0 0 4px var(--vt-card),
-    0 0 0 6px var(--vt-ring);
+    0 0 0 4px var(--solva-card),
+    0 0 0 6px var(--solva-ring);
 }
 
 .price-range:focus-visible::-moz-range-thumb {
   box-shadow:
-    0 0 0 4px var(--vt-card),
-    0 0 0 6px var(--vt-ring);
+    0 0 0 4px var(--solva-card),
+    0 0 0 6px var(--solva-ring);
 }
 
 /* Barra de reparto del precio: cada tramo se acomoda con un "settle" corto. */
@@ -425,19 +425,19 @@
 
 /* Campo de texto: mismo `.field` del panel. */
 .field {
-  background: var(--vt-paper-2);
+  background: var(--solva-paper-2);
   border-radius: 12px;
   transition:
     background-color 0.15s ease,
     box-shadow 0.15s ease;
 }
 .field:hover {
-  background: color-mix(in srgb, var(--vt-paper-2) 88%, var(--vt-ink));
+  background: color-mix(in srgb, var(--solva-paper-2) 88%, var(--solva-ink));
 }
 .field:focus,
 .field:focus-within {
-  background: var(--vt-card);
-  box-shadow: inset 0 0 0 2px var(--vt-ring);
+  background: var(--solva-card);
+  box-shadow: inset 0 0 0 2px var(--solva-ring);
 }
 
 /* Disclosure nativo sin el triángulo del navegador. */
