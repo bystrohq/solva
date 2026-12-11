@@ -131,7 +131,7 @@ El panel detecta el modo solo y muestra un chip. Ver [`docs/INSTALL_DESKA.md`](d
 | `pnpm --filter @solva/cloud test` | Tests de OAuth, cifrado y health cloud |
 | `pnpm check:panel` | Valida `panel.json` contra las reglas reales de Deska (incluye drift de acciones) |
 | `pnpm typecheck` | `tsc --noEmit` en todos los workspaces |
-| `pnpm test` | Vitest (servidor) |
+| `pnpm test` | Vitest (servidor + cloud) |
 | `pnpm build` | shared → server → panel → web |
 
 ## Estado

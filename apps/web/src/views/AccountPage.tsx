@@ -78,6 +78,16 @@ export default function AccountPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const authError =
+      params.get('error_description') ??
+      hashParams.get('error_description') ??
+      params.get('error') ??
+      hashParams.get('error')
+    if (authError) {
+      setError('El link mágico expiró o ya se usó. Pedí uno nuevo desde esta página.')
+    }
+
     const ml = params.get('ml')
     if (ml === 'connected') {
       setNotice('Mercado Libre conectado. Sincronizando tus publicaciones…')
@@ -314,7 +324,7 @@ export default function AccountPage() {
           <MagicLinkCard />
         ) : null}
 
-        <p className="px-1 text-center text-[12px] leading-snug text-faint">
+        <p className="px-1 text-center text-[13px] leading-snug text-muted">
           Solva nunca pide tu contraseña de Mercado Libre. La autorización se hace en el sitio de ML y
           los tokens quedan cifrados en el servidor.
         </p>
@@ -751,6 +761,7 @@ function QuestionCard({
               onChange={(event) => setAnswer(event.target.value)}
               rows={3}
               maxLength={2000}
+              aria-label="Respuesta para el comprador"
               placeholder="Respondé sin teléfonos, emails ni links…"
               className="field w-full resize-none px-3 py-2 text-[14px] leading-snug outline-none placeholder:text-faint"
               disabled={sending || disabled}
@@ -770,7 +781,7 @@ function QuestionCard({
                 {sending ? <Loader2 className="size-4 animate-spin" /> : null}
                 Responder en Mercado Libre
               </Button>
-              <span className="text-[12px] text-faint">
+              <span className="text-[13px] text-muted">
                 El filtro anti-ban bloquea datos de contacto antes de enviar.
               </span>
             </div>
@@ -817,7 +828,7 @@ function Banner({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full px-1.5 text-[12px] font-semibold opacity-70 hover:opacity-100"
+          className="rounded-full px-1.5 text-[13px] font-semibold text-muted hover:text-ink"
           aria-label="Cerrar aviso"
         >
           Cerrar
