@@ -4,6 +4,7 @@
     "rootDir": "src",
     "outDir": "dist",
     "noEmit": false,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
   "include": ["src/**/*.ts"]
