@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm --filter @vendetodo/shared build && vitest run",
     "test:watch": "vitest",
-    "test:smoke": "pnpm --filter @vendetodo/shared build && tsx test/smoke.ts"
+    "test:smoke": "pnpm --filter @vendetodo/shared build && tsx test/smoke.ts",
+    "ml:doctor": "pnpm --filter @vendetodo/shared build && tsx scripts/ml-doctor.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.0",

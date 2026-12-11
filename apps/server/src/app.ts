@@ -51,6 +51,7 @@ import type {
 import { env } from './env.js'
 import type { Env } from './env.js'
 import { publish, subscribe } from './lib/bus.js'
+import { renderMlCallbackPage } from './ml/callback-page.js'
 import { createMlService, isMlHttpError } from './ml/index.js'
 import type { MlServiceBundle } from './ml/index.js'
 import { isAllowedOrigin, sanitizeForLog, validateAnswerGuardrails } from './security/index.js'
@@ -71,6 +72,19 @@ function apiError(
     { error: { code, message, ...(details === undefined ? {} : { details }) } },
     status,
   )
+}
+
+const PANEL_URL = 'http://localhost:5173'
+
+/**
+ * Browsers navigating to the OAuth callback want an HTML page; the Vercel
+ * callback bridge and API clients want JSON. `?format=` wins over `Accept`.
+ */
+function acceptsHtml(c: Context): boolean {
+  const format = c.req.query('format')
+  if (format === 'json') return false
+  if (format === 'html') return true
+  return (c.req.header('accept') ?? '').toLowerCase().includes('text/html')
 }
 
 // ---------------------------------------------------------------------------
@@ -294,6 +308,16 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
 
   if (config.NODE_ENV !== 'test') app.use('*', logger())
 
+  // Chrome/Edge preflight public HTTPS -> http://localhost requests under
+  // Private Network Access. The Vercel callback bridge needs that fetch to
+  // reach the local server, so acknowledge the opt-in explicitly.
+  app.use('*', async (c, next) => {
+    await next()
+    if (c.req.header('access-control-request-private-network') === 'true') {
+      c.header('access-control-allow-private-network', 'true')
+    }
+  })
+
   app.use(
     '*',
     cors({
@@ -448,14 +472,91 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
   })
 
   app.get('/api/ml/callback', async (c) => {
+    const wantsHtml = acceptsHtml(c)
     const code = c.req.query('code') ?? ''
     const state = c.req.query('state') ?? ''
-    if (!code || !state) {
-      return apiError(c, 400, 'invalid_state', 'Faltan parámetros OAuth `code` o `state`.')
+    const mlError = c.req.query('error') ?? ''
+    const mlErrorDescription = c.req.query('error_description') ?? ''
+
+    c.header('cache-control', 'no-store')
+    c.header(
+      'content-security-policy',
+      "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+    )
+
+    if (mlError) {
+      const message =
+        mlError === 'access_denied'
+          ? 'Cancelaste la autorización en Mercado Libre. Podés intentarlo de nuevo cuando quieras.'
+          : 'Mercado Libre devolvió un error al autorizar la conexión.'
+      if (!wantsHtml) {
+        return apiError(c, 400, 'ml_oauth_error', message, {
+          error: mlError,
+          ...(mlErrorDescription ? { description: mlErrorDescription.slice(0, 300) } : {}),
+        })
+      }
+      return c.html(
+        renderMlCallbackPage({
+          status: 'error',
+          title: 'Mercado Libre no autorizó la conexión',
+          message,
+          ...(mlErrorDescription
+            ? { detail: mlErrorDescription.slice(0, 300) }
+            : {}),
+          panelUrl: PANEL_URL,
+          retryUrl: '/api/ml/auth',
+        }),
+        400,
+      )
     }
 
-    const result = await mlService.handleOAuthCallback(code, state)
-    return c.json(result, 200)
+    if (!code || !state) {
+      if (!wantsHtml) {
+        return apiError(c, 400, 'invalid_state', 'Faltan parámetros OAuth `code` o `state`.')
+      }
+      return c.html(
+        renderMlCallbackPage({
+          status: 'error',
+          title: 'Falta el código de Mercado Libre',
+          message:
+            'Abrí esta página desde el botón «Conectar Mercado Libre» de VendeTodo, no directamente.',
+          panelUrl: PANEL_URL,
+          retryUrl: '/api/ml/auth',
+        }),
+        400,
+      )
+    }
+
+    try {
+      const result = await mlService.handleOAuthCallback(code, state)
+      if (!wantsHtml) return c.json(result, 200)
+      return c.html(
+        renderMlCallbackPage({
+          status: 'ok',
+          title: '¡Mercado Libre conectado!',
+          message: 'Ya podés volver a VendeTodo y publicar.',
+          ...(result.nickname ? { detail: `Cuenta: ${result.nickname}` } : {}),
+          panelUrl: PANEL_URL,
+        }),
+        200,
+      )
+    } catch (err) {
+      if (!wantsHtml) throw err
+      const status = isMlHttpError(err) ? err.status : 500
+      const message = isMlHttpError(err)
+        ? err.message
+        : 'Ocurrió un error inesperado al conectar Mercado Libre.'
+      return c.html(
+        renderMlCallbackPage({
+          status: 'error',
+          title: 'No se pudo conectar Mercado Libre',
+          message,
+          panelUrl: PANEL_URL,
+          retryUrl: '/api/ml/auth',
+        }),
+        status,
+      )
+    }
   })
 
   // --- Publish / Link / Delist ---------------------------------------------
