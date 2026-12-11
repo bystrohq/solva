@@ -371,7 +371,7 @@ describe.runIf(process.env.RUN_LIVE_LLM_TESTS === '1')(
         NODE_ENV: 'test',
         ML_SITE_ID: 'MLA',
         LLM_PROVIDER: 'google',
-        LLM_MODEL: 'gemini-2.5-flash',
+        LLM_MODEL: process.env.LLM_MODEL || 'gemini-3.5-flash-lite',
       })
 
       negotiator = createNegotiationService({

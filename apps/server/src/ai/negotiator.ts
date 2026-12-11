@@ -488,30 +488,55 @@ function evaluateBaselineGuardrails(input: {
   return [...violations]
 }
 
+const GOOGLE_FALLBACK_MODEL = 'gemini-3.5-flash-lite'
+
+function isRetiredGoogleModelError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const err = error as { statusCode?: number; message?: string; responseBody?: string }
+  if (err.statusCode === 404) return true
+  const msg = `${err.message ?? ''} ${err.responseBody ?? ''}`.toLowerCase()
+  return msg.includes('no longer available') || msg.includes('not found for api version')
+}
+
 function createDefaultReplyGenerator(config: Env): ReplyGeneratorFn | null {
   const apiKey = getEffectiveLlmApiKey(config)
   if (!apiKey) return null
 
   return async ({ systemPrompt, userPrompt }) => {
-    const model =
-      config.LLM_PROVIDER === 'openai'
-        ? createOpenAI({ apiKey })(config.LLM_MODEL)
-        : createGoogleGenerativeAI({ apiKey })(config.LLM_MODEL)
+    const runWithModel = async (modelName: string) => {
+      const model =
+        config.LLM_PROVIDER === 'openai'
+          ? createOpenAI({ apiKey })(modelName)
+          : createGoogleGenerativeAI({ apiKey })(modelName)
 
-    const result = await generateObject({
-      model,
-      schema: LlmNegotiationOutputSchema,
-      system: systemPrompt,
-      prompt: userPrompt,
-      temperature: 0.2,
-      abortSignal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-    })
+      const result = await generateObject({
+        model,
+        schema: LlmNegotiationOutputSchema,
+        system: systemPrompt,
+        prompt: userPrompt,
+        temperature: 0.2,
+        abortSignal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+      })
 
-    return normalizeReplyOutput({
-      decision: result.object.decision,
-      draft: result.object.draft,
-      proposedAmount: result.object.proposedAmount,
-    })
+      return normalizeReplyOutput({
+        decision: result.object.decision,
+        draft: result.object.draft,
+        proposedAmount: result.object.proposedAmount,
+      })
+    }
+
+    try {
+      return await runWithModel(config.LLM_MODEL)
+    } catch (error) {
+      if (
+        config.LLM_PROVIDER === 'google' &&
+        config.LLM_MODEL !== GOOGLE_FALLBACK_MODEL &&
+        isRetiredGoogleModelError(error)
+      ) {
+        return await runWithModel(GOOGLE_FALLBACK_MODEL)
+      }
+      throw error
+    }
   }
 }
 

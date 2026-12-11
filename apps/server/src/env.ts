@@ -28,7 +28,7 @@ const EnvSchema = z.object({
   TOKEN_ENCRYPTION_KEY: z.string().default(''),
 
   LLM_PROVIDER: z.enum(['google', 'openai']).default('google'),
-  LLM_MODEL: z.string().default('gemini-2.5-flash'),
+  LLM_MODEL: z.string().default('gemini-3.5-flash-lite'),
   LLM_API_KEY: z.string().default(''),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().default(''),
   OPENAI_API_KEY: z.string().default(''),
