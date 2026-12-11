@@ -1,0 +1,293 @@
+/* ---------------------------------------------------------------------------
+   VendeTodo · tokens de diseño
+   Fuente única de verdad para las tres superficies: Web App (`apps/web`),
+   PWA instalada (misma app) y panel de Deska (`apps/deska-panel`).
+
+   Reglas:
+   - Ningún componente escribe un color, radio, sombra o tamaño de fuente a
+     mano. Si falta un valor, se agrega acá con un rol semántico nuevo.
+   - El tema vive en `data-theme="light|dark"` sobre <html>. Sin atributo, el
+     tema es claro; nunca se usa `prefers-color-scheme` a escondidas.
+   - Los nombres describen el trabajo (`--vt-bad`), no el pigmento.
+
+   Consumo:
+     @import 'tailwindcss';
+     @import '@vendetodo/design-tokens/tokens.css';
+   Eso deja disponibles los tokens (`var(--vt-*)`) y las utilidades Tailwind
+   (`bg-paper`, `text-ink`, `bg-accent`, `shadow-panel`, …).
+--------------------------------------------------------------------------- */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --vt-paper: #f4f3ef;
+  --vt-paper-2: #e9e7e1;
+  --vt-card: #ffffff;
+  --vt-raise: #ffffff;
+  --vt-line: #e4e1d8;
+  --vt-line-strong: #cbc7ba;
+  --vt-ink: #13120e;
+  --vt-muted: #5c584f;
+  --vt-faint: #8a857a;
+  --vt-accent: #ffd43b;
+  --vt-accent-soft: #fff2bd;
+  --vt-accent-ink: #13120e;
+  --vt-good: #0b7550;
+  --vt-good-soft: #dcf2e7;
+  --vt-bad: #ad3620;
+  --vt-bad-soft: #fae4dd;
+  --vt-info: #2a55b3;
+  --vt-info-soft: #e3eafb;
+  --vt-on-solid: #ffffff;
+  --vt-ring: color-mix(in srgb, var(--vt-ink) 70%, transparent);
+  --vt-shadow: 0 1px 2px rgb(19 18 14 / 0.04), 0 8px 24px -12px rgb(19 18 14 / 0.14);
+  --vt-shadow-lift: 0 2px 4px rgb(19 18 14 / 0.05), 0 18px 36px -14px rgb(19 18 14 / 0.26);
+  --vt-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --vt-paper: #0c0d10;
+  --vt-paper-2: #1d2026;
+  --vt-card: #15171b;
+  --vt-raise: #30343d;
+  --vt-line: #272b34;
+  --vt-line-strong: #3a3f4b;
+  --vt-ink: #f5f2ea;
+  --vt-muted: #b3ad9f;
+  --vt-faint: #858175;
+  --vt-accent: #ffd84a;
+  --vt-accent-soft: #352b0c;
+  --vt-accent-ink: #14120b;
+  --vt-good: #4fdaa2;
+  --vt-good-soft: #13291f;
+  --vt-bad: #ff8a70;
+  --vt-bad-soft: #301914;
+  --vt-info: #93b6ff;
+  --vt-info-soft: #151e34;
+  --vt-on-solid: #0c0d10;
+  --vt-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -16px rgb(0 0 0 / 0.8);
+  --vt-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 38px -16px rgb(0 0 0 / 0.9);
+}
+
+/* Tokens semánticos → utilidades de Tailwind 4. */
+@theme inline {
+  --color-paper: var(--vt-paper);
+  --color-paper-2: var(--vt-paper-2);
+  --color-card: var(--vt-card);
+  --color-raise: var(--vt-raise);
+  --color-line: var(--vt-line);
+  --color-line-strong: var(--vt-line-strong);
+  --color-ink: var(--vt-ink);
+  --color-muted: var(--vt-muted);
+  --color-faint: var(--vt-faint);
+  --color-accent: var(--vt-accent);
+  --color-accent-soft: var(--vt-accent-soft);
+  --color-accent-ink: var(--vt-accent-ink);
+  --color-good: var(--vt-good);
+  --color-good-soft: var(--vt-good-soft);
+  --color-bad: var(--vt-bad);
+  --color-bad-soft: var(--vt-bad-soft);
+  --color-info: var(--vt-info);
+  --color-info-soft: var(--vt-info-soft);
+  --color-on-solid: var(--vt-on-solid);
+  --font-sans: var(--vt-sans);
+  --shadow-panel: var(--vt-shadow);
+  --shadow-lift: var(--vt-shadow-lift);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--vt-paper);
+    color: var(--vt-ink);
+    font-family: var(--vt-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* Sin monoespaciada: el código se distingue por el fondo, no por la fuente. */
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: inherit;
+  }
+
+  code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--vt-paper-2);
+    font-size: 0.92em;
+  }
+}
+
+::selection {
+  background: var(--vt-accent);
+  color: var(--vt-accent-ink);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--vt-ink) 22%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--vt-ink) 22%, transparent);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* El foco sólo se dibuja con teclado; los campos lo resuelven con `.field`. */
+:focus-visible {
+  outline: 2px solid var(--vt-ring);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* --------------------------------------------------------------------------
+   Tipografía de producto: cuatro utilidades y nada más.
+   Los tamaños sueltos (13/14/15/17/18/22/26) se usan con `text-[…]`.
+--------------------------------------------------------------------------- */
+
+.display {
+  font-weight: 650;
+  letter-spacing: -0.022em;
+}
+
+/* Cifra protagonista: grande, compacta y con números alineados. */
+.figure {
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--vt-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Movimiento: corto (≤ 240 ms) y sólo donde ayuda a entender qué cambió.
+   Las animaciones de cámara/detección viven en el panel, no acá.
+--------------------------------------------------------------------------- */
+
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.rise {
+  animation: vt-rise 0.22s ease-out both;
+}
+
+.pop {
+  animation: vt-pop 0.18s ease-out both;
+}
+
+.fade {
+  animation: vt-fade 0.18s ease-out both;
+}
+
+/* Cambio de pestaña: el contenido entra con un fundido breve. */
+.view-in {
+  animation: vt-rise 0.2s ease-out both;
+}
+
+/* Contenido que se despliega al abrir un <details>. */
+details[open] > .reveal {
+  animation: vt-rise 0.2s ease-out both;
+}
+
+@keyframes vt-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.live-dot {
+  animation: vt-pulse-dot 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
