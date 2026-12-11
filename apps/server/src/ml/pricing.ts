@@ -9,8 +9,8 @@
  * `sale_fee_details.fixed_fee` or `financing_add_on_fee`, and degrades cleanly
  * to the local table when ML is disconnected or upstream requests fail.
  */
-import { DEFAULT_ITEM_SIZE, getFeeTable, pct } from '@vendetodo/shared'
-import type { CountrySite, ItemCondition, ItemSize, MlFeeOverrides } from '@vendetodo/shared'
+import { DEFAULT_ITEM_SIZE, getFeeTable, pct } from '@solva/shared'
+import type { CountrySite, ItemCondition, ItemSize, MlFeeOverrides } from '@solva/shared'
 import type { MlFeeQuote, MlFeeQuoteInput } from '../contracts.js'
 import type { ServerStore } from '../store.js'
 import type { MlCategoryResolver } from './categories.js'

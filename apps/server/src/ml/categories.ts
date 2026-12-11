@@ -8,7 +8,7 @@
  * - Bounded beam search (top 2 roots, max depth 5, max 12 `getCategory` calls per resolution)
  *   verifies leaf status, `listing_allowed !== false`, and `used` condition support.
  */
-import type { CountrySite, ItemCondition, RoomItem } from '@vendetodo/shared'
+import type { CountrySite, ItemCondition, RoomItem } from '@solva/shared'
 import type { MlCategoryDetail, MlCategorySummary, ResolvedCategory } from '../contracts.js'
 import type { MlApiClient } from './client.js'
 import type { MlOAuth } from './oauth.js'

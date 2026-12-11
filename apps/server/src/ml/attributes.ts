@@ -11,7 +11,7 @@
  *   `EMPTY_GTIN_REASON` (`17055160` — "El producto no tiene código registrado").
  * - `read_only` and `hidden` attributes are skipped.
  */
-import type { RoomItem } from '@vendetodo/shared'
+import type { RoomItem } from '@solva/shared'
 import type { MlCategoryAttribute } from './client.js'
 
 export interface MlItemAttributePayload {
