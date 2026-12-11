@@ -13,12 +13,19 @@ import type {
   CountrySite,
   EvaluationResult,
   ItemCondition,
+  ItemReviewsResponse,
   ItemStatus,
   MlConnectionStatus,
   NegotiationPolicy,
   NegotiationTone,
+  OrderRecord,
+  OrderStatus,
   PanelEvaluationView,
   PanelSnapshot,
+  PostSaleMessage,
+  PostSaleMessageDirection,
+  PostSaleMessageStatus,
+  PostSaleThread,
   RoomItem,
 } from '@solva/shared'
 import { createDatabase } from './db.js'
@@ -633,6 +640,251 @@ export class ServerStore {
   }
 
   // ---------------------------------------------------------------------------
+  // Orders & Packs (post-sale context)
+  // ---------------------------------------------------------------------------
+
+  upsertOrder(order: OrderRecord): OrderRecord {
+    this.db
+      .prepare(
+        `INSERT INTO orders (
+           order_id, pack_id, item_id, ml_item_id, buyer_id, buyer_nickname,
+           seller_id, status, total_amount, currency, sold_at, updated_at
+         ) VALUES (
+           @orderId, @packId, @itemId, @mlItemId, @buyerId, @buyerNickname,
+           @sellerId, @status, @totalAmount, @currency, @soldAt, @updatedAt
+         )
+         ON CONFLICT(order_id) DO UPDATE SET
+           pack_id = excluded.pack_id,
+           item_id = COALESCE(excluded.item_id, orders.item_id),
+           ml_item_id = COALESCE(excluded.ml_item_id, orders.ml_item_id),
+           buyer_id = COALESCE(excluded.buyer_id, orders.buyer_id),
+           buyer_nickname = COALESCE(excluded.buyer_nickname, orders.buyer_nickname),
+           seller_id = COALESCE(excluded.seller_id, orders.seller_id),
+           status = excluded.status,
+           total_amount = excluded.total_amount,
+           currency = excluded.currency,
+           updated_at = excluded.updated_at`,
+      )
+      .run({
+        orderId: order.orderId,
+        packId: order.packId,
+        itemId: order.itemId ?? null,
+        mlItemId: order.mlItemId ?? null,
+        buyerId: order.buyerId ?? null,
+        buyerNickname: order.buyerNickname ?? null,
+        sellerId: order.sellerId ?? null,
+        status: order.status,
+        totalAmount: order.totalAmount,
+        currency: order.currency,
+        soldAt: order.soldAt,
+        updatedAt: order.updatedAt,
+      })
+    return order
+  }
+
+  findOrderById(orderId: string): OrderRecord | undefined {
+    const row = this.db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId) as
+      | RawOrderRow
+      | undefined
+    return row ? mapOrderRow(row) : undefined
+  }
+
+  findOrderByPackId(packId: string): OrderRecord | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM orders WHERE pack_id = ? ORDER BY updated_at DESC LIMIT 1')
+      .get(packId) as RawOrderRow | undefined
+    return row ? mapOrderRow(row) : undefined
+  }
+
+  listOrders(filter?: { itemId?: string; packId?: string }): OrderRecord[] {
+    if (filter?.packId && filter?.itemId) {
+      const rows = this.db
+        .prepare('SELECT * FROM orders WHERE pack_id = ? AND item_id = ? ORDER BY sold_at DESC')
+        .all(filter.packId, filter.itemId) as RawOrderRow[]
+      return rows.map(mapOrderRow)
+    }
+    if (filter?.packId) {
+      const rows = this.db
+        .prepare('SELECT * FROM orders WHERE pack_id = ? ORDER BY sold_at DESC')
+        .all(filter.packId) as RawOrderRow[]
+      return rows.map(mapOrderRow)
+    }
+    if (filter?.itemId) {
+      const rows = this.db
+        .prepare('SELECT * FROM orders WHERE item_id = ? ORDER BY sold_at DESC')
+        .all(filter.itemId) as RawOrderRow[]
+      return rows.map(mapOrderRow)
+    }
+    const rows = this.db.prepare('SELECT * FROM orders ORDER BY sold_at DESC').all() as RawOrderRow[]
+    return rows.map(mapOrderRow)
+  }
+
+  // ---------------------------------------------------------------------------
+  // Post-sale messages & threads
+  // ---------------------------------------------------------------------------
+
+  upsertPostSaleMessage(message: PostSaleMessage): PostSaleMessage {
+    this.db
+      .prepare(
+        `INSERT INTO post_sale_messages (
+           id, pack_id, order_id, item_id, ml_item_id, ml_message_id,
+           from_user_id, to_user_id, direction, text, status, block_reasons,
+           created_at, read_at
+         ) VALUES (
+           @id, @packId, @orderId, @itemId, @mlItemId, @mlMessageId,
+           @fromUserId, @toUserId, @direction, @text, @status, @blockReasons,
+           @createdAt, @readAt
+         )
+         ON CONFLICT(id) DO UPDATE SET
+           order_id = COALESCE(excluded.order_id, post_sale_messages.order_id),
+           item_id = COALESCE(excluded.item_id, post_sale_messages.item_id),
+           ml_item_id = COALESCE(excluded.ml_item_id, post_sale_messages.ml_item_id),
+           ml_message_id = COALESCE(excluded.ml_message_id, post_sale_messages.ml_message_id),
+           text = excluded.text,
+           status = excluded.status,
+           block_reasons = excluded.block_reasons,
+           read_at = COALESCE(excluded.read_at, post_sale_messages.read_at)`,
+      )
+      .run({
+        id: message.id,
+        packId: message.packId,
+        orderId: message.orderId ?? null,
+        itemId: message.itemId ?? null,
+        mlItemId: message.mlItemId ?? null,
+        mlMessageId: message.mlMessageId ?? null,
+        fromUserId: message.fromUserId,
+        toUserId: message.toUserId,
+        direction: message.direction,
+        text: message.text,
+        status: message.status,
+        blockReasons: JSON.stringify(message.blockReasons ?? []),
+        createdAt: message.createdAt,
+        readAt: message.readAt ?? null,
+      })
+    return message
+  }
+
+  findPostSaleMessageByMlId(mlMessageId: string): PostSaleMessage | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM post_sale_messages WHERE ml_message_id = ?')
+      .get(mlMessageId) as RawPostSaleMessageRow | undefined
+    return row ? mapPostSaleMessageRow(row) : undefined
+  }
+
+  listPostSaleMessages(filter?: {
+    packId?: string
+    itemId?: string
+    limit?: number
+  }): PostSaleMessage[] {
+    const limit = filter?.limit ?? 200
+    if (filter?.packId && filter?.itemId) {
+      const rows = this.db
+        .prepare(
+          'SELECT * FROM post_sale_messages WHERE pack_id = ? AND item_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?',
+        )
+        .all(filter.packId, filter.itemId, limit) as RawPostSaleMessageRow[]
+      return rows.map(mapPostSaleMessageRow)
+    }
+    if (filter?.packId) {
+      const rows = this.db
+        .prepare(
+          'SELECT * FROM post_sale_messages WHERE pack_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?',
+        )
+        .all(filter.packId, limit) as RawPostSaleMessageRow[]
+      return rows.map(mapPostSaleMessageRow)
+    }
+    if (filter?.itemId) {
+      const rows = this.db
+        .prepare(
+          'SELECT * FROM post_sale_messages WHERE item_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?',
+        )
+        .all(filter.itemId, limit) as RawPostSaleMessageRow[]
+      return rows.map(mapPostSaleMessageRow)
+    }
+    const rows = this.db
+      .prepare('SELECT * FROM post_sale_messages ORDER BY created_at ASC, rowid ASC LIMIT ?')
+      .all(limit) as RawPostSaleMessageRow[]
+    return rows.map(mapPostSaleMessageRow)
+  }
+
+  listPostSaleThreads(filter?: { packId?: string; itemId?: string }): PostSaleThread[] {
+    const messages = this.listPostSaleMessages({
+      ...(filter?.packId ? { packId: filter.packId } : {}),
+      ...(filter?.itemId ? { itemId: filter.itemId } : {}),
+      limit: 500,
+    })
+    const orders = this.listOrders(filter)
+
+    const packIds = new Set<string>()
+    for (const msg of messages) packIds.add(msg.packId)
+    for (const order of orders) packIds.add(order.packId)
+
+    const threads: PostSaleThread[] = []
+    for (const packId of packIds) {
+      const packMsgs = messages.filter((m) => m.packId === packId)
+      const order = orders.find((o) => o.packId === packId) ?? this.findOrderByPackId(packId)
+      const firstInbound = packMsgs.find((m) => m.direction === 'inbound')
+      const firstOutbound = packMsgs.find((m) => m.direction === 'outbound')
+      const lastMsg = packMsgs[packMsgs.length - 1]
+      const buyerId = order?.buyerId ?? firstInbound?.fromUserId ?? firstOutbound?.toUserId
+      const sellerId = order?.sellerId ?? firstOutbound?.fromUserId ?? firstInbound?.toUserId
+      const unreadCount = packMsgs.filter((m) => m.direction === 'inbound' && !m.readAt).length
+
+      threads.push({
+        packId,
+        ...(order?.orderId ?? packMsgs[0]?.orderId
+          ? { orderId: order?.orderId ?? packMsgs[0]?.orderId }
+          : {}),
+        ...(order?.itemId ?? packMsgs[0]?.itemId
+          ? { itemId: order?.itemId ?? packMsgs[0]?.itemId }
+          : {}),
+        ...(order?.mlItemId ?? packMsgs[0]?.mlItemId
+          ? { mlItemId: order?.mlItemId ?? packMsgs[0]?.mlItemId }
+          : {}),
+        ...(buyerId ? { buyerId } : {}),
+        ...(order?.buyerNickname ? { buyerNickname: order.buyerNickname } : {}),
+        ...(sellerId ? { sellerId } : {}),
+        unreadCount,
+        ...(lastMsg ? { lastMessageAt: lastMsg.createdAt } : {}),
+        messages: packMsgs,
+      })
+    }
+
+    threads.sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))
+    return threads
+  }
+
+  // ---------------------------------------------------------------------------
+  // Product reviews cache (read-only)
+  // ---------------------------------------------------------------------------
+
+  saveItemReviewsCache(reviews: ItemReviewsResponse): ItemReviewsResponse {
+    this.db
+      .prepare(
+        `INSERT INTO item_reviews_cache (item_id, ml_item_id, payload_json, fetched_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(item_id) DO UPDATE SET
+           ml_item_id = excluded.ml_item_id,
+           payload_json = excluded.payload_json,
+           fetched_at = excluded.fetched_at`,
+      )
+      .run(reviews.itemId, reviews.mlItemId, JSON.stringify(reviews), reviews.fetchedAt)
+    return reviews
+  }
+
+  getItemReviewsCache(itemId: string): ItemReviewsResponse | undefined {
+    const row = this.db
+      .prepare('SELECT payload_json FROM item_reviews_cache WHERE item_id = ?')
+      .get(itemId) as { payload_json: string } | undefined
+    if (!row) return undefined
+    try {
+      return JSON.parse(row.payload_json) as ItemReviewsResponse
+    } catch {
+      return undefined
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Snapshot for panel (`GET /api/state`)
   // ---------------------------------------------------------------------------
 
@@ -826,4 +1078,79 @@ interface RawMlConnectionRow {
   scopes: string
   last_sync_at: string | null
   updated_at: string
+}
+
+interface RawOrderRow {
+  order_id: string
+  pack_id: string
+  item_id: string | null
+  ml_item_id: string | null
+  buyer_id: string | null
+  buyer_nickname: string | null
+  seller_id: string | null
+  status: string
+  total_amount: number
+  currency: string
+  sold_at: string
+  updated_at: string
+}
+
+function mapOrderRow(row: RawOrderRow): OrderRecord {
+  return {
+    orderId: row.order_id,
+    packId: row.pack_id,
+    ...(row.item_id ? { itemId: row.item_id } : {}),
+    ...(row.ml_item_id ? { mlItemId: row.ml_item_id } : {}),
+    ...(row.buyer_id ? { buyerId: row.buyer_id } : {}),
+    ...(row.buyer_nickname ? { buyerNickname: row.buyer_nickname } : {}),
+    ...(row.seller_id ? { sellerId: row.seller_id } : {}),
+    status: row.status as OrderStatus,
+    totalAmount: row.total_amount,
+    currency: row.currency as OrderRecord['currency'],
+    soldAt: row.sold_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+interface RawPostSaleMessageRow {
+  id: string
+  pack_id: string
+  order_id: string | null
+  item_id: string | null
+  ml_item_id: string | null
+  ml_message_id: string | null
+  from_user_id: string
+  to_user_id: string
+  direction: string
+  text: string
+  status: string
+  block_reasons: string
+  created_at: string
+  read_at: string | null
+}
+
+function mapPostSaleMessageRow(row: RawPostSaleMessageRow): PostSaleMessage {
+  let blockReasons: BlockReason[] = []
+  try {
+    const parsed = JSON.parse(row.block_reasons) as unknown
+    if (Array.isArray(parsed)) blockReasons = parsed as BlockReason[]
+  } catch {
+    blockReasons = []
+  }
+  return {
+    id: row.id,
+    packId: row.pack_id,
+    ...(row.order_id ? { orderId: row.order_id } : {}),
+    ...(row.item_id ? { itemId: row.item_id } : {}),
+    ...(row.ml_item_id ? { mlItemId: row.ml_item_id } : {}),
+    ...(row.ml_message_id ? { mlMessageId: row.ml_message_id } : {}),
+    fromUserId: row.from_user_id,
+    toUserId: row.to_user_id,
+    direction: row.direction as PostSaleMessageDirection,
+    text: row.text,
+    status: row.status as PostSaleMessageStatus,
+    blockReasons,
+    createdAt: row.created_at,
+    ...(row.read_at ? { readAt: row.read_at } : {}),
+  }
 }

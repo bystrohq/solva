@@ -9,7 +9,13 @@
  * un reconnect no pierde nada (los eventos son "mejor esfuerzo", el snapshot es
  * la verdad).
  */
-import type { BuyerQuestion, Currency, MlConnectionStatus, RoomItem } from './schemas.js'
+import type {
+  BuyerQuestion,
+  Currency,
+  MlConnectionStatus,
+  PostSaleMessage,
+  RoomItem,
+} from './schemas.js'
 
 export interface EventPayloads {
   /** Handshake. Primer evento del stream. */
@@ -32,6 +38,10 @@ export interface EventPayloads {
   }
   /** Cambió el estado de la conexión OAuth con Mercado Libre. */
   'ml:status': { status: MlConnectionStatus }
+  /** Llegó un mensaje post-venta del comprador. */
+  'message:received': { message: PostSaleMessage }
+  /** Se envió (o se bloqueó) una respuesta post-venta del vendedor. */
+  'message:sent': { message: PostSaleMessage }
   /** Keep-alive. El cliente lo ignora. */
   ping: { t: number }
 }
@@ -56,6 +66,8 @@ export const SSE_EVENT_NAMES: readonly SseEventName[] = [
   'question:answered',
   'item:sold',
   'ml:status',
+  'message:received',
+  'message:sent',
   'ping',
 ] as const
 

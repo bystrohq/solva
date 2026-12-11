@@ -21,6 +21,8 @@ const EnvSchema = z.object({
   ML_REDIRECT_URI: z.string().default('https://app-solva.vercel.app/callback.html'),
   ML_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(8000),
   ML_ORDERS_POLL_INTERVAL_MS: z.coerce.number().int().min(5000).max(600_000).default(30_000),
+  ML_MESSAGES_POLL_INTERVAL_MS: z.coerce.number().int().min(3000).max(300_000).default(15_000),
+  ML_REVIEWS_CACHE_TTL_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
 
   /** 32 bytes in base64 or hex. Empty disables OAuth persistence (demo mode). */
   TOKEN_ENCRYPTION_KEY: z.string().default(''),

@@ -7,12 +7,14 @@
  *  2. Hard `floorPrice` enforcement (immune to buyer prompt injection)
  *  3. Confidential floor-price, system-prompt/secret, and `policy.blockedTerms` leak blocking
  */
-import { detectContactLeaks } from '@solva/shared'
+import { POST_SALE_MAX_LENGTH, detectContactLeaks } from '@solva/shared'
 import type { BlockReason } from '@solva/shared'
 import type {
   AnswerGuardrailInput,
   AnswerGuardrailResult,
   GuardrailViolationKind,
+  PostSaleGuardrailInput,
+  PostSaleGuardrailResult,
 } from '../contracts.js'
 
 const ZERO_WIDTH_RE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g
@@ -417,6 +419,36 @@ export function validateAnswerGuardrails(input: AnswerGuardrailInput): AnswerGua
   return {
     allowed: violationList.length === 0,
     contactLeaks,
+    violations: violationList,
+    reasons,
+  }
+}
+
+/**
+ * Deterministic guardrails for Mercado Libre post-sale messaging.
+ * Runs contact-leak anti-ban, floor/prompt/blocked-term checks, and enforces
+ * ML's 350-character post-sale text limit without false-positiving on shipping amounts.
+ */
+export function validatePostSaleMessageGuardrails(
+  input: PostSaleGuardrailInput,
+): PostSaleGuardrailResult {
+  const maxLength = input.maxLength ?? POST_SALE_MAX_LENGTH
+  const base = validateAnswerGuardrails({
+    answer: input.text,
+    policy: input.policy ? { ...input.policy, floorPrice: 0 } : null,
+  })
+  const violations = new Set<GuardrailViolationKind>(base.violations)
+  const reasons = [...base.reasons]
+
+  if (input.text.trim().length > maxLength) {
+    violations.add('message_too_long')
+    reasons.push(`El mensaje post-venta supera el límite de ${maxLength} caracteres de Mercado Libre.`)
+  }
+
+  const violationList = Array.from(violations)
+  return {
+    allowed: violationList.length === 0,
+    contactLeaks: base.contactLeaks,
     violations: violationList,
     reasons,
   }

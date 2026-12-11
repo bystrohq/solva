@@ -128,6 +128,7 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     poller,
     MlHttpError,
 
+    isConnected: () => oauth.isConnected(),
     buildAuthorizationUrl: () => oauth.buildAuthorizationUrl(),
     handleOAuthCallback: (code, state) => oauth.handleOAuthCallback(code, state),
     publishItem: (itemId, input) => publisher.publishItem(itemId, input),
@@ -136,6 +137,15 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     answerMlQuestion: (mlQuestionId, text) => client.postAnswer(mlQuestionId, text),
     handleWebhook: (payload) => webhook.handleWebhook(payload),
     pollQuestionsOnce: () => poller.pollQuestionsOnce(),
+    pollOrdersOnce: () => poller.pollOrdersOnce(),
+    pollMessagesOnce: async () => 0,
+    fetchPackMessages: async (packId) => ({ packId, unreadCount: 0, messages: [] }),
+    sendPackMessage: async () => {
+      throw new MlHttpError(500, 'not_implemented', 'Mensajería post-venta en implementación.')
+    },
+    getItemReviews: async () => {
+      throw new MlHttpError(500, 'not_implemented', 'Lectura de reseñas en implementación.')
+    },
     startPolling: () => poller.start(),
     stopPolling: () => poller.stop(),
     getRealFeeQuote: (input: MlFeeQuoteInput) => pricing.getRealFeeQuote(input),

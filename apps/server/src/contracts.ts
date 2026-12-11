@@ -9,9 +9,12 @@ import type {
   CountrySite,
   EvaluationResult,
   ItemCondition,
+  ItemReviewsResponse,
   ItemSize,
   MlFeeOverrides,
   NegotiationPolicy,
+  PostSaleMessage,
+  PostSaleThread,
   RoomItem,
   RoomScanResult,
 } from '@solva/shared'
@@ -28,6 +31,7 @@ export type GuardrailViolationKind =
   | 'floor_price_leak'
   | 'system_prompt_leak'
   | 'blocked_term'
+  | 'message_too_long'
 
 export interface AnswerGuardrailInput {
   answer: string
@@ -37,6 +41,19 @@ export interface AnswerGuardrailInput {
 }
 
 export interface AnswerGuardrailResult {
+  allowed: boolean
+  contactLeaks: BlockReason[]
+  violations: GuardrailViolationKind[]
+  reasons: string[]
+}
+
+export interface PostSaleGuardrailInput {
+  text: string
+  policy?: NegotiationPolicy | null
+  maxLength?: number
+}
+
+export interface PostSaleGuardrailResult {
   allowed: boolean
   contactLeaks: BlockReason[]
   violations: GuardrailViolationKind[]
@@ -73,6 +90,8 @@ export interface NegotiationDraftResult {
   decision: 'accept' | 'counter' | 'decline' | 'answer'
   shouldAutoSend: boolean
   blockedReasons: GuardrailViolationKind[]
+  source?: 'llm' | 'deterministic_fallback' | 'deterministic'
+  fallbackReason?: string
 }
 
 export interface ScanRoomService {
@@ -196,6 +215,7 @@ export interface MlOAuthCallbackResult {
 }
 
 export interface MlIntegrationService {
+  isConnected(): boolean
   buildAuthorizationUrl(): { url: string; state: string }
   handleOAuthCallback(code: string, state: string): Promise<MlOAuthCallbackResult>
   publishItem(itemId: string, input: PublishItemRequest): Promise<RoomItem>
@@ -204,6 +224,18 @@ export interface MlIntegrationService {
   answerMlQuestion(mlQuestionId: string, text: string): Promise<void>
   handleWebhook(payload: MlWebhookPayload): Promise<{ accepted: boolean; duplicate: boolean }>
   pollQuestionsOnce(): Promise<number>
+  pollOrdersOnce(): Promise<number>
+  pollMessagesOnce(): Promise<number>
+  fetchPackMessages(packId: string): Promise<PostSaleThread>
+  sendPackMessage(
+    packId: string,
+    text: string,
+    options?: { toUserId?: string },
+  ): Promise<PostSaleMessage>
+  getItemReviews(
+    itemId: string,
+    options?: { refresh?: boolean },
+  ): Promise<ItemReviewsResponse>
   startPolling(): void
   stopPolling(): void
   getRealFeeQuote?(input: MlFeeQuoteInput): Promise<MlFeeQuote>
