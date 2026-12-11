@@ -60,7 +60,7 @@ function storeStub(): CloudStore {
 }
 
 describe('errores de Mercado Libre', () => {
-  it('un 403 de políticas se explica como falta de certificación', async () => {
+  it('un 403 de políticas se explica como falta de permisos funcionales', async () => {
     const app = createCloudApp({
       config: parseEnv({ NODE_ENV: 'test' }),
       authResolver: async () => auth,
