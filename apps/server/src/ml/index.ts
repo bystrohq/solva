@@ -32,6 +32,31 @@ import { MlReviewsService } from './reviews.js'
 import { MlWebhookHandler, extractResourceId, ingestMlOrder, ingestMlQuestion } from './webhook.js'
 import type { OnNewQuestionHook } from './webhook.js'
 
+/**
+ * Demo-only fallback for apps whose `/pictures/items/upload` is blocked by ML PolicyAgent:
+ * uploads the optimized JPEG to catbox.moe and returns its public HTTPS URL. Disabled
+ * unless `DEMO_IMAGE_HOST=catbox`.
+ */
+function createCatboxUploader(fetchFn: FetchLike): (buffer: Buffer) => Promise<string | null> {
+  return async (buffer) => {
+    try {
+      const form = new FormData()
+      form.append('reqtype', 'fileupload')
+      form.append(
+        'fileToUpload',
+        new Blob([new Uint8Array(buffer)], { type: 'image/jpeg' }),
+        'solva-crop.jpg',
+      )
+      const res = await fetchFn('https://catbox.moe/user/api.php', { method: 'POST', body: form })
+      if (!res.ok) return null
+      const url = (await res.text()).trim()
+      return /^https:\/\/\S+$/i.test(url) ? url : null
+    } catch {
+      return null
+    }
+  }
+}
+
 export interface MlServiceDeps {
   store: ServerStore
   config?: Pick<
@@ -44,13 +69,15 @@ export interface MlServiceDeps {
     | 'ML_ORDERS_POLL_INTERVAL_MS'
     | 'TOKEN_ENCRYPTION_KEY'
   > &
-    Partial<Pick<Env, 'ML_MESSAGES_POLL_INTERVAL_MS' | 'ML_REVIEWS_CACHE_TTL_MS'>>
+    Partial<Pick<Env, 'ML_MESSAGES_POLL_INTERVAL_MS' | 'ML_REVIEWS_CACHE_TTL_MS' | 'DEMO_IMAGE_HOST'>>
   fetchFn?: FetchLike
   timeoutMs?: number
   maxRetries?: number
   baseRetryDelayMs?: number
   resolveLocalImage?: ResolveLocalImage
   onNewQuestion?: OnNewQuestionHook
+  /** Demo-only fallback: upload an optimized crop to a public host when ML blocks pictures. */
+  uploadPublicImage?: (buffer: Buffer) => Promise<string | null>
   now?: () => number
 }
 
@@ -107,6 +134,11 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     resolveCategoryId: (item, siteId, explicitCategoryId) =>
       categoryResolver.resolveCategory(item, siteId, explicitCategoryId),
     getRealFeeQuote: (input) => pricing.getRealFeeQuote(input),
+    ...(deps.uploadPublicImage
+      ? { uploadPublicImage: deps.uploadPublicImage }
+      : config.DEMO_IMAGE_HOST === 'catbox'
+        ? { uploadPublicImage: createCatboxUploader(deps.fetchFn ?? fetch) }
+        : {}),
   })
 
   const postSale = new MlPostSaleService({
