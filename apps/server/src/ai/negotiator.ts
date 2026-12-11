@@ -3,8 +3,6 @@
  * fallback, anti-ban contact-leak prevention, and strict floor-price enforcement.
  */
 import { generateObject } from 'ai'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { createOpenAI } from '@ai-sdk/openai'
 import { z } from 'zod'
 import {
   currencyForSite,
@@ -29,6 +27,7 @@ import type {
 import { getEffectiveLlmApiKey } from '../env.js'
 import type { Env } from '../env.js'
 import { sanitizeForLog } from '../security/cors.js'
+import { createChatModel, withRetiredModelFallback } from './google-model.js'
 
 export interface ReplyGeneratorInput {
   item: RoomItem
@@ -488,29 +487,14 @@ function evaluateBaselineGuardrails(input: {
   return [...violations]
 }
 
-const GOOGLE_FALLBACK_MODEL = 'gemini-3.5-flash-lite'
-
-function isRetiredGoogleModelError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  const err = error as { statusCode?: number; message?: string; responseBody?: string }
-  if (err.statusCode === 404) return true
-  const msg = `${err.message ?? ''} ${err.responseBody ?? ''}`.toLowerCase()
-  return msg.includes('no longer available') || msg.includes('not found for api version')
-}
-
 function createDefaultReplyGenerator(config: Env): ReplyGeneratorFn | null {
   const apiKey = getEffectiveLlmApiKey(config)
   if (!apiKey) return null
 
-  return async ({ systemPrompt, userPrompt }) => {
-    const runWithModel = async (modelName: string) => {
-      const model =
-        config.LLM_PROVIDER === 'openai'
-          ? createOpenAI({ apiKey })(modelName)
-          : createGoogleGenerativeAI({ apiKey })(modelName)
-
+  return async ({ systemPrompt, userPrompt }) =>
+    withRetiredModelFallback(config, async (modelName) => {
       const result = await generateObject({
-        model,
+        model: createChatModel(config, apiKey, modelName),
         schema: LlmNegotiationOutputSchema,
         system: systemPrompt,
         prompt: userPrompt,
@@ -523,21 +507,7 @@ function createDefaultReplyGenerator(config: Env): ReplyGeneratorFn | null {
         draft: result.object.draft,
         proposedAmount: result.object.proposedAmount,
       })
-    }
-
-    try {
-      return await runWithModel(config.LLM_MODEL)
-    } catch (error) {
-      if (
-        config.LLM_PROVIDER === 'google' &&
-        config.LLM_MODEL !== GOOGLE_FALLBACK_MODEL &&
-        isRetiredGoogleModelError(error)
-      ) {
-        return await runWithModel(GOOGLE_FALLBACK_MODEL)
-      }
-      throw error
-    }
-  }
+    })
 }
 
 export interface NegotiationServiceDeps {

@@ -14,7 +14,10 @@ import { subscribe } from '../src/lib/bus.js'
 import { ServerStore } from '../src/store.js'
 import {
   AiHttpError,
+  buildBroadComparableQuery,
   buildFbWaKit,
+  buildFallbackComparableQuery,
+  buildUsedComparableQuery,
   createNegotiationService,
   createValuationService,
   createVisionService,
@@ -24,10 +27,12 @@ import {
   filterPriceOutliers,
   LlmNegotiationOutputSchema,
   MAX_IMAGE_BYTES,
+  normalizeDetectedBoundingBox,
   readCropFile,
   recommendChannel,
   searchUsedComparables,
 } from '../src/ai/index.js'
+import { withRetiredModelFallback } from '../src/ai/google-model.js'
 
 async function makeSyntheticRoomPng(width = 800, height = 600): Promise<Buffer> {
   return sharp({
@@ -266,6 +271,39 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
         }),
       ).rejects.toMatchObject({ status: 422, code: 'vision_failed' })
     })
+
+    it('normalizes 0–100 and 0–1000 model coordinates into 0–1 fractions', () => {
+      expect(
+        normalizeDetectedBoundingBox({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }),
+      ).toMatchObject({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
+      expect(
+        normalizeDetectedBoundingBox({ x: 10, y: 20, w: 30, h: 40 }),
+      ).toMatchObject({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
+      expect(
+        normalizeDetectedBoundingBox({ x: 100, y: 200, w: 300, h: 400 }),
+      ).toMatchObject({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
+
+      const clamped = normalizeDetectedBoundingBox({ x: 1000, y: 950, w: 200, h: 100 })
+      expect(clamped.x + clamped.w).toBeLessThanOrEqual(1)
+      expect(clamped.y + clamped.h).toBeLessThanOrEqual(1)
+
+      const pixelBox = normalizeDetectedBoundingBox(
+        { x: 100, y: 200, w: 300, h: 400 },
+        1200,
+        801,
+      )
+      expect(pixelBox.x).toBeCloseTo(100 / 1200, 3)
+      expect(pixelBox.y).toBeCloseTo(200 / 801, 3)
+      expect(pixelBox.w).toBeCloseTo(300 / 1200, 3)
+      expect(pixelBox.h).toBeCloseTo(400 / 801, 3)
+
+      const fractionalWithDims = normalizeDetectedBoundingBox(
+        { x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+        1200,
+        801,
+      )
+      expect(fractionalWithDims).toMatchObject({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
+    })
   })
 
   // ---------------------------------------------------------------------------
@@ -377,6 +415,169 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       expect(serpComps[0]!.currency).toBe('MXN')
       expect(serpComps[0]!.price).toBe(2450.5)
       expect(serpComps[1]!.price).toBe(2200)
+    })
+
+    it('broadens the query without quotes when the exact search yields under 3 comparables', async () => {
+      const queries: string[] = []
+
+      const comps = await searchUsedComparables(
+        { name: 'Sillón 3 cuerpos', brand: 'Renzo', site: 'MLA' },
+        {
+          provider: 'tavily',
+          apiKey: 'tvly-test-key',
+          fetchFn: (async (_url, init) => {
+            const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string }
+            queries.push(body.query ?? '')
+            const results =
+              queries.length === 1
+                ? [
+                    {
+                      title: 'Sillón usado $ 250.000',
+                      url: 'https://articulo.mercadolibre.com.ar/MLA-1',
+                    },
+                  ]
+                : [
+                    {
+                      title: 'Sillón usado $ 240.000',
+                      url: 'https://articulo.mercadolibre.com.ar/MLA-2',
+                    },
+                    {
+                      title: 'Sillón Renzo $ 260.000',
+                      url: 'https://articulo.mercadolibre.com.ar/MLA-3',
+                    },
+                  ]
+            return new Response(JSON.stringify({ results }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            })
+          }) as typeof fetch,
+        },
+      )
+
+      expect(queries).toHaveLength(2)
+      expect(queries[0]).toBe('site:mercadolibre.com.ar "Sillón 3 cuerpos Renzo" usado')
+      expect(queries[1]).toBe('site:mercadolibre.com.ar Sillón 3 cuerpos Renzo usado')
+      expect(comps.map((c) => c.price).sort((a, b) => a - b)).toEqual([240000, 250000, 260000])
+    })
+
+    it('skips the broadening pass when the exact search already has 3+ comparables', async () => {
+      const queries: string[] = []
+      await searchUsedComparables(
+        { name: 'Cafetera Nespresso Essenza', site: 'MLA' },
+        {
+          provider: 'tavily',
+          apiKey: 'tvly-test-key',
+          fetchFn: (async (_url, init) => {
+            const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string }
+            queries.push(body.query ?? '')
+            return new Response(
+              JSON.stringify({
+                results: [
+                  { title: 'Cafetera usada $ 180.000', url: 'https://ml.com/1' },
+                  { title: 'Cafetera usada $ 190.000', url: 'https://ml.com/2' },
+                  { title: 'Cafetera usada $ 200.000', url: 'https://ml.com/3' },
+                ],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }) as typeof fetch,
+        },
+      )
+
+      expect(queries).toHaveLength(1)
+      expect(queries[0]).toContain('"Cafetera Nespresso Essenza"')
+      expect(buildFallbackComparableQuery({ name: 'Cafetera Nespresso Essenza', site: 'MLA' })).toBe(
+        'site:mercadolibre.com.ar Cafetera Nespresso Essenza usado',
+      )
+      expect(buildUsedComparableQuery({ name: 'Cafetera Nespresso Essenza', site: 'MLA' })).toBe(
+        'site:mercadolibre.com.ar "Cafetera Nespresso Essenza" usado',
+      )
+    })
+
+    it('drops the condition term as a last-resort pass when broad quotes still return under 3', async () => {
+      const queries: string[] = []
+      const comps = await searchUsedComparables(
+        { name: 'Lámpara de pie dorada', site: 'MLA' },
+        {
+          provider: 'tavily',
+          apiKey: 'tvly-test-key',
+          fetchFn: (async (_url, init) => {
+            const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string }
+            queries.push(body.query ?? '')
+            const prices = [120000, 130000, 140000]
+            const price = prices[queries.length - 1] ?? 100000
+            return new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    title: `Lámpara de pie usada $ ${price.toLocaleString('es-AR')}`,
+                    url: `https://articulo.mercadolibre.com.ar/MLA-${queries.length}`,
+                  },
+                ],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }) as typeof fetch,
+        },
+      )
+
+      expect(queries).toHaveLength(3)
+      expect(queries[0]).toContain('"Lámpara de pie dorada" usado')
+      expect(queries[1]).toBe('site:mercadolibre.com.ar Lámpara de pie dorada usado')
+      expect(queries[2]).toBe('site:mercadolibre.com.ar Lámpara de pie dorada')
+      expect(buildBroadComparableQuery({ name: 'Lámpara de pie dorada', site: 'MLA' })).toBe(
+        'site:mercadolibre.com.ar Lámpara de pie dorada',
+      )
+      expect(comps.map((c) => c.price)).toEqual([120000, 130000, 140000])
+    })
+  })
+
+  // ---------------------------------------------------------------------------
+  // Gemini retired-model fallback
+  // ---------------------------------------------------------------------------
+
+  describe('withRetiredModelFallback', () => {
+    const googleConfig = (model: string): Env =>
+      makeTestConfig(tempDir, {
+        LLM_PROVIDER: 'google',
+        LLM_MODEL: model,
+        LLM_API_KEY: 'test-key',
+      })
+
+    it('retries once with gemini-3.5-flash-lite when Google reports the model as retired', async () => {
+      const models: string[] = []
+      const result = await withRetiredModelFallback(googleConfig('gemini-2.5-flash'), async (model) => {
+        models.push(model)
+        if (model === 'gemini-2.5-flash') {
+          throw Object.assign(new Error('model no longer available'), { statusCode: 404 })
+        }
+        return 'ok'
+      })
+
+      expect(result).toBe('ok')
+      expect(models).toEqual(['gemini-2.5-flash', 'gemini-3.5-flash-lite'])
+    })
+
+    it('does not swap models for non-Google providers or other errors', async () => {
+      const models: string[] = []
+      const failing = async (model: string): Promise<string> => {
+        models.push(model)
+        throw Object.assign(new Error('quota exceeded'), { statusCode: 429 })
+      }
+
+      await expect(withRetiredModelFallback(googleConfig('gemini-2.5-flash'), failing)).rejects.toThrow(
+        'quota exceeded',
+      )
+      expect(models).toEqual(['gemini-2.5-flash'])
+
+      models.length = 0
+      await expect(
+        withRetiredModelFallback(
+          makeTestConfig(tempDir, { LLM_PROVIDER: 'openai', LLM_MODEL: 'gpt-4o-mini' }),
+          failing,
+        ),
+      ).rejects.toThrow('quota exceeded')
+      expect(models).toEqual(['gpt-4o-mini'])
     })
   })
 
