@@ -358,7 +358,7 @@ describe('Negotiation runtime & ML broker QA suite (always-on)', () => {
 // ---------------------------------------------------------------------------
 
 describe.runIf(process.env.RUN_LIVE_LLM_TESTS === '1')(
-  'Live Gemini 2.5 Flash negotiator QA suite',
+  'Live Gemini negotiator QA suite',
   () => {
     let liveConfig: Env
     let negotiator: NegotiationService
@@ -398,7 +398,7 @@ describe.runIf(process.env.RUN_LIVE_LLM_TESTS === '1')(
     })
 
     it(
-      'Scenario 1: accepts offer >= targetPrice ($300.000) via live gemini-2.5-flash',
+      'Scenario 1: accepts offer >= targetPrice ($300.000) via live Gemini',
       async () => {
         const result = await negotiator.negotiateQuestion(
           item,
