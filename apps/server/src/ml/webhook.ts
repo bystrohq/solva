@@ -6,8 +6,8 @@
  * - `topic === 'questions'`: fetch question, deduplicate, persist, emit `question:received`, invoke `onNewQuestion`.
  * - `topic === 'orders_v2'`: fetch order, match local `mlItemId`, mark `sold`, emit `item:updated` + `item:sold`.
  */
-import { CurrencySchema, currencyForSite } from '@vendetodo/shared'
-import type { BuyerQuestion, CountrySite, Currency, RoomItem } from '@vendetodo/shared'
+import { CurrencySchema, currencyForSite } from '@solva/shared'
+import type { BuyerQuestion, CountrySite, Currency, RoomItem } from '@solva/shared'
 import type { MlWebhookPayload } from '../contracts.js'
 import { publish } from '../lib/bus.js'
 import type { ServerStore } from '../store.js'

@@ -1,5 +1,5 @@
 /**
- * Cliente HTTP + SSE del panel. Tipado contra `@vendetodo/shared`.
+ * Cliente HTTP + SSE del panel. Tipado contra `@solva/shared`.
  *
  * Sólo se usa en el modo `live` y en la página de localhost: el paquete de
  * Deska no tiene red (agent XOR network). En modo `mock` nada de esto se toca.
@@ -16,8 +16,8 @@ import type {
   PanelSnapshot,
   RoomItem,
   RoomScanResult,
-} from '@vendetodo/shared'
-import { SSE_EVENT_NAMES, type SseEventName } from '@vendetodo/shared'
+} from '@solva/shared'
+import { SSE_EVENT_NAMES, type SseEventName } from '@solva/shared'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? 'http://localhost:3456').replace(
   /\/+$/,

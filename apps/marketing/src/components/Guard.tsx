@@ -1,6 +1,6 @@
 import { AlertCircle, Check, ShieldCheck } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
-import type { detectContactLeaks } from '@vendetodo/shared/contact'
+import type { detectContactLeaks } from '@solva/shared/contact'
 import { cx } from '../lib/cx'
 import { DEMO_QUESTION, HERO_OBJECT } from '../lib/demo'
 import { Button } from './ui'
@@ -20,7 +20,7 @@ function useDetector(): Detector | null {
     if (!section) return
     let cancelled = false
     const load = () =>
-      import('@vendetodo/shared/contact').then((module) => {
+      import('@solva/shared/contact').then((module) => {
         if (!cancelled) setDetector(() => module.detectContactLeaks)
       })
     const observer = new IntersectionObserver(

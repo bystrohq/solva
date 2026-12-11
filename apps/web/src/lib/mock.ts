@@ -20,7 +20,7 @@ import {
   type PanelEvaluationView,
   type PanelSnapshot,
   type RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import {
   DEMO_SELLER,
   ITEM_TEMPLATES,

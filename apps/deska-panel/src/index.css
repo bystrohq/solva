@@ -1,10 +1,10 @@
 @import 'tailwindcss';
-@import '@vendetodo/design-tokens/tokens.css';
+@import '@solva/design-tokens/tokens.css';
 
 /* ---------------------------------------------------------------------------
    Panel de Deska.
    Los tokens, la tipografía base, el foco y el movimiento vienen de
-   `@vendetodo/design-tokens` (paquete compartido con `apps/web`).
+   `@solva/design-tokens` (paquete compartido con `apps/web`).
    Acá queda sólo lo propio de esta superficie: ventana fija, cámara en vivo
    y comparador de canales.
 --------------------------------------------------------------------------- */

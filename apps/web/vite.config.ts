@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 /**
- * La app se publica en la raíz de `https://vendetodoo.vercel.app`, así que el
+ * La app se publica en la raíz de `https://app-solva.vercel.app`, así que el
  * base es `/`. Con `./` el service worker y el manifest quedan con scope
  * relativo y la instalación PWA se rompe en el dominio propio.
  *
@@ -17,7 +17,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@vendetodo/shared': fileURLToPath(
+      '@solva/shared': fileURLToPath(
         new URL('../../packages/shared/dist/index.js', import.meta.url),
       ),
     },

@@ -1,6 +1,6 @@
 /**
  * Verifica que `dist/` pueda publicarse como PWA en Vercel
- * (`https://app-vendetodo.vercel.app`).
+ * (`https://app-solva.vercel.app`).
  *
  * Un build verde no alcanza: si falta el manifest, un ícono, el service worker
  * o `callback.html` (OAuth de Mercado Libre, issue #16), el sitio sube roto y

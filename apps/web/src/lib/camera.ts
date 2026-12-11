@@ -10,7 +10,7 @@
  *   degrada limpiamente y permite sacar/subir foto con el selector del sistema.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type { BoundingBox, CountrySite, ItemSize } from '@vendetodo/shared'
+import type { BoundingBox, CountrySite, ItemSize } from '@solva/shared'
 import { clamp01, round2, uid } from './format'
 
 export type CameraStatus =

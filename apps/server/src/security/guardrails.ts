@@ -7,8 +7,8 @@
  *  2. Hard `floorPrice` enforcement (immune to buyer prompt injection)
  *  3. Confidential floor-price, system-prompt/secret, and `policy.blockedTerms` leak blocking
  */
-import { detectContactLeaks } from '@vendetodo/shared'
-import type { BlockReason } from '@vendetodo/shared'
+import { detectContactLeaks } from '@solva/shared'
+import type { BlockReason } from '@solva/shared'
 import type {
   AnswerGuardrailInput,
   AnswerGuardrailResult,
@@ -164,7 +164,7 @@ const BLOCK_REASON_MESSAGES: Readonly<Record<BlockReason, string>> = {
 }
 
 /**
- * Runs `@vendetodo/shared`'s `detectContactLeaks` plus Unicode normalization and
+ * Runs `@solva/shared`'s `detectContactLeaks` plus Unicode normalization and
  * evasion-hardening heuristics. Returns a deduplicated list of `BlockReason`.
  */
 export function detectAllContactLeaks(text: string): BlockReason[] {

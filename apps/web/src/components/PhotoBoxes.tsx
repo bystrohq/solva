@@ -1,4 +1,4 @@
-import type { BoundingBox, RoomItem } from '@vendetodo/shared'
+import type { BoundingBox, RoomItem } from '@solva/shared'
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { useStore } from '../lib/store'
 import { usePhotoViewer } from './PhotoViewer'

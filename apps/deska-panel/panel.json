@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "id": "vendetodo-room",
-  "name": "VendeTodo",
+  "id": "solva-room",
+  "name": "Solva",
   "version": "0.1.1",
-  "description": "Sala, tasación y preguntas de VendeTodo: consignación asistida por agentes.",
+  "description": "Sala, tasación y preguntas de Solva: consignación asistida por agentes.",
   "author": "Bystro Labs",
   "icon": "icon.svg",
   "color": "#ffe14d",
@@ -24,7 +24,7 @@
     }
   },
   "agent": {
-    "summary": "Lee y actualiza la sala de VendeTodo: ítems, tasación, preguntas de compradores y política de negociación.",
+    "summary": "Lee y actualiza la sala de Solva: ítems, tasación, preguntas de compradores y política de negociación.",
     "actions": [
       {
         "name": "read_state",

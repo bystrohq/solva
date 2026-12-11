@@ -33,7 +33,7 @@ import {
   type NegotiationPolicy,
   type PanelEvaluationView,
   type RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import { compareChannels, type Comparison } from './compare'
 import type { AgentActionCall } from './deska'
 import { money, round2, sanitizeName, uid } from './format'

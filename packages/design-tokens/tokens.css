@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   VendeTodo · tokens de diseño
+   Solva · tokens de diseño
    Fuente única de verdad para las tres superficies: Web App (`apps/web`),
    PWA instalada (misma app) y panel de Deska (`apps/deska-panel`).
 
@@ -12,7 +12,7 @@
 
    Consumo:
      @import 'tailwindcss';
-     @import '@vendetodo/design-tokens/tokens.css';
+     @import '@solva/design-tokens/tokens.css';
    Eso deja disponibles los tokens (`var(--vt-*)`) y las utilidades Tailwind
    (`bg-paper`, `text-ink`, `bg-accent`, `shadow-panel`, …).
 --------------------------------------------------------------------------- */

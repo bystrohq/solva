@@ -4,7 +4,7 @@ import {
   type ItemCondition,
   type ItemSize,
   type RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import {
   ChevronRight,
   Loader2,

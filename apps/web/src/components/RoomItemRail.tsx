@@ -1,4 +1,4 @@
-import { currencyForSite } from '@vendetodo/shared'
+import { currencyForSite } from '@solva/shared'
 import { Check, Maximize2, Package, Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { DECISION_LABEL } from '../lib/constants'

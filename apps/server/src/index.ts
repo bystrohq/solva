@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve } from '@hono/node-server'
 import { config as loadEnv } from 'dotenv'
-import { CONTRACT_VERSION } from '@vendetodo/shared'
+import { CONTRACT_VERSION } from '@solva/shared'
 
 // `.env` lives at the repo root; this file is in apps/server/src/.
 loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../../.env') })
@@ -27,14 +27,14 @@ const server = serve(
   { fetch: runtime.app.fetch, port: config.PORT, hostname: '127.0.0.1' },
   (info) => {
     console.log(
-      `[vendetodo] API en http://127.0.0.1:${info.port} · contrato v${CONTRACT_VERSION} · ${config.NODE_ENV}`,
+      `[solva] API en http://127.0.0.1:${info.port} · contrato v${CONTRACT_VERSION} · ${config.NODE_ENV}`,
     )
-    console.log(`[vendetodo] SSE en http://127.0.0.1:${info.port}/api/events`)
+    console.log(`[solva] SSE en http://127.0.0.1:${info.port}/api/events`)
   },
 )
 
 const shutdown = (signal: string) => {
-  console.log(`[vendetodo] ${signal}: cerrando…`)
+  console.log(`[solva] ${signal}: cerrando…`)
   runtime.stop()
   server.close(() => {
     store.close()

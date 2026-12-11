@@ -1,4 +1,4 @@
-import type { BuyerQuestion, RoomItem } from '@vendetodo/shared'
+import type { BuyerQuestion, RoomItem } from '@solva/shared'
 import type { Decision, Stage } from './model'
 
 /**

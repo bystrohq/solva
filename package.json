@@ -1,8 +1,8 @@
 {
-  "name": "vendetodo",
+  "name": "solva",
   "version": "0.1.0",
   "private": true,
-  "description": "VendeTodo — consignación asistida por agentes: escaneá una habitación, tasá, publicá en Mercado Libre y respondé compradores.",
+  "description": "Solva — consignación asistida por agentes: escaneá una habitación, tasá, publicá en Mercado Libre y respondé compradores.",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.17.1",
@@ -11,15 +11,15 @@
     "pnpm": ">=10"
   },
   "scripts": {
-    "build": "pnpm --filter @vendetodo/shared build && pnpm --filter @vendetodo/server build && pnpm --filter @vendetodo/panel build && pnpm --filter @vendetodo/web build",
-    "typecheck": "pnpm --filter @vendetodo/shared build && pnpm -r --if-present typecheck",
+    "build": "pnpm --filter @solva/shared build && pnpm --filter @solva/server build && pnpm --filter @solva/panel build && pnpm --filter @solva/web build",
+    "typecheck": "pnpm --filter @solva/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "test:smoke": "pnpm --filter @vendetodo/server test:smoke",
-    "dev:server": "pnpm --filter @vendetodo/shared build && pnpm --filter @vendetodo/server dev",
-    "dev:panel": "pnpm --filter @vendetodo/panel dev",
-    "dev:web": "pnpm --filter @vendetodo/web dev",
-    "build:panel": "pnpm --filter @vendetodo/panel build",
-    "build:web": "pnpm --filter @vendetodo/web build",
+    "test:smoke": "pnpm --filter @solva/server test:smoke",
+    "dev:server": "pnpm --filter @solva/shared build && pnpm --filter @solva/server dev",
+    "dev:panel": "pnpm --filter @solva/panel dev",
+    "dev:web": "pnpm --filter @solva/web dev",
+    "build:panel": "pnpm --filter @solva/panel build",
+    "build:web": "pnpm --filter @solva/web build",
     "check:panel": "node scripts/validate-panel.mjs"
   }
 }

@@ -13,7 +13,7 @@ import type {
   NegotiationPolicy,
   RoomItem,
   RoomScanResult,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 
 export type FetchLike = typeof fetch
 

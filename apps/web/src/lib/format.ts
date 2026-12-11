@@ -1,4 +1,4 @@
-import { formatMoney, type Currency } from '@vendetodo/shared'
+import { formatMoney, type Currency } from '@solva/shared'
 
 export function money(amount: number, currency: Currency): string {
   return formatMoney(amount, currency)

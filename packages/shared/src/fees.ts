@@ -1,5 +1,5 @@
 /**
- * VendeTodo — Tablas de costos por país y canal.
+ * Solva — Tablas de costos por país y canal.
  *
  * IMPORTANTE: estos valores son ESTIMACIONES CONFIGURABLES, no verdad fiscal.
  * Mercado Libre cambia comisiones y costos de envío por categoría, reputación,

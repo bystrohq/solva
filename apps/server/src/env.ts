@@ -3,7 +3,7 @@
  * Defaults keep local/demo/test execution working without a `.env` file.
  */
 import { z } from 'zod'
-import { CountrySiteSchema } from '@vendetodo/shared'
+import { CountrySiteSchema } from '@solva/shared'
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -12,13 +12,13 @@ const EnvSchema = z.object({
   /** `*` in dev/Deska because Deska panel runs with opaque origin (`Origin: null`). */
   CORS_ORIGIN: z.string().default('*'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-  DATABASE_PATH: z.string().default('.deska-local/vendetodo.db'),
+  DATABASE_PATH: z.string().default('.deska-local/solva.db'),
   CROPS_DIR: z.string().default('.deska-local/crops'),
 
   ML_CLIENT_ID: z.string().default(''),
   ML_CLIENT_SECRET: z.string().default(''),
   ML_SITE_ID: CountrySiteSchema.default('MLA'),
-  ML_REDIRECT_URI: z.string().default('https://vendetodoo.vercel.app/callback.html'),
+  ML_REDIRECT_URI: z.string().default('https://app-solva.vercel.app/callback.html'),
   ML_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(8000),
   ML_ORDERS_POLL_INTERVAL_MS: z.coerce.number().int().min(5000).max(600_000).default(30_000),
 

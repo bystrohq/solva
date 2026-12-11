@@ -4,8 +4,8 @@
  * IMPORTANT: Never call Mercado Libre `/sites/{SITE_ID}/search` or `/domain_discovery/search`
  * directly from this service (they return HTTP 403 for unapproved/restricted apps).
  */
-import { currencyForSite, PriceCompSchema } from '@vendetodo/shared'
-import type { CountrySite, Currency, PriceComp } from '@vendetodo/shared'
+import { currencyForSite, PriceCompSchema } from '@solva/shared'
+import type { CountrySite, Currency, PriceComp } from '@solva/shared'
 import type { FetchLike } from '../contracts.js'
 import { AiHttpError } from './errors.js'
 

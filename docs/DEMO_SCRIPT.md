@@ -2,7 +2,7 @@
 
 Objetivo: que se entienda **una** idea, sin explicar arquitectura.
 
-> VendeTodo convierte una foto del cuarto en objetos tasados, te muestra **cuánto te
+> Solva convierte una foto del cuarto en objetos tasados, te muestra **cuánto te
 > queda de verdad** en Mercado Libre y cuánto vendiendo mano a mano, y responde a los
 > compradores sin que la cuenta corra riesgo.
 
@@ -40,7 +40,7 @@ Señalá el panel, todavía sin foto.
 ## 0:15 — La foto y los objetos (25 s)
 
 1. Arrastrá la foto del cuarto al recuadro (o **Usar foto de ejemplo**).
-2. “VendeTodo detecta los objetos y recorta cada uno **de tu foto**. No inventa imágenes.”
+2. “Solva detecta los objetos y recorta cada uno **de tu foto**. No inventa imágenes.”
 3. Click en el sillón. Se resalta su caja.
 4. “Cada objeto tiene su recorte real, su estado y un precio estimado. Podés mover la
    caja, cambiar el nombre o descartarlo.”
@@ -97,7 +97,7 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
    aunque el panel esté cerrado.”
 5. Cierre:
 
-> “VendeTodo: de una foto a una venta, sin regalar el margen.”
+> “Solva: de una foto a una venta, sin regalar el margen.”
 
 ## Fallbacks
 

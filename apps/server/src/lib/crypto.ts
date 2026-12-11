@@ -14,7 +14,7 @@ import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from '
 const ALGORITHM = 'aes-256-gcm'
 const VERSION = 'v1'
 const IV_BYTES = 12
-const AAD = Buffer.from('vendetodo:oauth-token:v1', 'utf8')
+const AAD = Buffer.from('solva:oauth-token:v1', 'utf8')
 
 export function decodeKey(raw: string): Buffer {
   const trimmed = raw.trim()

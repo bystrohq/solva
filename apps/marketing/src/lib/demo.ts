@@ -4,7 +4,7 @@
  * la pregunta vienen del snapshot de demo del contrato: nada se inventa acá.
  * Lo único propio son las cajas, medidas sobre el viewBox 1600×1200 del SVG.
  */
-import { createDemoSnapshot } from '@vendetodo/shared/demo'
+import { createDemoSnapshot } from '@solva/shared/demo'
 import type { ItemSize } from './net'
 
 const snapshot = createDemoSnapshot(Date.parse('2026-12-12T15:00:00.000Z'))

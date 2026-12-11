@@ -1,6 +1,6 @@
 /**
  * Modelo de UI del panel. Todo lo que React necesita para dibujar, en un solo
- * lugar. El contrato (`@vendetodo/shared`) manda sobre los datos; este archivo
+ * lugar. El contrato (`@solva/shared`) manda sobre los datos; este archivo
  * sólo agrega lo que vive en el panel y no viaja al servidor: foto elegida,
  * decisiones de venta, tamaño de embalaje, enlaces de publicación y actividad.
  */
@@ -14,7 +14,7 @@ import type {
   PanelEvaluationView,
   PanelSnapshot,
   RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import type { CameraCaptureResult } from './camera'
 
 export type Tab = 'room' | 'sales' | 'inbox'

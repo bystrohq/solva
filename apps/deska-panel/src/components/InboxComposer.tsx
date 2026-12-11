@@ -1,6 +1,6 @@
 import { Lock, Send, ShieldCheck } from 'lucide-react'
 import { useMemo } from 'react'
-import { detectContactLeaks, type BuyerQuestion } from '@vendetodo/shared'
+import { detectContactLeaks, type BuyerQuestion } from '@solva/shared'
 import { ANSWER_MAX_LENGTH, BLOCK_LABEL, REPLY_PRESETS } from './InboxShared'
 import { AntiBanBanner, Button, cx } from './ui'
 

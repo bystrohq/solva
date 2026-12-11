@@ -1,9 +1,9 @@
 ---
 name: design-system
-description: "Contrato visual de VendeTodo. Cargala antes de crear, editar o revisar cualquier UI en apps/deska-panel (panel de Deska), apps/web (Web App + PWA) o componentes compartidos: layout, componentes, colores, tipografía, espaciado, radios, sombras, movimiento, responsive o accesibilidad. Garantiza que las tres superficies se lean como un solo producto. No aplica a backend, datos, OAuth, MCP ni infraestructura."
+description: "Contrato visual de Solva. Cargala antes de crear, editar o revisar cualquier UI en apps/deska-panel (panel de Deska), apps/web (Web App + PWA) o componentes compartidos: layout, componentes, colores, tipografía, espaciado, radios, sombras, movimiento, responsive o accesibilidad. Garantiza que las tres superficies se lean como un solo producto. No aplica a backend, datos, OAuth, MCP ni infraestructura."
 ---
 
-# VendeTodo · Design System
+# Solva · Design System
 
 Una sola UI, tres ventanas: **panel de Deska**, **Web App** y **PWA instalada**. La persona que escanea su cuarto y la que revisa sus ventas ven el mismo producto, no tres.
 

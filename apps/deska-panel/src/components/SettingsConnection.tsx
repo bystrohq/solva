@@ -1,5 +1,5 @@
 import { Info, Plug } from 'lucide-react'
-import type { MlTokenHealth } from '@vendetodo/shared'
+import type { MlTokenHealth } from '@solva/shared'
 import { SITE_OPTIONS } from '../lib/constants'
 import type { AppState, PanelCommands } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'

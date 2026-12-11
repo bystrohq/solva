@@ -1,4 +1,4 @@
-import { detectContactLeaks, getFeeTable, roundPrice, type RoomItem } from '@vendetodo/shared'
+import { detectContactLeaks, getFeeTable, roundPrice, type RoomItem } from '@solva/shared'
 import { Check, Copy, Download, MessageCircle, Package, ShieldCheck, Store, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, CropImage, Modal, Segmented } from '../components/ui'

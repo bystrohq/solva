@@ -1,6 +1,6 @@
 import { FlaskConical, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
-import type { BuyerQuestion, RoomItem } from '@vendetodo/shared'
+import type { BuyerQuestion, RoomItem } from '@solva/shared'
 import { relativeTime } from '../lib/format'
 import type { PhotoState } from '../lib/model'
 import { INBOX_FILTERS, QUESTION_STATUS, type InboxFilter } from './InboxShared'

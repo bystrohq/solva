@@ -26,7 +26,7 @@ export default function App() {
   const inboxBadge = pending + drafted
 
   useEffect(() => {
-    document.title = 'VendeTodo · de tu cuarto a una venta'
+    document.title = 'Solva · de tu cuarto a una venta'
   }, [])
 
   if (!state.ready) {

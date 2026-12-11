@@ -8,8 +8,8 @@ import { generateObject } from 'ai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { z } from 'zod'
-import { IdSchema, RoomItemSchema, RoomScanResultSchema } from '@vendetodo/shared'
-import type { RoomItem, RoomScanResult } from '@vendetodo/shared'
+import { IdSchema, RoomItemSchema, RoomScanResultSchema } from '@solva/shared'
+import type { RoomItem, RoomScanResult } from '@solva/shared'
 import type { ScanRoomRequest, ScanRoomService } from '../contracts.js'
 import { getEffectiveLlmApiKey } from '../env.js'
 import type { Env } from '../env.js'
@@ -96,7 +96,7 @@ function createLanguageModel(config: Env, apiKey: string) {
 function buildVisionPrompt(roomName?: string): string {
   const roomContext = roomName ? `Habitación indicada por la persona: "${roomName}".\n` : ''
   return [
-    'Sos el módulo de visión de VendeTodo, un marketplace de consignación de objetos usados.',
+    'Sos el módulo de visión de Solva, un marketplace de consignación de objetos usados.',
     roomContext +
       'Analizá la foto de la habitación y detectá entre 2 y 4 objetos físicos vendibles de mayor valor (muebles, electrónica, electrodomésticos, lámparas, instrumentos, decoración destacada).',
     'Reglas estrictas:',

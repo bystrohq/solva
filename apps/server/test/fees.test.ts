@@ -4,7 +4,7 @@ import {
   breakEvenPrice,
   computeNetBreakdown,
   roundPrice,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 
 describe('roundPrice', () => {
   it('redondea ARS y CLP hacia arriba al siguiente múltiplo de 100', () => {

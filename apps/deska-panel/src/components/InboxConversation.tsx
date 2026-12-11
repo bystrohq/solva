@@ -1,5 +1,5 @@
 import { Check, ShieldAlert, Wand2 } from 'lucide-react'
-import type { BuyerQuestion, Currency, NegotiationPolicy, RoomItem } from '@vendetodo/shared'
+import type { BuyerQuestion, Currency, NegotiationPolicy, RoomItem } from '@solva/shared'
 import type { Comparison } from '../lib/compare'
 import { STAGE_META } from '../lib/constants'
 import { money, relativeTime } from '../lib/format'

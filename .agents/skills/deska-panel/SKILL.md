@@ -30,7 +30,7 @@ contradice a Deska, gana Deska: corregí esta skill en el mismo PR.
    `"_comment"`, sin `permission` en singular. Y la permission es `notify`, **no**
    `notifications`.
 
-Consecuencia para VendeTodo: el panel declara `["agent","notify"]` y **cero** `network`.
+Consecuencia para Solva: el panel declara `["agent","notify"]` y **cero** `network`.
 La página en localhost sí tiene red (Deska no le aplica el CSP); la carpeta cargada, no.
 
 ## 2. Manifest mínimo y válido
@@ -38,8 +38,8 @@ La página en localhost sí tiene red (Deska no le aplica el CSP); la carpeta ca
 ```json
 {
   "schema": 1,
-  "id": "vendetodo-room",
-  "name": "VendeTodo",
+  "id": "solva-room",
+  "name": "Solva",
   "version": "0.1.0",
   "description": "Una línea, máximo 140 caracteres.",
   "author": "Bystro Labs",
@@ -157,12 +157,12 @@ const init = await deska.ready()
 - Un `read` pausa el turno del agente para aprobaciones: es intencional.
 - Sin panel abierto, Deska arranca una copia oculta (`place: 'connector'`, 15 s para
   `ready`, se cierra a los 60 s sin acciones, máximo 2 ocultas).
-- El agente ve las acciones como `<package>__<action>` (`vendetodo_room__read_state`), o
+- El agente ve las acciones como `<package>__<action>` (`solva_room__read_state`), o
   vía `panels_connected` + `panel_action` cuando el paquete es una carpeta cargada.
 
 ## 6. Schemas que Deska acepta
 
-Subconjunto propio de JSON Schema. El validador de VendeTodo (`pnpm check:panel`) lo
+Subconjunto propio de JSON Schema. El validador de Solva (`pnpm check:panel`) lo
 chequea; esto es la referencia rápida:
 
 - Raíz de `input` y `output`: `object`.

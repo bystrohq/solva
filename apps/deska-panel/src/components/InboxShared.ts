@@ -6,7 +6,7 @@ import {
   type NegotiationPolicy,
   type NegotiationTone,
   type QuestionStatus,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import { money } from '../lib/format'
 
 export const ANSWER_MAX_LENGTH = 2000

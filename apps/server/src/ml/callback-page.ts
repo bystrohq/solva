@@ -32,7 +32,7 @@ export function renderMlCallbackPage(options: MlCallbackPageOptions): string {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex" />
-    <title>${safeTitle} · VendeTodo</title>
+    <title>${safeTitle} · Solva</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -94,9 +94,6 @@ export function renderMlCallbackPage(options: MlCallbackPageOptions): string {
         color: var(--accent-ink);
         display: grid;
         place-items: center;
-        font-weight: 750;
-        font-size: 19px;
-        letter-spacing: -0.05em;
       }
       h1 {
         margin: 0 0 8px;
@@ -141,12 +138,18 @@ export function renderMlCallbackPage(options: MlCallbackPageOptions): string {
   </head>
   <body>
     <main>
-      <div class="logo" aria-hidden="true">VT</div>
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true">
+          <path d="M12.5 32 V20 C12.5 15.858 15.858 12.5 20 12.5 H32 V20.5 A11.5 11.5 0 0 0 20.5 32 Z" />
+          <path d="M51.5 32 V44 C51.5 48.142 48.142 51.5 44 51.5 H32 V43.5 A11.5 11.5 0 0 0 43.5 32 Z" />
+          <circle cx="32" cy="32" r="7.2" />
+        </svg>
+      </div>
       <h1 data-state="${status}">${safeTitle}</h1>
       <p>${safeMessage}</p>
       ${safeDetail ? `<p class="detail">${safeDetail}</p>` : ''}
       <div class="actions">
-        <a class="primary" href="${safePanelUrl}">Volver a VendeTodo</a>
+        <a class="primary" href="${safePanelUrl}">Volver a Solva</a>
         <button class="secondary" type="button" onclick="window.close()">Cerrar pestaña</button>
         ${safeRetryUrl ? `<a class="secondary" href="${safeRetryUrl}">Reintentar</a>` : ''}
       </div>

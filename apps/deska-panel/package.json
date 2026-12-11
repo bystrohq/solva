@@ -1,16 +1,16 @@
 {
-  "name": "@vendetodo/panel",
+  "name": "@solva/panel",
   "version": "0.1.0",
   "private": true,
-  "description": "Panel de Deska para VendeTodo: sala, tasación, preguntas y MCP.",
+  "description": "Panel de Deska para Solva: sala, tasación, preguntas y MCP.",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @vendetodo/shared build && vite --port 5173 --strictPort",
-    "build": "pnpm --filter @vendetodo/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/copy-panel-assets.mjs",
+    "dev": "pnpm --filter @solva/shared build && vite --port 5173 --strictPort",
+    "build": "pnpm --filter @solva/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/copy-panel-assets.mjs",
     "preview": "vite preview --port 5174 --strictPort",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "sync:actions": "pnpm --filter @vendetodo/shared build && node scripts/sync-actions.mjs",
-    "check:actions": "pnpm --filter @vendetodo/shared build && node scripts/sync-actions.mjs --check"
+    "sync:actions": "pnpm --filter @solva/shared build && node scripts/sync-actions.mjs",
+    "check:actions": "pnpm --filter @solva/shared build && node scripts/sync-actions.mjs --check"
   },
   "dependencies": {
     "@tensorflow-models/coco-ssd": "^2.2.3",
@@ -23,8 +23,8 @@
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@vendetodo/design-tokens": "workspace:*",
-    "@vendetodo/shared": "workspace:*",
+    "@solva/design-tokens": "workspace:*",
+    "@solva/shared": "workspace:*",
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.2",

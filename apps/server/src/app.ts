@@ -1,5 +1,5 @@
 /**
- * VendeTodo API — Hono application (contract v1, docs/CONTRACT.md).
+ * Solva API — Hono application (contract v1, docs/CONTRACT.md).
  *
  * Wires SQLite persistence (`ServerStore`), Mercado Libre OAuth/Items/Webhooks/Poller,
  * Vision + Sharp real crops, Web-search valuation + FB/WA kit, Negotiation agent,
@@ -20,14 +20,14 @@ import {
   NegotiationToneSchema,
   SSE_HEARTBEAT_MS,
   SSE_RETRY_MS,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import type {
   BuyerQuestion,
   HealthResponse,
   MlConnectionStatus,
   NegotiationPolicy,
   RoomItem,
-} from '@vendetodo/shared'
+} from '@solva/shared'
 import {
   AiHttpError,
   createNegotiationService,
@@ -332,7 +332,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
   app.get('/health', (c) => {
     const body: HealthResponse = {
       ok: true,
-      service: 'vendetodo-server',
+      service: 'solva-server',
       contract: CONTRACT_VERSION,
       uptimeSec: Math.round((Date.now() - startedAt) / 1000),
       ml: getMlStatus(),
@@ -519,7 +519,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
           status: 'error',
           title: 'Falta el código de Mercado Libre',
           message:
-            'Abrí esta página desde el botón «Conectar Mercado Libre» de VendeTodo, no directamente.',
+            'Abrí esta página desde el botón «Conectar Mercado Libre» de Solva, no directamente.',
           panelUrl: PANEL_URL,
           retryUrl: '/api/ml/auth',
         }),
@@ -534,7 +534,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
         renderMlCallbackPage({
           status: 'ok',
           title: '¡Mercado Libre conectado!',
-          message: 'Ya podés volver a VendeTodo y publicar.',
+          message: 'Ya podés volver a Solva y publicar.',
           ...(result.nickname ? { detail: `Cuenta: ${result.nickname}` } : {}),
           panelUrl: PANEL_URL,
         }),
@@ -789,7 +789,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
       return apiError(c, error.status, error.code, error.message, error.details)
     }
     if (config.NODE_ENV !== 'test') {
-      console.error('[vendetodo] error no manejado:', sanitizeForLog(error))
+      console.error('[solva] error no manejado:', sanitizeForLog(error))
     }
     return c.json(
       { error: { code: 'internal_error', message: 'Error interno del servidor.' } },

@@ -165,7 +165,7 @@ export function createDemoSnapshot(now: number = Date.now()): PanelSnapshot {
     ml: {
       connected: true,
       siteId: 'MLA',
-      nickname: 'VENDETODO.DEMO',
+      nickname: 'SOLVA.DEMO',
       expiresAt: iso(3 * 3_600_000),
       scopes: ['offline_access', 'read', 'write'],
       tokenHealth: 'ok',

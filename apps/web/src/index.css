@@ -1,10 +1,10 @@
 @import 'tailwindcss';
-@import '@vendetodo/design-tokens/tokens.css';
+@import '@solva/design-tokens/tokens.css';
 
 /* ---------------------------------------------------------------------------
-   Web App + PWA de VendeTodo.
+   Web App + PWA de Solva.
    Los tokens, la tipografia base, el foco y el movimiento vienen de
-   `@vendetodo/design-tokens` (el mismo paquete que usa el panel de Deska).
+   `@solva/design-tokens` (el mismo paquete que usa el panel de Deska).
    Aca queda lo propio de esta superficie: pantalla completa, camara y el
    shell de navegacion (rail, tabs abajo, hojas). Nada de colores a mano.
 --------------------------------------------------------------------------- */

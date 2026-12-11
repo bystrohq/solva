@@ -1,4 +1,4 @@
-# VendeTodo
+# Solva
 
 Marketplace de consignación asistida por agentes. La persona escanea una habitación, el agente identifica los objetos, los tasa con costos reales de Mercado Libre, responde preguntas de compradores y publica. Corre dentro de **Deska** como panel + MCP.
 
@@ -32,8 +32,10 @@ Entrega: **sábado 12 de diciembre** (Deskathon). Todo lo que no acerque a esa d
 packages/shared/     contrato v1: zod, fees, eventos SSE, acciones Deska, snapshot demo
 apps/server/         Hono + SQLite + OAuth ML + tasación + SSE
 apps/deska-panel/    React 19 + Vite + Tailwind 4 + SDK de Deska (panel.json)
+apps/web/            Web App + PWA instalable (app-solva.vercel.app)
+apps/marketing/      Landing pública (getsolva.vercel.app)
 docs/                CONTRACT, INSTALL_DESKA, SECURITY, DEMO_SCRIPT
-.agents/skills/      deska-panel · mercadolibre-api · agent-sync
+.agents/skills/      deska-panel · mercadolibre-api · agent-sync · design-system
 scripts/             validate-panel.mjs (reglas reales de Deska)
 ```
 

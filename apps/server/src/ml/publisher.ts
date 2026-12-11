@@ -13,8 +13,8 @@ import {
   MlItemIdSchema,
   PUBLISHABLE_STATUSES,
   currencyForSite,
-} from '@vendetodo/shared'
-import type { CountrySite, ItemStatus, RoomItem } from '@vendetodo/shared'
+} from '@solva/shared'
+import type { CountrySite, ItemStatus, RoomItem } from '@solva/shared'
 import type {
   DelistItemRequest,
   LinkMlRequest,

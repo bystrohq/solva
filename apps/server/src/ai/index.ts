@@ -1,5 +1,5 @@
 /**
- * Public exports for VendeTodo server AI modules:
+ * Public exports for Solva server AI modules:
  * vision scanner, real Sharp crops, web comparables search, valuation, and negotiation.
  */
 export * from './errors.js'

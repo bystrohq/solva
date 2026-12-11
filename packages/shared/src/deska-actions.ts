@@ -1,5 +1,5 @@
 /**
- * VendeTodo — Las 6 acciones MCP del panel de Deska (`agent.actions`).
+ * Solva — Las 6 acciones MCP del panel de Deska (`agent.actions`).
  *
  * Deska valida `panel.json` contra un subconjunto propio de JSON Schema:
  *  - strings SIEMPRE con `maxLength` (1..4000)
@@ -23,7 +23,7 @@ import type { BlockReason } from './schemas.js'
 import { CurrencySchema, IdSchema } from './schemas.js'
 
 export const DESKA_AGENT_SUMMARY =
-  'Lee y actualiza la sala de VendeTodo: ítems, tasación, preguntas de compradores y política de negociación.'
+  'Lee y actualiza la sala de Solva: ítems, tasación, preguntas de compradores y política de negociación.'
 
 export const DESKA_ACTION_NAMES = [
   'read_state',
