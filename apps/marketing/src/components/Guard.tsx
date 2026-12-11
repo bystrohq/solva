@@ -79,7 +79,7 @@ export default function Guard() {
           </h2>
           <p className="lede mt-4 max-w-[40ch]">
             Teléfonos, WhatsApp, emails, links y redes se bloquean antes de enviar. Mercado Libre sanciona a quien saca
-            la venta del sitio; VendeTodo no te deja hacerlo ni por error.
+            la venta del sitio; Solva no te deja hacerlo ni por error.
           </p>
         </div>
         <Composer />

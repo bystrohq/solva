@@ -2,7 +2,7 @@
   "name": "@vendetodo/marketing",
   "version": "0.1.0",
   "private": true,
-  "description": "Landing pública de VendeTodo: la puerta de entrada a la app web, la PWA y el panel de Deska.",
+  "description": "Landing pública de Solva: la puerta de entrada a la app web, la PWA y el panel de Deska.",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5175 --strictPort",

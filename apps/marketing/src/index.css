@@ -38,6 +38,22 @@
   }
 }
 
+/* Wordmark de Solva: misma Inter, más compacta que `.display`. */
+.wordmark {
+  font-weight: 650;
+  letter-spacing: -0.036em;
+  line-height: 1;
+}
+
+/* Núcleo del símbolo: tinta sobre papel claro, sol (acento) sobre oscuro. */
+.solva-core {
+  fill: var(--vt-ink);
+}
+
+[data-theme='dark'] .solva-core {
+  fill: var(--vt-accent);
+}
+
 /* Título de sección: la escala de producto termina en 26 px; la landing necesita
    un escalón más, con las mismas utilidades `.display` y `.figure`. */
 .headline {

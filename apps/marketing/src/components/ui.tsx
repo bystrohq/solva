@@ -195,16 +195,33 @@ export function Segmented<T extends string>({
   )
 }
 
-/** Logo real: el mismo `icon.svg` del panel. */
+/**
+ * Símbolo de Solva sin caja: dos esquinas de visor alrededor de un núcleo solar.
+ * Las esquinas van en tinta; el núcleo es tinta en claro y acento en oscuro
+ * (el punto amarillo suelto sobre papel claro no tiene contraste).
+ */
+export function SolvaMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" className={cx('text-ink', className)}>
+      <path
+        d="M10 32 V18.5 C10 13.806 13.806 10 18.5 10 H32 V19.5 A12.5 12.5 0 0 0 19.5 32 Z"
+        fill="currentColor"
+      />
+      <path
+        d="M54 32 V45.5 C54 50.194 50.194 54 45.5 54 H32 V44.5 A12.5 12.5 0 0 0 44.5 32 Z"
+        fill="currentColor"
+      />
+      <circle className="solva-core" cx="32" cy="32" r="7.8" />
+    </svg>
+  )
+}
+
+/** Lockup: símbolo + wordmark. El nombre accesible lo pone el contenedor. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <img
-      src="/icon.svg"
-      alt=""
-      width={28}
-      height={28}
-      className={cx('size-7 rounded-[8px]', className)}
-      decoding="async"
-    />
+    <span className={cx('inline-flex items-center gap-1.5', className)}>
+      <SolvaMark className="size-7" />
+      <span className="wordmark text-[20px]">Solva</span>
+    </span>
   )
 }

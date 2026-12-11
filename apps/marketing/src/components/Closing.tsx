@@ -3,7 +3,8 @@ import { DEMO_SITE } from '../lib/demo'
 import { APP_HOST, APP_URL, DESKA_DOWNLOAD_URL, DESKA_GUIDE_URL, REPO_URL } from '../lib/links'
 import { useInViewOnce } from '../lib/motion'
 import { feesReviewedAt } from '../lib/net'
-import { ButtonLink, Logo } from './ui'
+import { THEME_OPTIONS, setThemePreference, useTheme } from '../lib/theme'
+import { ButtonLink, Logo, Segmented } from './ui'
 
 export function Closing() {
   const [ref, seen] = useInViewOnce<HTMLSpanElement>('0px 0px -25% 0px')
@@ -42,33 +43,43 @@ export function Closing() {
 }
 
 export function Footer() {
+  const { preference } = useTheme()
   return (
     <footer className="bg-card">
       <div className="page flex flex-col gap-6 py-10 md:flex-row md:items-start md:justify-between">
         <div className="max-w-[46ch]">
-          <div className="flex items-center gap-2">
-            <Logo />
-            <span className="display text-[16px]">VendeTodo</span>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <Logo className="self-center" />
+            <span className="text-[13px] text-muted">Luz sobre las cosas. Valor en movimiento.</span>
           </div>
           <p className="mt-3 text-[13px] leading-relaxed text-muted">
-            Los montos son estimaciones con las tarifas que usa VendeTodo para Mercado Libre, revisadas el{' '}
+            Los montos son estimaciones con las tarifas que usa Solva para Mercado Libre, revisadas el{' '}
             {feesReviewedAt(DEMO_SITE)}. Cambian por categoría, reputación y medidas del paquete.
           </p>
         </div>
-        <nav aria-label="Enlaces" className="flex flex-wrap gap-x-5 gap-y-2 text-[14px] font-semibold">
-          <a className="rounded-full text-muted transition-colors hover:text-ink" href={APP_URL}>
-            App web
-          </a>
-          <a className="rounded-full text-muted transition-colors hover:text-ink" href={DESKA_DOWNLOAD_URL}>
-            Deska
-          </a>
-          <a className="rounded-full text-muted transition-colors hover:text-ink" href={DESKA_GUIDE_URL}>
-            Instalar el panel
-          </a>
-          <a className="rounded-full text-muted transition-colors hover:text-ink" href={REPO_URL}>
-            Código
-          </a>
-        </nav>
+        <div className="flex flex-col gap-4 md:items-end">
+          <nav aria-label="Enlaces" className="flex flex-wrap gap-x-5 gap-y-2 text-[14px] font-semibold">
+            <a className="rounded-full text-muted transition-colors hover:text-ink" href={APP_URL}>
+              App web
+            </a>
+            <a className="rounded-full text-muted transition-colors hover:text-ink" href={DESKA_DOWNLOAD_URL}>
+              Deska
+            </a>
+            <a className="rounded-full text-muted transition-colors hover:text-ink" href={DESKA_GUIDE_URL}>
+              Instalar el panel
+            </a>
+            <a className="rounded-full text-muted transition-colors hover:text-ink" href={REPO_URL}>
+              Código
+            </a>
+          </nav>
+          <Segmented
+            label="Tema"
+            value={preference}
+            options={THEME_OPTIONS}
+            onChange={setThemePreference}
+            className="self-start md:self-end"
+          />
+        </div>
       </div>
     </footer>
   )

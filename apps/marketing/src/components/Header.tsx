@@ -1,8 +1,8 @@
-import { Moon, Sun } from 'lucide-react'
+import { Monitor, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cx } from '../lib/cx'
 import { APP_URL } from '../lib/links'
-import { useTheme } from '../lib/theme'
+import { THEME_OPTIONS, nextPreference, setThemePreference, useTheme } from '../lib/theme'
 import { ButtonLink, Logo, SegThumb, useThumb } from './ui'
 
 export const SECTIONS = [
@@ -37,20 +37,22 @@ function useActiveSection(ready: boolean): number {
 }
 
 export default function Header({ ready }: { ready: boolean }) {
-  const { theme, toggle } = useTheme()
+  const { preference } = useTheme()
   const active = useActiveSection(ready)
   const { containerRef, thumb } = useThumb(active)
-  const nextTheme = theme === 'dark' ? 'claro' : 'oscuro'
+  const next = nextPreference(preference)
+  const label = (value: string) => THEME_OPTIONS.find((option) => option.value === value)?.label ?? value
+  const ThemeIcon = preference === 'system' ? Monitor : preference === 'dark' ? Moon : Sun
 
   return (
     <header className="site-header sticky top-0 z-40">
       <div className="page flex h-14 items-center gap-3">
         <a
           href="#inicio"
-          className="-ml-1 inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-transform duration-150 active:scale-[0.97]"
+          aria-label="Solva, ir al inicio"
+          className="-ml-1 inline-flex items-center rounded-full py-1.5 pl-1 pr-2 transition-transform duration-150 active:scale-[0.97]"
         >
           <Logo />
-          <span className="display text-[16px]">VendeTodo</span>
         </a>
 
         <nav aria-label="Secciones" className="mx-auto hidden md:block">
@@ -76,16 +78,12 @@ export default function Header({ ready }: { ready: boolean }) {
         <div className="ml-auto flex items-center gap-1.5 md:ml-0">
           <button
             type="button"
-            onClick={toggle}
-            aria-label={`Cambiar a tema ${nextTheme}`}
-            title={`Tema ${nextTheme}`}
+            onClick={() => setThemePreference(next)}
+            aria-label={`Tema: ${label(preference)}. Cambiar a ${label(next).toLowerCase()}`}
+            title={`Tema: ${label(preference)}`}
             className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-95"
           >
-            {theme === 'dark' ? (
-              <Sun className="size-4" strokeWidth={2.2} />
-            ) : (
-              <Moon className="size-4" strokeWidth={2.2} />
-            )}
+            <ThemeIcon key={preference} className="pop size-4" strokeWidth={2.2} />
           </button>
           <ButtonLink href={APP_URL} variant="secondary" size="md">
             Abrir la app

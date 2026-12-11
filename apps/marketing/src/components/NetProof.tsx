@@ -39,7 +39,7 @@ export default function NetProof() {
                 Lo que te queda, no el precio de lista.
               </h2>
               <p className="lede mt-4 max-w-[40ch]">
-                Mercado Libre cobra comisión, cuotas y envío. VendeTodo los descuenta antes de que publiques, con
+                Mercado Libre cobra comisión, cuotas y envío. Solva los descuenta antes de que publiques, con
                 la misma cuenta en el panel, la app y el servidor.
               </p>
             </div>
