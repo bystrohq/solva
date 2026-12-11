@@ -160,13 +160,12 @@ export default function CompareCard({ item }: { item: RoomItem }) {
             ) : null}
             <p className="mt-2 text-[13px] leading-snug text-muted">
               Estimado. Embalaje y regateo son supuestos tuyos.{' '}
-              <button
-                type="button"
-                onClick={commands.openSettings}
+              <a
+                href="/ajustes"
                 className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-2"
               >
                 Cambiarlos
-              </button>
+              </a>
             </p>
           </div>
         </details>

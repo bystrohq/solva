@@ -1,13 +1,12 @@
-import { Check } from 'lucide-react'
 import { MobileHeader, NavRail, TabBar, type ShellStatus } from './components/AppNav'
 import { PhotoViewerProvider } from './components/PhotoViewer'
+import { StatusToast } from './components/StatusToast'
 import CameraModal from './components/CameraModal'
 import type { Tab } from './lib/model'
 import { useStore } from './lib/store'
 import InboxView from './views/InboxView'
 import RoomView from './views/RoomView'
 import SalesView from './views/SalesView'
-import SettingsSheet from './views/SettingsSheet'
 import KitModal from './views/KitModal'
 
 export default function App() {
@@ -50,16 +49,10 @@ export default function App() {
   return (
     <PhotoViewerProvider>
       <div className={`app-shell flex h-full min-h-0 bg-paper text-ink ${state.toast ? 'has-toast' : ''}`}>
-        <NavRail
-          tab={state.tab}
-          onTab={commands.setTab}
-          badge={inboxBadge}
-          status={status}
-          onSettings={commands.openSettings}
-        />
+        <NavRail tab={state.tab} onTab={commands.setTab} badge={inboxBadge} status={status} />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <MobileHeader status={status} onSettings={commands.openSettings} />
+          <MobileHeader status={status} />
 
           <main className="app-main flex min-h-0 flex-1 flex-col">
             <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col">
@@ -82,26 +75,11 @@ export default function App() {
 
         {state.toast ? (
           <div className="app-toast pointer-events-none fixed z-[160] flex justify-center px-3">
-            <div
-              key={state.toast.id}
-              role="status"
-              title={state.toast.text}
-              className={`rise pointer-events-auto flex h-10 max-w-full items-center gap-2 rounded-full px-4 text-[14px] font-semibold shadow-lift ${
-                state.toast.kind === 'ok'
-                  ? 'bg-good text-on-solid'
-                  : state.toast.kind === 'bad'
-                    ? 'bg-bad text-on-solid'
-                    : 'bg-ink text-paper'
-              }`}
-            >
-              {state.toast.kind === 'ok' ? <Check className="size-4 shrink-0" strokeWidth={3} /> : null}
-              <span className="truncate">{state.toast.text}</span>
-            </div>
+            <StatusToast toast={state.toast} />
           </div>
         ) : null}
 
         <KitModal />
-        <SettingsSheet />
         <CameraModal />
       </div>
     </PhotoViewerProvider>

@@ -389,6 +389,16 @@
   padding: 0 var(--solva-safe-right) var(--solva-safe-bottom) var(--solva-safe-left);
 }
 
+/*
+ * Página suelta (Cuenta, Ajustes). `body` mide 100dvh y no scrollea, así que
+ * la página se lleva su propio scroll; si no, el contenido alto queda cortado.
+ */
+.page {
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
 /* Las vistas traen su propio `px-3`; el shell suma el aire de la pantalla grande. */
 .app-main {
   padding-right: var(--solva-safe-right);

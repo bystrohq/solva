@@ -1,4 +1,4 @@
-import { Cloud, Info, Plug } from 'lucide-react'
+import { Plug } from 'lucide-react'
 import type { MlTokenHealth } from '@solva/shared'
 import { isCloudConfigured } from '../lib/cloud'
 import { SITE_OPTIONS } from '../lib/constants'
@@ -26,39 +26,6 @@ export function SettingsConnection({
 
   return (
     <>
-      <SettingsBlock title="Datos">
-        <SettingsPanel>
-          {cloud ? (
-            <p className="text-[14px] leading-snug text-muted">
-              Esta versión usa datos de ejemplo. Tus publicaciones y preguntas reales están en{' '}
-              <span className="font-semibold text-ink">Cuenta cloud</span>.
-            </p>
-          ) : (
-            <>
-              <Segmented
-                value={state.mode}
-                size="md"
-                options={[
-                  { value: 'mock', label: 'Simulación' },
-                  { value: 'live', label: 'Backend real' },
-                ]}
-                onChange={(mode) => void commands.setMode(mode)}
-              />
-              <p className="mt-2.5 text-[14px] leading-snug text-muted">
-                {real
-                  ? 'Datos del servidor local (localhost:3456).'
-                  : 'Todo de ejemplo. Nada sale a internet.'}
-              </p>
-              {state.serverNote ? (
-                <p className="mt-2 rounded-xl bg-paper-2 px-3 py-2 text-[13px] leading-snug">
-                  <strong className="font-semibold">Último aviso:</strong> {state.serverNote}
-                </p>
-              ) : null}
-            </>
-          )}
-        </SettingsPanel>
-      </SettingsBlock>
-
       <SettingsBlock title="Mercado Libre">
         <SettingsPanel>
           <div className="flex items-center gap-3">
@@ -97,7 +64,9 @@ export function SettingsConnection({
                   onClick={() => void commands.setSite(option.site)}
                   className={cx(
                     'rounded-xl px-3 py-2 text-left transition-[background-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
-                    active ? 'bg-ink text-paper' : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
+                    active
+                      ? 'bg-ink text-paper'
+                      : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
                   )}
                 >
                   <span className="block text-[14px] font-semibold">{option.country}</span>
@@ -116,28 +85,32 @@ export function SettingsConnection({
         </SettingsPanel>
       </SettingsBlock>
 
-      <SettingsBlock title="Cuenta cloud">
-        <SettingsPanel className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper-2 text-ink">
-            <Cloud className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-semibold">Supabase + tu Mercado Libre</div>
-            <div className="text-[13px] leading-snug text-muted">
-              {isCloudConfigured()
-                ? 'Entrá con un link mágico y mirá tus publicaciones desde cualquier dispositivo.'
-                : 'Falta configurar VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY y VITE_CLOUD_API_BASE.'}
-            </div>
-          </div>
-          <Button
-            size="sm"
-            variant={isCloudConfigured() ? 'primary' : 'secondary'}
-            onClick={() => window.location.assign('/cuenta')}
-          >
-            Abrir
-          </Button>
-        </SettingsPanel>
-      </SettingsBlock>
+      {/* En el build cloud los datos reales están en `/cuenta`, no acá. */}
+      {!cloud ? (
+        <SettingsBlock title="Datos">
+          <SettingsPanel>
+            <Segmented
+              value={state.mode}
+              size="md"
+              options={[
+                { value: 'mock', label: 'Simulación' },
+                { value: 'live', label: 'Backend real' },
+              ]}
+              onChange={(mode) => void commands.setMode(mode)}
+            />
+            <p className="mt-2.5 text-[14px] leading-snug text-muted">
+              {real
+                ? 'Datos del servidor local (localhost:3456).'
+                : 'Todo de ejemplo. Nada sale a internet.'}
+            </p>
+            {state.serverNote ? (
+              <p className="mt-2 rounded-xl bg-paper-2 px-3 py-2 text-[13px] leading-snug">
+                <strong className="font-semibold">Último aviso:</strong> {state.serverNote}
+              </p>
+            ) : null}
+          </SettingsPanel>
+        </SettingsBlock>
+      ) : null}
     </>
   )
 }

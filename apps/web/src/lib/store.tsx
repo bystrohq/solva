@@ -130,7 +130,6 @@ function bootstrap(): AppState {
     toast: null,
     serverNote: null,
     kitItemId: null,
-    settingsOpen: false,
     cameraOpen: false,
     lastSyncAt: null,
   }
@@ -1617,14 +1616,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => set((previous) => ({ ...previous, kitItemId: null })),
     [set],
   )
-  const openSettings = useCallback(
-    () => set((previous) => ({ ...previous, settingsOpen: true })),
-    [set],
-  )
-  const closeSettings = useCallback(
-    () => set((previous) => ({ ...previous, settingsOpen: false })),
-    [set],
-  )
 
   const copy = useCallback(
     async (text: string, label = 'Texto') => {
@@ -1709,8 +1700,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       approveDraft,
       openKit,
       closeKit,
-      openSettings,
-      closeSettings,
       copy,
       setTone,
     }),
@@ -1721,7 +1710,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearPhoto,
       closeCamera,
       closeKit,
-      closeSettings,
       connectMl,
       copy,
       decide,
@@ -1733,7 +1721,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       moveBox,
       openCamera,
       openKit,
-      openSettings,
       publish,
       pushToast,
       removeItem,

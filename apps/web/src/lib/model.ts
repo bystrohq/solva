@@ -119,7 +119,6 @@ export interface AppState {
   /** Último aviso del servidor (endpoint pendiente, sin conexión, ...). */
   serverNote: string | null
   kitItemId: string | null
-  settingsOpen: boolean
   cameraOpen: boolean
   /** Foto demo cargada sin subir archivo (para ensayar sin material). */
   lastSyncAt: string | null
@@ -162,8 +161,6 @@ export interface PanelCommands {
   approveDraft(questionId: string): Promise<boolean>
   openKit(itemId: string): void
   closeKit(): void
-  openSettings(): void
-  closeSettings(): void
   copy(text: string, label?: string): Promise<void>
   setTone(tone: NegotiationTone): void
 }
