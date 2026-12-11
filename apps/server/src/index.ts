@@ -1,7 +1,7 @@
 /**
- * Server entrypoint. Loads `.env` from the monorepo root, binds strictly to
- * `127.0.0.1` (never `0.0.0.0`), initializes SQLite persistence, and starts the
- * 8-second Mercado Libre backup poller.
+ * Server entrypoint. Loads `.env` from the monorepo root, binds to `HOST`
+ * (`127.0.0.1` by default, `0.0.0.0` in containers), initializes SQLite
+ * persistence, and starts the 8-second Mercado Libre backup poller.
  */
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,12 +24,12 @@ const runtime = createAppRuntime({ store, config })
 runtime.mlService.startPolling()
 
 const server = serve(
-  { fetch: runtime.app.fetch, port: config.PORT, hostname: '127.0.0.1' },
+  { fetch: runtime.app.fetch, port: config.PORT, hostname: config.HOST },
   (info) => {
     console.log(
-      `[solva] API en http://127.0.0.1:${info.port} · contrato v${CONTRACT_VERSION} · ${config.NODE_ENV}`,
+      `[solva] API en http://${config.HOST}:${info.port} · contrato v${CONTRACT_VERSION} · ${config.NODE_ENV}`,
     )
-    console.log(`[solva] SSE en http://127.0.0.1:${info.port}/api/events`)
+    console.log(`[solva] SSE en http://${config.HOST}:${info.port}/api/events`)
   },
 )
 
