@@ -34,3 +34,5 @@ npm-debug.log*
 # Deska dev runtime (loaded folders, screenshots)
 .deska/
 screenshots/local/
+
+.vercel/
