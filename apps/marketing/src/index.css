@@ -1,0 +1,448 @@
+@import 'tailwindcss';
+@import '@vendetodo/design-tokens/tokens.css';
+
+/* ---------------------------------------------------------------------------
+   Landing pública.
+   Tokens, tipografía base, foco y entradas cortas vienen de
+   `@vendetodo/design-tokens`. Acá queda sólo lo propio de esta superficie:
+   scroll de documento, revelados por scroll y la caja de detección como firma.
+--------------------------------------------------------------------------- */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    /* El header fijo mide 56 px: las anclas no quedan tapadas. */
+    scroll-padding-top: 72px;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+}
+
+/* Contenedor de página: 16 px de margen en teléfono, ancho de lectura en escritorio. */
+@utility page {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (width >= 768px) {
+    padding-inline: 32px;
+  }
+}
+
+/* Título de sección: la escala de producto termina en 26 px; la landing necesita
+   un escalón más, con las mismas utilidades `.display` y `.figure`. */
+.headline {
+  font-size: clamp(44px, 9.6vw, 80px);
+  line-height: 0.98;
+  font-weight: 680;
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+}
+
+.title {
+  font-size: clamp(28px, 5.2vw, 48px);
+  line-height: 1.04;
+  font-weight: 650;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+}
+
+.lede {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--vt-muted);
+  text-wrap: pretty;
+  @media (width >= 768px) {
+    font-size: 19px;
+  }
+}
+
+.eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-muted);
+  letter-spacing: -0.004em;
+}
+
+/* --------------------------------------------------------------------------
+   Header: aparece la sombra recién cuando la página se movió.
+--------------------------------------------------------------------------- */
+
+@keyframes mk-header-lift {
+  to {
+    box-shadow: var(--vt-shadow);
+  }
+}
+
+.site-header {
+  background: var(--vt-paper);
+}
+
+@supports (animation-timeline: scroll()) {
+  .site-header {
+    animation: mk-header-lift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 64px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Revelados por scroll.
+   1. Con `animation-timeline: view()` el navegador lo resuelve fuera del hilo
+      principal y el revelado sigue al dedo.
+   2. Sin soporte, `useReveal` agrega `.io-reveal` en <html> y marca `.is-in`
+      con IntersectionObserver: transición de 320 ms, una sola vez.
+   3. Sin JS o con `prefers-reduced-motion: reduce`, todo está visible.
+--------------------------------------------------------------------------- */
+
+@keyframes mk-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mk-drift {
+  to {
+    transform: translateY(-32px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scroll-in {
+      animation: mk-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 4% entry 72%;
+    }
+
+    /* Parallax sutil: la escena del hero se queda un poco atrás al salir. */
+    .drift {
+      animation: mk-drift linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+  }
+
+  .io-reveal .scroll-in {
+    transition:
+      opacity 0.32s ease-out,
+      transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .io-reveal .scroll-in:not(.is-in) {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Caja de detección: la firma visual. Es la misma que dibuja la cámara del
+   panel: rastreando = sólo esquinas; bloqueada = contorno entero en acento.
+   Vive sobre la foto, que siempre se ve en tema claro (`data-theme="light"`
+   en el escenario): una foto no cambia de color con el tema.
+--------------------------------------------------------------------------- */
+
+.det-box {
+  --corner: 16px;
+  position: absolute;
+  border-radius: 14px;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.det-box::before,
+.det-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.det-box::before {
+  border: 2.5px solid var(--vt-card);
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--vt-ink) 45%, transparent));
+  -webkit-mask:
+    conic-gradient(at var(--corner) var(--corner), transparent 75%, var(--vt-ink) 0) 0 0 /
+    calc(100% - var(--corner)) calc(100% - var(--corner));
+  mask:
+    conic-gradient(at var(--corner) var(--corner), transparent 75%, var(--vt-ink) 0) 0 0 /
+    calc(100% - var(--corner)) calc(100% - var(--corner));
+}
+
+.det-box::after {
+  border: 2.5px solid var(--vt-accent);
+  opacity: 0;
+}
+
+/* Fuera de una foto (el cierre), las esquinas van en tinta para verse en los dos temas. */
+.det-box[data-tone='ink']::before {
+  border-color: var(--vt-ink);
+  filter: none;
+}
+
+.det-box[data-state='hidden'] {
+  opacity: 0;
+}
+
+.det-box[data-state='tracking'] {
+  animation: mk-det-in 0.2s ease-out both;
+}
+
+.det-box[data-state='locked'] {
+  background-color: color-mix(in srgb, var(--vt-accent) 10%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vt-accent) 24%, transparent);
+  animation: mk-det-lock 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.det-box[data-state='locked']::before {
+  opacity: 0;
+}
+
+.det-box[data-state='locked']::after {
+  opacity: 1;
+}
+
+.det-label {
+  background: color-mix(in srgb, var(--vt-ink) 66%, transparent);
+  color: var(--vt-card);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.det-box[data-state='locked'] .det-label {
+  background: var(--vt-accent);
+  color: var(--vt-accent-ink);
+}
+
+.det-box[data-state='hidden'] .det-label {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+@keyframes mk-det-in {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mk-det-lock {
+  0% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Barrido de escaneo: una pasada mientras el agente "mira" la foto. */
+@keyframes mk-sweep {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.sweep {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--vt-accent) 22%, transparent) 88%,
+    color-mix(in srgb, var(--vt-accent) 70%, transparent) 100%
+  );
+  animation: mk-sweep 1.1s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes vt-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Igual que el panel: brillo de "trabajando". Sólo mientras dura el escaneo. */
+.scanning {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--vt-accent) 30%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: vt-shimmer 1.6s linear infinite;
+}
+
+/* Indicador del segmentado: se desliza a la pestaña activa. */
+.seg-thumb {
+  transition:
+    transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Control de precio: pista en `paper-2`, tramo recorrido en tinta, perilla en acento. */
+.price-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.price-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--vt-ink) 0 var(--fill, 50%),
+    var(--vt-paper-2) var(--fill, 50%) 100%
+  );
+}
+
+.price-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--vt-paper-2);
+}
+
+.price-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--vt-ink);
+}
+
+.price-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 999px;
+  background: var(--vt-accent);
+  box-shadow:
+    0 0 0 4px var(--vt-card),
+    var(--vt-shadow);
+  transition: transform 0.15s ease-out;
+}
+
+.price-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--vt-accent);
+  box-shadow:
+    0 0 0 4px var(--vt-card),
+    var(--vt-shadow);
+  transition: transform 0.15s ease-out;
+}
+
+.price-range:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+
+.price-range:active::-webkit-slider-thumb {
+  transform: scale(0.94);
+}
+
+.price-range:active::-moz-range-thumb {
+  transform: scale(0.94);
+}
+
+.price-range:focus-visible {
+  outline: none;
+}
+
+.price-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 4px var(--vt-card),
+    0 0 0 6px var(--vt-ring);
+}
+
+.price-range:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 4px var(--vt-card),
+    0 0 0 6px var(--vt-ring);
+}
+
+/* Barra de reparto del precio: cada tramo se acomoda con un "settle" corto. */
+.split-seg {
+  transition: flex-grow 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Campo de texto: mismo `.field` del panel. */
+.field {
+  background: var(--vt-paper-2);
+  border-radius: 12px;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.field:hover {
+  background: color-mix(in srgb, var(--vt-paper-2) 88%, var(--vt-ink));
+}
+.field:focus,
+.field:focus-within {
+  background: var(--vt-card);
+  box-shadow: inset 0 0 0 2px var(--vt-ring);
+}
+
+/* Disclosure nativo sin el triángulo del navegador. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+
+details[open] .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .sweep,
+  .scanning {
+    animation: none;
+    background: none;
+  }
+}
