@@ -5,13 +5,19 @@ import { env } from './env.js'
 
 const app = createCloudApp()
 
-serve(
-  {
-    fetch: app.fetch,
-    port: env.PORT,
-    hostname: env.HOST,
-  },
-  (info) => {
-    console.log(`[solva-cloud] escuchando en http://${info.address}:${info.port}`)
-  },
-)
+// Vercel (framework `hono`) importa este archivo y usa el default export.
+export default app
+
+// En Vercel no se abre un puerto: las rutas corren como Functions.
+if (process.env.VERCEL !== '1') {
+  serve(
+    {
+      fetch: app.fetch,
+      port: env.PORT,
+      hostname: env.HOST,
+    },
+    (info) => {
+      console.log(`[solva-cloud] escuchando en http://${info.address}:${info.port}`)
+    },
+  )
+}
