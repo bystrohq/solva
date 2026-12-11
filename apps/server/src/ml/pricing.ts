@@ -117,7 +117,14 @@ export class MlPricingService {
       }
     }
 
-    const categoryShippingModes = resolvedCategory.detail?.settings?.shipping_modes
+    const rawSettings = resolvedCategory.detail?.settings
+    const categoryShippingModes =
+      rawSettings?.shipping_modes ??
+      (rawSettings?.shipping_options
+        ? rawSettings.shipping_options.map((opt) =>
+            opt === 'carrier' ? 'me2' : opt === 'local' ? 'not_specified' : opt,
+          )
+        : undefined)
     const tableShippingCost = getFeeTable(input.siteId).ml.shippingPaidBySeller[size]
 
     let shippingMode: MlFeeQuote['shippingMode']

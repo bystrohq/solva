@@ -104,6 +104,7 @@ export interface MlCategorySettings {
   listing_allowed?: boolean
   item_conditions?: string[]
   shipping_modes?: string[]
+  shipping_options?: string[]
   buying_modes?: string[]
   max_title_length?: number
 }

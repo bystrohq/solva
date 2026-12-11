@@ -235,7 +235,9 @@ function buildTypedAttributeValue(
     }
   }
 
-  const isListLike = valueType === 'list' || (!valueType && (catAttr.values?.length ?? 0) > 0)
+  const isListLike =
+    valueType === 'list' ||
+    ((!valueType || valueType === 'string') && (catAttr.values?.length ?? 0) > 0)
   if (isListLike && catAttr.values && catAttr.values.length > 0) {
     const matched = matchListValue(catAttr.values, normalizedItemText)
     return {

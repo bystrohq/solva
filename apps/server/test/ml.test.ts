@@ -791,6 +791,15 @@ describe('Mercado Libre integration', () => {
           allowed_units: [{ id: 'cm', name: 'cm' }],
         },
         {
+          id: 'RESOLUTION_TYPE',
+          value_type: 'string',
+          tags: { required: true, catalog_required: true },
+          values: [
+            { id: '2685890', name: '4K' },
+            { id: '2685889', name: 'Full HD' },
+          ],
+        },
+        {
           id: 'SHORT_NOTE',
           value_type: 'string',
           value_max_length: 5,
@@ -842,6 +851,11 @@ describe('Mercado Libre integration', () => {
       expect(byId.get('HDMI_PORTS')).toEqual({ id: 'HDMI_PORTS', value_name: '1' })
       expect(byId.get('SCREEN_SIZE')).toEqual({ id: 'SCREEN_SIZE', value_name: '27 "' })
       expect(byId.get('WIDTH')).toEqual({ id: 'WIDTH', value_name: '1 cm' })
+      expect(byId.get('RESOLUTION_TYPE')).toEqual({
+        id: 'RESOLUTION_TYPE',
+        value_id: '2685890',
+        value_name: '4K',
+      })
       expect(byId.get('SHORT_NOTE')).toEqual({ id: 'SHORT_NOTE', value_name: 'No ap' })
       expect(byId.has('READ_ONLY_FIELD')).toBe(false)
       expect(byId.has('HIDDEN_FIELD')).toBe(false)
