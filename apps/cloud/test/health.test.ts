@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCloudApp } from '../src/app.js'
+import { createCloudApp } from '../src/create-app.js'
 import { parseEnv } from '../src/env.js'
 import { buildHealthResponse, defaultMlStatus } from '../src/health.js'
 import type { AuthContext } from '../src/auth.js'
