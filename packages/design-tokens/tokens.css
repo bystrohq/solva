@@ -30,6 +30,7 @@
   --solva-muted: #5c584f;
   --solva-faint: #8a857a;
   --solva-accent: #ffd43b;
+  --solva-accent-strong: #ffc21a;
   --solva-accent-soft: #fff2bd;
   --solva-accent-ink: #13120e;
   --solva-good: #0b7550;
@@ -40,8 +41,8 @@
   --solva-info-soft: #e3eafb;
   --solva-on-solid: #ffffff;
   --solva-ring: color-mix(in srgb, var(--solva-ink) 70%, transparent);
-  --solva-shadow: 0 1px 2px rgb(19 18 14 / 0.04), 0 8px 24px -12px rgb(19 18 14 / 0.14);
-  --solva-shadow-lift: 0 2px 4px rgb(19 18 14 / 0.05), 0 18px 36px -14px rgb(19 18 14 / 0.26);
+  --solva-shadow: 0 1px 2px rgb(19 18 14 / 0.015);
+  --solva-shadow-lift: 0 1px 3px rgb(19 18 14 / 0.025), 0 6px 16px -6px rgb(19 18 14 / 0.05);
   --solva-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
 }
 
@@ -57,6 +58,7 @@
   --solva-muted: #b3ad9f;
   --solva-faint: #858175;
   --solva-accent: #ffd84a;
+  --solva-accent-strong: #ffca28;
   --solva-accent-soft: #352b0c;
   --solva-accent-ink: #14120b;
   --solva-good: #4fdaa2;
@@ -66,8 +68,8 @@
   --solva-info: #93b6ff;
   --solva-info-soft: #151e34;
   --solva-on-solid: #0c0d10;
-  --solva-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -16px rgb(0 0 0 / 0.8);
-  --solva-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 38px -16px rgb(0 0 0 / 0.9);
+  --solva-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  --solva-shadow-lift: 0 1px 3px rgb(0 0 0 / 0.12), 0 6px 16px -6px rgb(0 0 0 / 0.25);
 }
 
 /* Tokens semánticos → utilidades de Tailwind 4. */
@@ -82,6 +84,7 @@
   --color-muted: var(--solva-muted);
   --color-faint: var(--solva-faint);
   --color-accent: var(--solva-accent);
+  --color-accent-strong: var(--solva-accent-strong);
   --color-accent-soft: var(--solva-accent-soft);
   --color-accent-ink: var(--solva-accent-ink);
   --color-good: var(--solva-good);

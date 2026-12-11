@@ -5,22 +5,23 @@
  * estado de la conexión queda a la vista y lo de agentes vive en "Avanzado".
  * Los cambios se guardan solos en `localStorage`, igual que en la app.
  */
-import { ArrowLeft, ChevronDown, Cloud, Download } from 'lucide-react'
+import { ChevronDown, Cloud, Download } from 'lucide-react'
 import { useEffect } from 'react'
 import { SettingsActions } from '../components/SettingsActions'
 import { SettingsBlock, SettingsPanel } from '../components/SettingsBlock'
 import { SettingsConnection } from '../components/SettingsConnection'
 import { SettingsDiagnostics } from '../components/SettingsDiagnostics'
 import { SettingsSelling } from '../components/SettingsSelling'
-import { StatusToast } from '../components/StatusToast'
 import { useInstallPrompt } from '../components/installPrompt'
 import { Button, Card, Segmented, cx } from '../components/ui'
 import { isCloudConfigured } from '../lib/cloud'
 import { useStore } from '../lib/store'
 
-const HOVER_ON_PAPER_2 = 'hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_86%,var(--solva-ink))]'
-
-export default function SettingsPage() {
+export default function SettingsPage({
+  onNavigate,
+}: {
+  onNavigate?: (path: '/' | '/cuenta' | '/ajustes') => void
+}) {
   const { state, commands } = useStore()
   const { install } = useInstallPrompt()
 
@@ -30,7 +31,7 @@ export default function SettingsPage() {
 
   if (!state.ready) {
     return (
-      <div className="page grid place-items-center bg-paper text-ink">
+      <div className="grid h-full place-items-center text-ink">
         <div className="flex flex-col items-center gap-3">
           <div className="h-1 w-24 overflow-hidden rounded-full bg-paper-2">
             <div className="scanning h-full w-full rounded-full bg-accent" />
@@ -41,45 +42,8 @@ export default function SettingsPage() {
     )
   }
 
-  const ml = state.snapshot.ml
-  const modeLabel =
-    state.mode === 'mock'
-      ? 'Simulación'
-      : state.connection === 'live'
-        ? 'En vivo'
-        : 'Reconectando'
-  const dot =
-    state.mode === 'mock'
-      ? 'bg-accent'
-      : state.connection === 'live'
-        ? 'live-dot bg-good'
-        : 'bg-bad'
-
   return (
-    <div className="page bg-paper-2 text-ink">
-      <header className="sticky top-0 z-20 bg-paper-2/95 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-[720px] items-center gap-3 px-4 pt-[var(--solva-safe-top)]">
-          <a
-            href="/"
-            className={cx(
-              'inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[13px] font-semibold text-muted transition-colors hover:text-ink',
-              HOVER_ON_PAPER_2,
-            )}
-          >
-            <ArrowLeft className="size-4" />
-            Volver a la app
-          </a>
-          <span
-            title={`${modeLabel} · Mercado Libre ${ml.siteId}`}
-            className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-muted"
-          >
-            <span className={cx('size-2 rounded-full', dot)} />
-            {modeLabel} · {ml.siteId}
-          </span>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-[720px] px-4 pb-[calc(32px+var(--solva-safe-bottom))] pt-3">
+    <div className="mx-auto w-full max-w-[720px] px-4 pb-8 pt-4 sm:px-6 lg:pt-6">
         <div className="mb-5 px-1">
           <h1 className="display text-[26px] leading-tight">Ajustes</h1>
           <p className="mt-1 text-[14px] leading-snug text-muted">
@@ -88,7 +52,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="space-y-4">
-          <CloudCard />
+          <CloudCard onNavigate={onNavigate} />
           <Card className="space-y-6 p-4 sm:p-5">
             <SettingsConnection state={state} commands={commands} />
             <SettingsSelling state={state} commands={commands} />
@@ -137,18 +101,15 @@ export default function SettingsPage() {
           Solva v1 · Bystro Labs. Los tokens de Mercado Libre viven cifrados en el servidor, nunca
           acá.
         </p>
-      </main>
-
-      {state.toast ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(20px+var(--solva-safe-bottom))] z-[160] flex justify-center px-4">
-          <StatusToast toast={state.toast} />
-        </div>
-      ) : null}
     </div>
   )
 }
 
-function CloudCard() {
+function CloudCard({
+  onNavigate,
+}: {
+  onNavigate?: (path: '/' | '/cuenta' | '/ajustes') => void
+}) {
   const cloud = isCloudConfigured()
   return (
     <Card className="flex flex-wrap items-center gap-3 p-4">
@@ -165,6 +126,11 @@ function CloudCard() {
       </div>
       <a
         href="/cuenta"
+        onClick={(event) => {
+          if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          onNavigate('/cuenta')
+        }}
         className={cx(
           'inline-flex h-9 shrink-0 items-center justify-center rounded-full px-3.5 text-[14px] font-semibold transition-[background-color,filter,transform] duration-150 active:scale-[0.97]',
           cloud

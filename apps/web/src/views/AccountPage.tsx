@@ -7,7 +7,6 @@
  */
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   Cloud,
   ExternalLink,
@@ -62,7 +61,11 @@ import {
 
 type Busy = 'refresh' | 'sync' | 'connect' | 'disconnect' | 'reply' | null
 
-export default function AccountPage() {
+export default function AccountPage({
+  onNavigate,
+}: {
+  onNavigate?: (path: '/' | '/cuenta' | '/ajustes') => void
+}) {
   const [sessionReady, setSessionReady] = useState(false)
   const [session, setSession] = useState<CloudSession | null>(null)
   const [health, setHealth] = useState<CloudHealthResponse | null>(null)
@@ -269,27 +272,15 @@ export default function AccountPage() {
   }, [])
 
   return (
-    <div className="page bg-paper text-ink">
-      <header className="sticky top-0 z-10 bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-[760px] items-center gap-3 px-4 pt-[var(--solva-safe-top)]">
-          <a
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[13px] font-semibold text-muted transition-colors hover:bg-paper-2 hover:text-ink"
-          >
-            <ArrowLeft className="size-4" />
-            Volver a la app
-          </a>
-          <span className="ml-auto inline-flex items-center gap-2 text-[13px] font-semibold text-muted">
-            <span className="grid size-7 place-items-center rounded-full bg-accent text-accent-ink">
-              <Cloud className="size-4" />
-            </span>
-            Cuenta cloud
+    <div className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-8 pt-4 sm:px-6 lg:pt-6">
+        <div className="flex items-center gap-2.5 px-1">
+          <span className="grid size-8 place-items-center rounded-full bg-accent text-accent-ink">
+            <Cloud className="size-4" />
           </span>
+          <h1 className="display text-[26px] leading-tight">Cuenta cloud</h1>
         </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-[760px] space-y-4 px-4 pb-[calc(28px+var(--solva-safe-bottom))] pt-2">
-        {!isCloudConfigured() ? <SetupCard /> : null}
+        {!isCloudConfigured() ? <SetupCard onNavigate={onNavigate} /> : null}
 
         {healthError && isCloudConfigured() ? (
           <Banner tone="bad" title="No pude hablar con el API cloud" body={healthError} />
@@ -334,12 +325,15 @@ export default function AccountPage() {
           Solva nunca pide tu contraseña de Mercado Libre. La autorización se hace en el sitio de ML y
           los tokens quedan cifrados en el servidor.
         </p>
-      </main>
     </div>
   )
 }
 
-function SetupCard() {
+function SetupCard({
+  onNavigate,
+}: {
+  onNavigate?: (path: '/' | '/cuenta' | '/ajustes') => void
+}) {
   return (
     <Card className="space-y-3 p-4">
       <SectionTitle icon={Cloud} title="La cuenta cloud no está configurada" />
@@ -363,6 +357,11 @@ function SetupCard() {
       </p>
       <a
         href="/"
+        onClick={(event) => {
+          if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          onNavigate('/')
+        }}
         className="inline-flex h-9 items-center justify-center rounded-full bg-accent px-3.5 text-[14px] font-semibold text-accent-ink"
       >
         Seguir en modo demo

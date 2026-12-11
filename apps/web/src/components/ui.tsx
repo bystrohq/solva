@@ -6,11 +6,10 @@ import { AlertCircle, Check, Package, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useEffect } from 'react'
 import type { BoundingBox } from '@solva/shared'
+import { Card, RangeSlider, Switch, cx } from '@solva/ui'
 import type { PhotoState } from '../lib/model'
 
-export function cx(...parts: (string | false | null | undefined)[]): string {
-  return parts.filter(Boolean).join(' ')
-}
+export { Card, RangeSlider, Switch, cx }
 
 // ---------------------------------------------------------------------------
 // Botones
@@ -181,53 +180,6 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Switch({
-  checked,
-  onChange,
-  label,
-  hint,
-  disabled,
-}: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-  label: string
-  hint?: string
-  disabled?: boolean
-}) {
-  return (
-    <label
-      className={cx(
-        'flex items-center justify-between gap-3 py-1',
-        disabled ? 'opacity-60' : 'cursor-pointer',
-      )}
-    >
-      <span className="min-w-0">
-        <span className="block text-[14px] font-semibold leading-tight">{label}</span>
-        {hint ? <span className="mt-0.5 block text-[13px] leading-snug text-muted">{hint}</span> : null}
-      </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cx(
-          'relative h-7 w-10 shrink-0 rounded-full transition-colors duration-200',
-          checked ? 'bg-ink' : 'bg-[color-mix(in_srgb,var(--solva-ink)_16%,transparent)]',
-        )}
-      >
-        <span
-          className={cx(
-            'absolute top-1 size-4 rounded-full shadow-sm transition-[left,background-color] duration-200',
-            checked ? 'left-[20px] bg-accent' : 'left-1 bg-card',
-          )}
-        />
-      </button>
-    </label>
-  )
-}
-
 export function Field({
   label,
   hint,
@@ -324,18 +276,8 @@ export function MoneyInput({
 }
 
 // ---------------------------------------------------------------------------
-// Contenedores
+// Contenedores (Card re-exported from @solva/ui)
 // ---------------------------------------------------------------------------
-
-export function Card({
-  className,
-  children,
-}: {
-  className?: string
-  children: ReactNode
-}) {
-  return <div className={cx('rounded-[20px] bg-card shadow-panel', className)}>{children}</div>
-}
 
 export function SectionTitle({
   icon: Icon,
