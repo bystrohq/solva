@@ -13,7 +13,8 @@
     "test": "pnpm --filter @solva/shared build && vitest run",
     "test:watch": "vitest",
     "test:smoke": "pnpm --filter @solva/shared build && tsx test/smoke.ts",
-    "ml:doctor": "pnpm --filter @solva/shared build && tsx scripts/ml-doctor.ts"
+    "ml:doctor": "pnpm --filter @solva/shared build && tsx scripts/ml-doctor.ts",
+    "ai:live": "pnpm --filter @solva/shared build && tsx scripts/ai-live.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.0",

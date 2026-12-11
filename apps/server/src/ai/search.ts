@@ -160,7 +160,7 @@ export function filterPriceOutliers(comps: PriceComp[]): PriceComp[] {
   return filtered
 }
 
-export function buildUsedComparableQuery(query: SearchCompsQuery): string {
+function productNameOf(query: SearchCompsQuery): string {
   const parts: string[] = [query.name.trim()]
   const lowerName = query.name.toLowerCase()
   if (query.brand?.trim() && !lowerName.includes(query.brand.trim().toLowerCase())) {
@@ -169,9 +169,32 @@ export function buildUsedComparableQuery(query: SearchCompsQuery): string {
   if (query.model?.trim() && !lowerName.includes(query.model.trim().toLowerCase())) {
     parts.push(query.model.trim())
   }
-  const productName = parts.filter(Boolean).join(' ').replace(/"/g, '').trim()
+  return parts
+    .filter(Boolean)
+    .join(' ')
+    .replace(/"/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function buildUsedComparableQuery(query: SearchCompsQuery): string {
   const domain = SITE_DOMAINS[query.site]
-  return `site:${domain} "${productName}" usado`
+  return `site:${domain} "${productNameOf(query)}" usado`
+}
+
+/**
+ * Broader query used when the exact (quoted) search returns fewer than 3 comparables.
+ * Quoting a long generated title is the main reason Tavily returns nothing.
+ */
+export function buildFallbackComparableQuery(query: SearchCompsQuery): string {
+  const domain = SITE_DOMAINS[query.site]
+  return `site:${domain} ${productNameOf(query)} usado`
+}
+
+/** Last-resort query: drops the condition term so listings that omit "usado" still match. */
+export function buildBroadComparableQuery(query: SearchCompsQuery): string {
+  const domain = SITE_DOMAINS[query.site]
+  return `site:${domain} ${productNameOf(query)}`
 }
 
 interface TavilyResponse {
@@ -213,9 +236,22 @@ function toComp(
   return parsed.success ? parsed.data : null
 }
 
+function dedupeComps(comps: readonly PriceComp[]): PriceComp[] {
+  const seen = new Set<string>()
+  const unique: PriceComp[] = []
+  for (const comp of comps) {
+    const key = comp.url?.trim() || `${comp.title.toLowerCase()}|${comp.price}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(comp)
+  }
+  return unique
+}
+
 /**
  * Searches web results on the country's Mercado Libre domain using Tavily or SerpApi,
- * extracts real prices, and removes statistical outliers.
+ * extracts real prices, and removes statistical outliers. If the exact quoted query
+ * yields fewer than 3 comparables, it retries once without quotes before giving up.
  */
 export async function searchUsedComparables(
   query: SearchCompsQuery,
@@ -226,82 +262,107 @@ export async function searchUsedComparables(
 
   const fetchImpl: FetchLike = options.fetchFn ?? fetch
   const currency = currencyForSite(query.site)
-  const searchQuery = buildUsedComparableQuery(query)
   const now = new Date().toISOString()
-  const rawComps: PriceComp[] = []
 
-  if (options.provider === 'tavily') {
-    const response = await fetchImpl('https://api.tavily.com/search', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        api_key: apiKey,
-        query: searchQuery,
-        search_depth: 'basic',
-        max_results: 10,
-        include_answer: false,
-      }),
-    })
+  const runSearch = async (searchQuery: string): Promise<PriceComp[]> => {
+    const rawComps: PriceComp[] = []
 
-    if (!response.ok) {
-      throw new AiHttpError(
-        502,
-        'search_provider_error',
-        `Tavily respondió con estado ${response.status}.`,
-        { provider: 'tavily', status: response.status },
-      )
-    }
+    if (options.provider === 'tavily') {
+      const response = await fetchImpl('https://api.tavily.com/search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          api_key: apiKey,
+          query: searchQuery,
+          search_depth: 'basic',
+          max_results: 10,
+          include_answer: false,
+        }),
+      })
 
-    const payload = (await response.json()) as TavilyResponse
-    for (const entry of payload.results ?? []) {
-      const title = entry.title ?? ''
-      const content = entry.content ?? ''
-      const prices = extractPricesFromText(title, currency)
-      const fallbackPrices = prices.length > 0 ? prices : extractPricesFromText(content, currency)
-      const price = fallbackPrices[0]
-      if (price === undefined) continue
-      const comp = toComp(title, price, currency, entry.url, now)
-      if (comp) rawComps.push(comp)
-    }
-  } else {
-    const url = new URL('https://serpapi.com/search.json')
-    url.searchParams.set('engine', 'google')
-    url.searchParams.set('q', searchQuery)
-    url.searchParams.set('api_key', apiKey)
-    url.searchParams.set('num', '10')
-
-    const response = await fetchImpl(url.toString(), { method: 'GET' })
-    if (!response.ok) {
-      throw new AiHttpError(
-        502,
-        'search_provider_error',
-        `SerpApi respondió con estado ${response.status}.`,
-        { provider: 'serpapi', status: response.status },
-      )
-    }
-
-    const payload = (await response.json()) as SerpApiResponse
-    for (const entry of payload.organic_results ?? []) {
-      const title = entry.title ?? ''
-      const snippet = entry.snippet ?? ''
-      const richPrice =
-        entry.rich_snippet?.top?.detected_extensions?.price ??
-        entry.rich_snippet?.bottom?.detected_extensions?.price
-
-      let price: number | undefined
-      if (typeof richPrice === 'number' && Number.isFinite(richPrice) && richPrice > 0) {
-        price = richPrice
-      } else {
-        const prices = extractPricesFromText(title, currency)
-        const fallbackPrices = prices.length > 0 ? prices : extractPricesFromText(snippet, currency)
-        price = fallbackPrices[0]
+      if (!response.ok) {
+        throw new AiHttpError(
+          502,
+          'search_provider_error',
+          `Tavily respondió con estado ${response.status}.`,
+          { provider: 'tavily', status: response.status },
+        )
       }
 
-      if (price === undefined) continue
-      const comp = toComp(title, price, currency, entry.link, now)
-      if (comp) rawComps.push(comp)
+      const payload = (await response.json()) as TavilyResponse
+      for (const entry of payload.results ?? []) {
+        const title = entry.title ?? ''
+        const content = entry.content ?? ''
+        const prices = extractPricesFromText(title, currency)
+        const fallbackPrices = prices.length > 0 ? prices : extractPricesFromText(content, currency)
+        const price = fallbackPrices[0]
+        if (price === undefined) continue
+        const comp = toComp(title, price, currency, entry.url, now)
+        if (comp) rawComps.push(comp)
+      }
+    } else {
+      const url = new URL('https://serpapi.com/search.json')
+      url.searchParams.set('engine', 'google')
+      url.searchParams.set('q', searchQuery)
+      url.searchParams.set('api_key', apiKey)
+      url.searchParams.set('num', '10')
+
+      const response = await fetchImpl(url.toString(), { method: 'GET' })
+      if (!response.ok) {
+        throw new AiHttpError(
+          502,
+          'search_provider_error',
+          `SerpApi respondió con estado ${response.status}.`,
+          { provider: 'serpapi', status: response.status },
+        )
+      }
+
+      const payload = (await response.json()) as SerpApiResponse
+      for (const entry of payload.organic_results ?? []) {
+        const title = entry.title ?? ''
+        const snippet = entry.snippet ?? ''
+        const richPrice =
+          entry.rich_snippet?.top?.detected_extensions?.price ??
+          entry.rich_snippet?.bottom?.detected_extensions?.price
+
+        let price: number | undefined
+        if (typeof richPrice === 'number' && Number.isFinite(richPrice) && richPrice > 0) {
+          price = richPrice
+        } else {
+          const prices = extractPricesFromText(title, currency)
+          const fallbackPrices = prices.length > 0 ? prices : extractPricesFromText(snippet, currency)
+          price = fallbackPrices[0]
+        }
+
+        if (price === undefined) continue
+        const comp = toComp(title, price, currency, entry.link, now)
+        if (comp) rawComps.push(comp)
+      }
     }
+
+    return rawComps
   }
 
-  return filterPriceOutliers(rawComps).slice(0, 20)
+  const primary = await runSearch(buildUsedComparableQuery(query))
+  const primaryFiltered = filterPriceOutliers(primary)
+  if (primaryFiltered.length >= 3) {
+    return primaryFiltered.slice(0, 20)
+  }
+
+  const collected = [...primary]
+  const passes = [buildFallbackComparableQuery(query), buildBroadComparableQuery(query)]
+  for (const passQuery of passes) {
+    let results: PriceComp[] = []
+    try {
+      results = await runSearch(passQuery)
+    } catch (error) {
+      // A failed broadening pass must not discard comparables the exact query found.
+      if (collected.length === 0) throw error
+      continue
+    }
+    collected.push(...results)
+    if (filterPriceOutliers(dedupeComps(collected)).length >= 3) break
+  }
+
+  return filterPriceOutliers(dedupeComps(collected)).slice(0, 20)
 }
