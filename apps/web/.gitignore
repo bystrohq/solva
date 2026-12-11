@@ -1,0 +1,6 @@
+# Vercel (proyecto vendetodoo, Root Directory = apps/web)
+.vercel
+
+# Variables del proyecto que baja el CLI; nunca se commitean
+.env*
+!.env.example

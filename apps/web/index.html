@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Solva: de una foto de tu cuarto a publicaciones de Mercado Libre, con el neto real y la conversación bajo control."
+    />
+    <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)" />
+
+    <!-- iOS: sin barra de Safari cuando se abre desde el ícono. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Solva" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Solva</title>
+
+    <!--
+      Tema antes del primer pintado: sin esto la app arranca clara y salta a
+      oscuro cuando React monta. Lee el mismo storage que `src/lib/store.tsx`
+      (`vendetodo/web/v1` → `settings.theme`) y cae al tema del sistema.
+    -->
+    <script>
+      (() => {
+        let theme = null
+        try {
+          const raw = localStorage.getItem('vendetodo/web/v1')
+          if (raw) {
+            const saved = JSON.parse(raw)
+            if (saved && saved.settings && saved.settings.theme !== 'auto') {
+              theme = saved.settings.theme
+            }
+          }
+        } catch {
+          /* storage bloqueado: seguimos con el sistema */
+        }
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

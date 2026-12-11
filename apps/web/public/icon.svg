@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Solva">
+  <rect width="64" height="64" rx="16" fill="#ffd43b"/>
+  <path d="M12.5 32 V20 C12.5 15.858 15.858 12.5 20 12.5 H32 V20.5 A11.5 11.5 0 0 0 20.5 32 Z" fill="#13120e"/>
+  <path d="M51.5 32 V44 C51.5 48.142 48.142 51.5 44 51.5 H32 V43.5 A11.5 11.5 0 0 0 43.5 32 Z" fill="#13120e"/>
+  <circle cx="32" cy="32" r="7.2" fill="#13120e"/>
+</svg>

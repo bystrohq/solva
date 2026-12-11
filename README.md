@@ -34,6 +34,7 @@ vendetodo/
 ├── packages/shared/        CONTRATO CONGELADO v1 (tipos, zod, fees, SSE, acciones)
 ├── apps/server/            API Hono (salud, estado, SSE, anti-ban; ML pendiente)
 ├── apps/deska-panel/       Panel (panel.json + build listo para "Load a folder")
+├── apps/web/               Web App + PWA instalable → vendetodoo.vercel.app
 ├── docs/                   CONTRACT · INSTALL_DESKA · SECURITY · DEMO_SCRIPT
 ├── .agents/skills/         deska-panel · mercadolibre-api · agent-sync
 └── scripts/validate-panel.mjs
@@ -72,6 +73,23 @@ En Deska: **Build a panel → Load a folder** → `apps/deska-panel/dist`.
 > [!IMPORTANT]
 > La carpeta del proyecto **no** se carga en Deska: tiene `node_modules` y supera el límite de 5000 archivos. Se carga `dist/`.
 
+## Web App + PWA
+
+`apps/web` (`@vendetodo/web`) es la misma app en pantalla completa, instalable en móvil y escritorio, y se publica en **<https://vendetodoo.vercel.app>** (proyecto Vercel `vendetodoo`, Root Directory `apps/web`; ver `apps/web/vercel.json`).
+
+```bash
+pnpm dev:web              # Vite en http://127.0.0.1:5180
+pnpm build:web            # build + validación de PWA (manifest, íconos, sw.js, callback.html)
+```
+
+- **Mismos tokens y mismos componentes** que el panel: la identidad no cambia entre panel, navegador y PWA instalada. Los colores son los `--vt-*` de `index.css`; el texto es el mismo.
+- **Cámara en vivo** con detección automática (TFJS COCO-SSD, cargado en diferido) y cámara del sistema como respaldo.
+- **Backend real** contra `VITE_API_BASE` (default `http://localhost:3456`); si no hay servidor, degrada a simulación sin romper nada.
+- **Instalable**: `manifest.webmanifest`, íconos 192/512 (`any` y `maskable`) generados desde `apps/deska-panel/icon.svg`, `apple-touch-icon` y service worker con app shell en caché. `/api/*` y `/health` nunca se cachean.
+- **`callback.html`** (redirect URI de Mercado Libre, issue #16) viaja en `apps/web/public/` y forma parte del deploy.
+
+Los íconos se regeneran con `pnpm --filter @vendetodo/web icons` cuando cambia el logo.
+
 ## El detalle que define la arquitectura
 
 Deska no permite que un paquete declare `agent` **y** `network` a la vez (y `network` exige hosts https, sin puerto ni `localhost`). Como las 6 acciones MCP son el corazón del proyecto, el panel no declara `network`. Consecuencia:
@@ -87,11 +105,13 @@ El panel detecta el modo solo y muestra un chip. Ver [`docs/INSTALL_DESKA.md`](d
 | --- | --- |
 | `pnpm dev:server` | API + SSE con watch |
 | `pnpm dev:panel` | Vite para la página en localhost |
+| `pnpm dev:web` | Vite de la Web App/PWA en `http://127.0.0.1:5180` |
 | `pnpm build:panel` | Build del panel + copia `panel.json`/`icon.svg` a `dist/` |
+| `pnpm build:web` | Build de `apps/web` + validación de PWA para Vercel |
 | `pnpm check:panel` | Valida `panel.json` contra las reglas reales de Deska (incluye drift de acciones) |
 | `pnpm typecheck` | `tsc --noEmit` en todos los workspaces |
 | `pnpm test` | Vitest (servidor) |
-| `pnpm build` | shared → server → panel |
+| `pnpm build` | shared → server → panel → web |
 
 ## Estado
 

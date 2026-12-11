@@ -1,0 +1,33 @@
+{
+  "name": "@vendetodo/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Web App + PWA instalable de VendeTodo: cuarto, tasación, ventas y bandeja.",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @vendetodo/shared build && vite --port 5180 --strictPort",
+    "build": "pnpm --filter @vendetodo/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/check-build.mjs",
+    "preview": "vite preview --port 5181 --strictPort",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "@tensorflow-models/coco-ssd": "^2.2.3",
+    "@tensorflow/tfjs": "^4.22.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vendetodo/design-tokens": "workspace:*",
+    "@vendetodo/shared": "workspace:*",
+    "@vitejs/plugin-react": "^5.0.0",
+    "sharp": "^0.34.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.0"
+  }
+}
