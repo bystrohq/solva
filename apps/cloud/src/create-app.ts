@@ -689,6 +689,14 @@ function mapMlError(error: unknown): CloudHttpError {
       'La sesión de Mercado Libre expiró. Reconectá la cuenta.',
     )
   }
+  if (error.status === 403) {
+    return new CloudHttpError(
+      502,
+      'ml_forbidden',
+      'Mercado Libre bloqueó publicaciones y preguntas para la app de Solva: falta la certificación en DevCenter.',
+      error.details,
+    )
+  }
   if (error.status === 429) {
     return new CloudHttpError(
       429,

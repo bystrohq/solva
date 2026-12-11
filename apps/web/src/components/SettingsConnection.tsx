@@ -22,30 +22,40 @@ export function SettingsConnection({
 }) {
   const ml = state.snapshot.ml
   const real = state.mode === 'live'
+  const cloud = isCloudConfigured()
 
   return (
     <>
       <SettingsBlock title="Datos">
         <SettingsPanel>
-          <Segmented
-            value={state.mode}
-            size="md"
-            options={[
-              { value: 'mock', label: 'Simulación' },
-              { value: 'live', label: 'Backend real' },
-            ]}
-            onChange={(mode) => void commands.setMode(mode)}
-          />
-          <p className="mt-2.5 text-[14px] leading-snug text-muted">
-            {real
-              ? 'Datos del servidor local (localhost:3456).'
-              : 'Todo de ejemplo. Nada sale a internet.'}
-          </p>
-          {state.serverNote ? (
-            <p className="mt-2 rounded-xl bg-paper-2 px-3 py-2 text-[13px] leading-snug">
-              <strong className="font-semibold">Último aviso:</strong> {state.serverNote}
+          {cloud ? (
+            <p className="text-[14px] leading-snug text-muted">
+              Esta versión usa datos de ejemplo. Tus publicaciones y preguntas reales están en{' '}
+              <span className="font-semibold text-ink">Cuenta cloud</span>.
             </p>
-          ) : null}
+          ) : (
+            <>
+              <Segmented
+                value={state.mode}
+                size="md"
+                options={[
+                  { value: 'mock', label: 'Simulación' },
+                  { value: 'live', label: 'Backend real' },
+                ]}
+                onChange={(mode) => void commands.setMode(mode)}
+              />
+              <p className="mt-2.5 text-[14px] leading-snug text-muted">
+                {real
+                  ? 'Datos del servidor local (localhost:3456).'
+                  : 'Todo de ejemplo. Nada sale a internet.'}
+              </p>
+              {state.serverNote ? (
+                <p className="mt-2 rounded-xl bg-paper-2 px-3 py-2 text-[13px] leading-snug">
+                  <strong className="font-semibold">Último aviso:</strong> {state.serverNote}
+                </p>
+              ) : null}
+            </>
+          )}
         </SettingsPanel>
       </SettingsBlock>
 

@@ -187,7 +187,9 @@ export default function AccountPage() {
         )
         await refreshAll()
       } catch (err: unknown) {
-        if (!silent) setError(errorMessage(err))
+        // El sync automático también avisa: si falla, el "Sincronizando…" quedaría colgado.
+        setNotice(null)
+        setError(errorMessage(err))
       } finally {
         busyRef.current = false
         if (!silent) setBusy(null)

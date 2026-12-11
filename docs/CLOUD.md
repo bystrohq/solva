@@ -156,6 +156,11 @@ empaqueta en el navegador.
    `/items?ids=…`) y las preguntas sin responder (`/questions/search`) del
    usuario. El MVP no corre un worker 24/7: sincroniza on-demand.
 5. `POST /api/ml/disconnect` borra los tokens cifrados del tenant.
+6. **Certificación de la app**: publicaciones y preguntas exigen la app
+   certificada en DevCenter. Sin certificación, ML responde
+   `403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES`; el API lo traduce a
+   `502 ml_forbidden` con un mensaje accionable. El OAuth y `/users/me`
+   funcionan igual, así que la cuenta se conecta aunque el sync falle.
 
 Cada persona conecta **su** cuenta: `ml_connections.tenant_id` es único y el
 callback usa el `tenant_id` guardado en el `state`, no un header del navegador.
