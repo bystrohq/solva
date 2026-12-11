@@ -33,6 +33,7 @@ const SCHEMA_SQL = `
     status              TEXT NOT NULL DEFAULT 'draft',
     price               REAL,
     ml_item_id          TEXT,
+    ml_permalink        TEXT,
     image_url           TEXT,
     ml_picture_ids_json TEXT,
     bbox_json           TEXT,
@@ -129,6 +130,7 @@ export function createDatabase(databasePath: string = env.DATABASE_PATH): Sqlite
   ensureColumn(database, 'rooms', 'image_url', 'TEXT')
   ensureColumn(database, 'rooms', 'updated_at', "TEXT NOT NULL DEFAULT ''")
   ensureColumn(database, 'items', 'description', 'TEXT')
+  ensureColumn(database, 'items', 'ml_permalink', 'TEXT')
   ensureColumn(database, 'items', 'image_url', 'TEXT')
   ensureColumn(database, 'items', 'ml_picture_ids_json', 'TEXT')
   ensureColumn(database, 'ml_connections', 'user_id', 'TEXT')

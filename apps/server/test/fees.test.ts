@@ -187,3 +187,81 @@ describe('ítems baratos en ML vs canales directos (fb / wa)', () => {
     expect(DEFAULT_FEE_TABLES.MLA.direct.feeRate).toBe(0)
   })
 })
+
+describe('computeNetBreakdown con mlOverrides reales de Mercado Libre', () => {
+  it('usa comisión exacta, cargo fijo, cero cuotas en gold_special y envío 0 a cargo del comprador', () => {
+    const result = computeNetBreakdown({
+      site: 'MLA',
+      channel: 'ml',
+      price: 100_000,
+      costBasis: 50_000,
+      size: 'medium',
+      mlOverrides: {
+        commissionRate: 0.135,
+        commissionAmount: 13_500,
+        fixedFee: 1_000,
+        installmentsRate: 0,
+        installmentsAmount: 0,
+        shippingCost: 0,
+        commissionLabel: 'Comisión Mercado Libre Clásica (gold_special) (13.5%)',
+        shippingLabel: 'Envío Mercado Envíos (a cargo del comprador)',
+        notes: 'Costos reales confirmados con Mercado Libre (listing_prices + shipping_preferences).',
+      },
+    })
+
+    // 13500 commission + 1000 fixed + 0 installments + 0 shipping = 14500
+    expect(result.totalFees).toBe(14_500)
+    expect(result.netPerUnit).toBe(85_500)
+    expect(result.fees).toHaveLength(2)
+    expect(result.fees.find((f) => f.kind === 'commission')).toMatchObject({
+      amount: 13_500,
+      label: 'Comisión Mercado Libre Clásica (gold_special) (13.5%)',
+    })
+    expect(result.fees.find((f) => f.kind === 'fixed')?.amount).toBe(1_000)
+    expect(result.fees.find((f) => f.kind === 'installments')).toBeUndefined()
+    expect(result.fees.find((f) => f.kind === 'shipping')).toBeUndefined()
+    expect(result.notes).toContain('Costos reales confirmados con Mercado Libre')
+
+    // breakEven = (50000 + 1000) / (1 - 0.135) = 58959.53 -> ceil to 100 = 59000
+    expect(result.breakEvenPrice).toBe(59_000)
+    // recommended = (50000 * 1.25 + 1000) / 0.865 = 73410.40 -> ceil to 100 = 73500
+    expect(result.recommendedPrice).toBe(73_500)
+  })
+
+  it('aplica financing_add_on_fee en gold_pro e ignora mlOverrides en canales directos', () => {
+    const mlPro = computeNetBreakdown({
+      site: 'MLM',
+      channel: 'ml',
+      price: 2_000,
+      size: 'small',
+      mlOverrides: {
+        commissionRate: 0.14,
+        commissionAmount: 280,
+        fixedFee: 25,
+        installmentsRate: 0.045,
+        installmentsAmount: 90,
+        shippingCost: 90,
+      },
+    })
+
+    // 280 + 25 + 90 + 90 = 485
+    expect(mlPro.totalFees).toBe(485)
+    expect(mlPro.netPerUnit).toBe(1_515)
+    expect(mlPro.fees.find((f) => f.kind === 'installments')?.amount).toBe(90)
+    expect(mlPro.fees.find((f) => f.kind === 'shipping')?.amount).toBe(90)
+
+    const directFb = computeNetBreakdown({
+      site: 'MLM',
+      channel: 'fb',
+      price: 2_000,
+      mlOverrides: {
+        commissionAmount: 500,
+        fixedFee: 100,
+        shippingCost: 200,
+      },
+    })
+
+    expect(directFb.totalFees).toBe(0)
+    expect(directFb.netPerUnit).toBe(2_000)
+  })
+})

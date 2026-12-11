@@ -76,9 +76,74 @@ function buildMockMlFetch(): FetchLike {
       )
     }
 
+    if (/\/categories\/MLA\d+$/.test(url) && method === 'GET') {
+      const catId = url.split('/').pop() ?? 'MLA3530'
+      return new Response(
+        JSON.stringify({
+          id: catId,
+          name: 'Categoría Mock',
+          children_categories: [],
+          settings: {
+            listing_allowed: true,
+            item_conditions: ['used', 'new'],
+            shipping_modes: ['me2', 'not_specified'],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }
+
+    if (/\/sites\/MLA\/listing_prices/.test(url) && method === 'GET') {
+      return new Response(
+        JSON.stringify([
+          {
+            listing_type_id: 'gold_special',
+            listing_type_name: 'Clásica',
+            sale_fee_amount: 39_200,
+            listing_fee_amount: 0,
+            requires_picture: true,
+            currency_id: 'ARS',
+            sale_fee_details: {
+              percentage_fee: 14,
+              fixed_fee: 0,
+              financing_add_on_fee: 0,
+            },
+          },
+        ]),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }
+
+    if (/\/users\/\d+\/shipping_preferences/.test(url) && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          modes: ['me2'],
+          local_pick_up: true,
+          free_configurations: [
+            {
+              condition: { value: 33_000, type: 'price' },
+              rule: { default: true, free_mode: 'country', free_shipping_flag: true },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }
+
+    if (/\/users\/\d+\/items\/search/.test(url) && method === 'GET') {
+      return new Response(JSON.stringify({ results: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+
     if (url.endsWith('/items') && method === 'POST') {
       return new Response(
-        JSON.stringify({ id: 'MLA555444333', status: 'active' }),
+        JSON.stringify({
+          id: 'MLA555444333',
+          status: 'active',
+          permalink: 'https://articulo.mercadolibre.com.ar/MLA-555444333-item',
+        }),
         { status: 201, headers: { 'content-type': 'application/json' } },
       )
     }
@@ -349,9 +414,18 @@ describe('REST + SSE integration with mocked ML API', () => {
         body: JSON.stringify({ price: 280_000 }),
       })
       expect(pubRes.status).toBe(200)
-      const pubItem = (await pubRes.json()) as { status: string; mlItemId?: string }
+      const pubItem = (await pubRes.json()) as {
+        status: string
+        mlItemId?: string
+        mlPermalink?: string
+      }
       expect(pubItem.status).toBe('published')
       expect(pubItem.mlItemId).toBe('MLA555444333')
+      expect(pubItem.mlPermalink).toBe('https://articulo.mercadolibre.com.ar/MLA-555444333-item')
+
+      // Verify live ML listing_prices fee confirmation persisted in evaluation
+      const storedEval = runtime.store.getLatestEvaluation(item.id)
+      expect(storedEval?.net.notes).toContain('listing_prices')
 
       // Incoming ML question webhook -> auto-negotiates and calls POST /answers
       const qWebhookRes = await runtime.app.request('/api/ml/webhook', {

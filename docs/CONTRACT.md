@@ -196,15 +196,16 @@ Valida `state` (un solo uso, timing-safe), canjea el código en `POST https://ap
 (`grant_type=authorization_code`, `code_verifier`, `redirect_uri` exacta) y guarda **cifrados** access y refresh token.
 → `200` `{ ok: true, siteId, nickname, expiresAt }`. Errores: `400 invalid_state`, `502 ml_token_exchange`.
 
-### `POST /api/items/:id/publish` ⬜
+### `POST /api/items/:id/publish` ✅
 
 ```json
 { "price": 320000, "categoryId": "MLA1051", "pictures": ["https://…"], "attributes": [{ "id": "BRAND", "value_name": "Renzo" }] }
 ```
 
-→ `200` `RoomItem` con `status: "published"` y `mlItemId`.
+→ `200` `RoomItem` con `status: "published"`, `mlItemId` y `mlPermalink` (aditivo, opcional).
+Antes de publicar, el servidor resuelve la categoría hoja oficial (`/sites/{SITE_ID}/categories` + `/categories/{ID}`), confirma comisiones y envío reales vía `GET /sites/{SITE_ID}/listing_prices` y `GET /users/{USER_ID}/shipping_preferences` (actualizando la evaluación persistida con el neto real), comprime recortes `sharp` a `<= 1200px` y `<= 1 MB`, completa atributos requeridos (`ITEM_CONDITION`, `EMPTY_GTIN_REASON`) y garantiza idempotencia (`PUT /items/{ID}` si estaba pausado o recuperación por `seller_custom_field`).
 Precondición: `status ∈ {draft, evaluated, paused, delisted, error}` (`PUBLISHABLE_STATUSES`).
-Errores: `409 invalid_status`, `422 ml_validation` (detalle de ML), `429 ml_rate_limited`.
+Errores: `409 invalid_status`, `422 ml_validation` / `ml_picture_unresolvable`, `429 ml_rate_limited`.
 
 ### `POST /api/items/:id/delist` ⬜
 

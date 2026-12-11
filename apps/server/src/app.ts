@@ -105,6 +105,8 @@ const EvaluateBodySchema = z.object({
   channel: ChannelSchema.optional(),
   condition: ItemConditionSchema.optional(),
   packagingCost: z.number().nonnegative().optional(),
+  categoryId: z.string().trim().min(2).max(64).optional(),
+  listingTypeId: z.string().trim().min(1).max(40).optional(),
 })
 
 const PublishBodySchema = z.object({
@@ -113,15 +115,22 @@ const PublishBodySchema = z.object({
   pictures: z.array(z.string().max(2048)).max(12).optional(),
   attributes: z
     .array(
-      z.object({
-        id: z.string().min(1).max(64),
-        value_name: z.string().min(1).max(200),
-      }),
+      z
+        .object({
+          id: z.string().min(1).max(64),
+          value_name: z.string().min(1).max(200).optional(),
+          value_id: z.string().min(1).max(120).optional(),
+        })
+        .refine((a) => Boolean(a.value_name || a.value_id), {
+          message: 'Cada atributo requiere `value_name` o `value_id`.',
+        }),
     )
     .max(50)
     .optional(),
   listingTypeId: z.string().trim().min(1).max(40).optional(),
   description: z.string().max(4000).optional(),
+  size: z.enum(['small', 'medium', 'large']).optional(),
+  freeShipping: z.boolean().optional(),
 })
 
 const LinkMlBodySchema = z.object({
@@ -302,6 +311,9 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
       store,
       config,
       ...(options.searchFn ? { searchFn: options.searchFn } : {}),
+      ...(mlService.getRealFeeQuote
+        ? { mlFeeQuoteProvider: (req) => mlService.getRealFeeQuote!(req) }
+        : {}),
     })
 
   const app = new Hono()
