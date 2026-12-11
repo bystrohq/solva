@@ -1,23 +1,21 @@
 # Supabase · Solva cloud
 
-- Proyecto: **Bystro** (`zculmnextunpdepjezfl`, `sa-east-1`).
-- Schema: **`solva`** (aislado de `app`, que es de Bystro).
+- Proyecto: **Solva** (`xrcpnglnvkhhmkqaekwo`, org Solva, `sa-east-1`).
+- Schema: **`solva`**.
 - Migraciones: [`migrations/`](migrations/).
 - Test de RLS: [`tests/rls_isolation.sql`](tests/rls_isolation.sql).
 - Tipos generados: `apps/cloud/src/supabase-types.gen.ts`.
 
 ## Aplicar migraciones
 
-En este proyecto compartido las migraciones se aplicaron con el **MCP de
-Supabase**, que guarda la versión con la hora de aplicación. El historial remoto
-no coincide con los timestamps de los archivos: **no usar `supabase db push`
-contra `zculmnextunpdepjezfl`**. Aplicar cambios por MCP o pegando el SQL en el
-SQL Editor, en orden (son idempotentes).
-
-En un proyecto dedicado nuevo:
+Las migraciones se aplicaron al proyecto dedicado con la **Management API**
+(`POST /v1/projects/xrcpnglnvkhhmkqaekwo/database/query`) porque la conexión
+directa es IPv6-only y el CLI no la resuelve en este equipo. Para cambios
+futuros: Management API o SQL Editor del dashboard, en orden (son idempotentes).
+Si hay pooler/directo disponible:
 
 ```bash
-supabase link --project-ref <nuevo-ref>
+supabase link --project-ref xrcpnglnvkhhmkqaekwo
 supabase db push
 ```
 
@@ -35,7 +33,7 @@ psql "$DATABASE_URL" -f supabase/tests/rls_isolation.sql
 ## Regenerar tipos
 
 ```bash
-supabase gen types typescript --project-id zculmnextunpdepjezfl --schema solva \
+supabase gen types typescript --project-id xrcpnglnvkhhmkqaekwo --schema solva \
   > apps/cloud/src/supabase-types.gen.ts
 ```
 

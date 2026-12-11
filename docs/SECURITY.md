@@ -287,4 +287,5 @@ Implementado en [`apps/cloud`](../apps/cloud) + [`supabase/migrations`](../supab
 - Webhooks de ML con validación de firma y cola persistente (hoy sync on-demand).
 - Retención/anonimización de PII de compradores.
 - KMS gestionado para `TOKEN_ENCRYPTION_KEY` y auditoría de accesos al service role.
-- Mover a un proyecto Supabase dedicado si se quiere aislar Auth y recursos de Bystro.
+- El proyecto dedicado **Solva** ya está separado de Bystro. El schema `solva`
+  de Bystro quedó como fallback vacío; no se borró.

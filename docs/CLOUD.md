@@ -7,16 +7,14 @@ igual y no depende de nada de esto.
 - Web App: <https://app-solva.vercel.app> → `/cuenta`
 - API cloud: `apps/cloud` (Hono + Supabase)
 - Migraciones: `supabase/migrations/`
-- Proyecto Supabase: **Bystro** (`zculmnextunpdepjezfl`, `sa-east-1`), schema
-  dedicado **`solva`**.
+- Proyecto Supabase: **Solva** (`xrcpnglnvkhhmkqaekwo`, org Solva,
+  `bystrolabsdevs@gmail.com`, `sa-east-1`), schema dedicado **`solva`**.
 
 > [!IMPORTANT]
-> El plan free de Supabase no permitía crear un proyecto nuevo (`solva`): la org
-> Bystro está en el límite de 2 proyectos activos. La decisión del MVP fue usar
-> el proyecto Bystro existente con un **schema `solva` aislado** (sin borrar
-> ningún proyecto ni dato). Las tablas de Bystro viven en `app`; Solva nunca las
-> toca. Si más adelante se pasa a un proyecto dedicado, las migraciones se
-> aplican igual y sólo cambian `SUPABASE_URL` y las claves.
+> El proyecto dedicado ya existe y es el primario. Antes de tenerlo, el MVP usó
+> el schema `solva` del proyecto Bystro como fallback; quedó **vacío** y no se
+> borró nada. Las migraciones son las mismas: sólo cambian `SUPABASE_URL`, las
+> claves y el proyecto al que se aplican.
 
 ## 1. Arquitectura
 
@@ -61,19 +59,19 @@ Orden (todas en `supabase/migrations/`):
 | `20261211000400_solva_ensure_tenant.sql` | Bootstrap idempotente para usuarios existentes (RPC `ensure_tenant`). |
 | `20261211000500_solva_tenant_cleanup.sql` | Borra el tenant cuando se va el último miembro. |
 
-Estas migraciones se aplicaron al proyecto compartido con el **MCP de Supabase**
-(`apply_migration`), que registra la versión con la hora de aplicación
-(`2026121116…`). Por eso **no corras `supabase db push` contra este proyecto**:
-el historial remoto no coincide con los timestamps de los archivos y el CLI
-puede pedir reparar historial. Para cambios futuros, aplicá el SQL por MCP o en
-el SQL Editor.
+Las migraciones se aplicaron al proyecto dedicado con la **Management API**
+(`POST /v1/projects/{ref}/database/query`) usando un PAT con acceso a la org
+Solva. La conexión directa `db.xrcpnglnvkhhmkqaekwo.supabase.co` es IPv6-only y
+el CLI no la resuelve en este equipo; el SQL Editor del dashboard también sirve.
+Para cambios futuros, aplicá el SQL por Management API o en el SQL Editor.
 
-En un proyecto **dedicado nuevo** (historias limpias) sí funciona el flujo CLI:
+En un proyecto con conexión directa o pooler disponible, el flujo CLI también
+funciona:
 
 ```bash
-supabase link --project-ref <nuevo-ref>
+supabase link --project-ref xrcpnglnvkhhmkqaekwo
 supabase db push
-supabase gen types typescript --project-id <nuevo-ref> --schema solva \
+supabase gen types typescript --project-id xrcpnglnvkhhmkqaekwo --schema solva \
   > apps/cloud/src/supabase-types.gen.ts
 ```
 
@@ -104,7 +102,7 @@ Termina con `ROLLBACK`: no deja datos. En el proyecto actual se corrió y devolv
 
 | Variable | Obligatoria | Qué es |
 | --- | --- | --- |
-| `SUPABASE_URL` | sí | `https://zculmnextunpdepjezfl.supabase.co` |
+| `SUPABASE_URL` | sí | `https://xrcpnglnvkhhmkqaekwo.supabase.co` |
 | `SUPABASE_ANON_KEY` | sí | publishable/anon key (pública) |
 | `SUPABASE_SERVICE_ROLE_KEY` | sí | **secreto**, sólo server |
 | `ML_CLIENT_ID` | sí | `8136415021963615` (app Solva) |
@@ -247,9 +245,9 @@ base real.
   recortes sigue en el modo local/Deska.
 - Sin rate limiting por usuario todavía; ML ya impone sus límites y el cliente
   mapea `429`.
-- El proyecto Supabase es compartido con Bystro (schema `solva`). Aislamiento de
-  datos por schema + RLS; para aislar también Auth/recursos, migrar a un
-  proyecto dedicado.
+- El proyecto dedicado **Solva** ya está separado de Bystro. El schema `solva`
+  del proyecto Bystro quedó como fallback vacío; no se borró. Si se retira, hay
+  que confirmarlo con el dueño de Bystro.
 
 ## 11. Troubleshooting
 
