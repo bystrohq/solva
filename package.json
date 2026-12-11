@@ -11,11 +11,12 @@
     "pnpm": ">=10"
   },
   "scripts": {
-    "build": "pnpm --filter @solva/shared build && pnpm --filter @solva/server build && pnpm --filter @solva/panel build && pnpm --filter @solva/web build",
+    "build": "pnpm --filter @solva/shared build && pnpm --filter @solva/server build && pnpm --filter @solva/cloud build && pnpm --filter @solva/panel build && pnpm --filter @solva/web build",
     "typecheck": "pnpm --filter @solva/shared build && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "test:smoke": "pnpm --filter @solva/server test:smoke",
     "dev:server": "pnpm --filter @solva/shared build && pnpm --filter @solva/server dev",
+    "dev:cloud": "pnpm --filter @solva/shared build && pnpm --filter @solva/cloud dev",
     "dev:panel": "pnpm --filter @solva/panel dev",
     "dev:web": "pnpm --filter @solva/web dev",
     "build:panel": "pnpm --filter @solva/panel build",

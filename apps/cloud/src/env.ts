@@ -1,0 +1,67 @@
+/**
+ * Configuración validada del API cloud.
+ *
+ * Nada de secretos tiene default: si falta, el endpoint que lo necesita
+ * responde 503 `cloud_not_configured` en vez de arrancar en un modo inseguro.
+ */
+import { z } from 'zod'
+import { CountrySiteSchema } from '@solva/shared'
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3457),
+  HOST: z.string().default('127.0.0.1'),
+  PUBLIC_BASE_URL: z.string().default('http://127.0.0.1:3457'),
+  APP_BASE_URL: z.string().default('https://app-solva.vercel.app'),
+  CORS_ORIGINS: z
+    .string()
+    .default(
+      'http://127.0.0.1:5180,http://localhost:5180,https://app-solva.vercel.app',
+    ),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+
+  SUPABASE_URL: z.string().default(''),
+  SUPABASE_ANON_KEY: z.string().default(''),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
+  SUPABASE_SCHEMA: z.string().default('solva'),
+
+  ML_CLIENT_ID: z.string().default(''),
+  ML_CLIENT_SECRET: z.string().default(''),
+  ML_SITE_ID: CountrySiteSchema.default('MLA'),
+  ML_REDIRECT_URI: z.string().default('https://api-solva.vercel.app/api/ml/callback'),
+
+  /** 32 bytes en base64 o hex. Cifra tokens ML y firma tickets SSE. */
+  TOKEN_ENCRYPTION_KEY: z.string().default(''),
+  CLOUD_EVENT_POLL_MS: z.coerce.number().int().min(500).max(30_000).default(3000),
+  CLOUD_SSE_TICKET_TTL_MS: z.coerce.number().int().min(5_000).max(300_000).default(60_000),
+})
+
+export type Env = z.infer<typeof EnvSchema>
+
+export function parseEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+  return EnvSchema.parse(raw)
+}
+
+export const env: Env = parseEnv()
+
+export function isSupabaseConfigured(config: Env): boolean {
+  return Boolean(
+    config.SUPABASE_URL.trim() &&
+      config.SUPABASE_ANON_KEY.trim() &&
+      config.SUPABASE_SERVICE_ROLE_KEY.trim(),
+  )
+}
+
+export function isMlConfigured(config: Env): boolean {
+  return Boolean(
+    config.ML_CLIENT_ID.trim() &&
+      config.ML_CLIENT_SECRET.trim() &&
+      config.TOKEN_ENCRYPTION_KEY.trim(),
+  )
+}
+
+export function allowedOrigins(config: Env): string[] {
+  return config.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+}
