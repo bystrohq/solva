@@ -105,6 +105,8 @@ export const RoomItemSchema = z.object({
   imageUrl: z.string().max(2048).optional(),
   notes: z.string().max(2000).optional(),
   mlItemId: MlItemIdSchema.optional(),
+  /** Permalink público de Mercado Libre (`https://articulo.mercadolibre.com.ar/MLA-...`). */
+  mlPermalink: z.string().max(2048).optional(),
   /** Último precio de lista, en la moneda del sitio. */
   price: z.number().nonnegative().optional(),
   createdAt: IsoDateTimeSchema,

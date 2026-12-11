@@ -364,12 +364,12 @@ async function optimizeImageForMl(input: Buffer): Promise<Buffer> {
 function buildItemAttributes(
   item: RoomItem,
   categoryAttributes: MlCategoryAttribute[],
-  inputAttributes?: Array<{ id: string; value_name: string }>,
+  inputAttributes?: Array<{ id: string; value_name?: string; value_id?: string }>,
 ): Array<{ id: string; value_name: string }> {
   const merged = new Map<string, string>()
 
   for (const attr of inputAttributes ?? []) {
-    if (attr.id.trim() && attr.value_name.trim()) {
+    if (attr.id.trim() && attr.value_name?.trim()) {
       merged.set(attr.id.trim(), attr.value_name.trim())
     }
   }

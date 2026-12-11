@@ -125,6 +125,25 @@ export function formatMoney(amount: number, currency: Currency): string {
   }).format(amount)
 }
 
+export interface MlFeeOverrides {
+  /** Effective commission rate as fraction (0..0.9). Used for breakEven/recommended if provided. */
+  commissionRate?: number
+  /** Exact variable commission amount from ML listing_prices (excludes fixedFee & financing). */
+  commissionAmount?: number
+  /** Exact fixed fee per unit (sale_fee_details.fixed_fee + listing_fee_amount). */
+  fixedFee?: number
+  /** Exact installments/financing rate (0..0.9). Set to 0 for gold_special when financing_add_on_fee === 0. */
+  installmentsRate?: number
+  /** Exact installments/financing amount if returned directly by ML. */
+  installmentsAmount?: number
+  /** Exact seller-paid shipping cost (0 when buyer pays or local pickup). */
+  shippingCost?: number
+  /** Custom line labels & notes for UI transparency. */
+  commissionLabel?: string
+  shippingLabel?: string
+  notes?: string
+}
+
 export interface NetInput {
   site: CountrySite
   channel: Channel
@@ -136,6 +155,8 @@ export interface NetInput {
   taxRate?: number
   /** Margen objetivo sobre el costo, para `recommendedPrice`. Default 0.25. */
   targetMarginPct?: number
+  /** Overrides reales obtenidos de la API de Mercado Libre (`listing_prices` + `shipping_preferences`). */
+  mlOverrides?: MlFeeOverrides
 }
 
 const MAX_TOTAL_RATE = 0.9
@@ -154,10 +175,40 @@ export function computeNetBreakdown(input: NetInput): NetBreakdown {
   const isMl = input.channel === 'ml'
   const size = input.size ?? DEFAULT_ITEM_SIZE
 
-  const commissionRate = isMl ? table.ml.commissionRate : table.direct.feeRate
-  const installmentsRate = isMl ? table.ml.installmentsRate : 0
-  const fixedFee = isMl ? table.ml.fixedFee : 0
-  const shipping = isMl ? table.ml.shippingPaidBySeller[size] : table.direct.shippingPaidBySeller
+  const overrides = isMl ? input.mlOverrides : undefined
+  const defaultCommissionRate = isMl ? table.ml.commissionRate : table.direct.feeRate
+  const defaultInstallmentsRate = isMl ? table.ml.installmentsRate : 0
+
+  const commissionAmount = isMl
+    ? overrides?.commissionAmount !== undefined
+      ? Math.max(0, overrides.commissionAmount)
+      : price * clampRate(overrides?.commissionRate ?? defaultCommissionRate)
+    : price * defaultCommissionRate
+  const commissionRate = isMl
+    ? overrides?.commissionRate !== undefined
+      ? clampRate(overrides.commissionRate)
+      : price > 0 && overrides?.commissionAmount !== undefined
+        ? clampRate(commissionAmount / price)
+        : defaultCommissionRate
+    : defaultCommissionRate
+
+  const installmentsAmount = isMl
+    ? overrides?.installmentsAmount !== undefined
+      ? Math.max(0, overrides.installmentsAmount)
+      : price * clampRate(overrides?.installmentsRate ?? defaultInstallmentsRate)
+    : 0
+  const installmentsRate = isMl
+    ? overrides?.installmentsRate !== undefined
+      ? clampRate(overrides.installmentsRate)
+      : price > 0 && overrides?.installmentsAmount !== undefined
+        ? clampRate(installmentsAmount / price)
+        : defaultInstallmentsRate
+    : 0
+
+  const fixedFee = isMl ? Math.max(0, overrides?.fixedFee ?? table.ml.fixedFee) : 0
+  const shipping = isMl
+    ? Math.max(0, overrides?.shippingCost ?? table.ml.shippingPaidBySeller[size])
+    : table.direct.shippingPaidBySeller
 
   const fees: FeeLine[] = []
   const push = (id: string, label: string, kind: FeeLine['kind'], amount: number) => {
@@ -172,10 +223,22 @@ export function computeNetBreakdown(input: NetInput): NetBreakdown {
     })
   }
 
-  push('commission', isMl ? `Comisión Mercado Libre (${pct(commissionRate)})` : 'Comisión pasarela', 'commission', price * commissionRate)
+  push(
+    'commission',
+    isMl
+      ? (overrides?.commissionLabel ?? `Comisión Mercado Libre (${pct(commissionRate)})`)
+      : 'Comisión pasarela',
+    'commission',
+    commissionAmount,
+  )
   push('fixed', 'Cargo fijo', 'fixed', fixedFee)
-  push('shipping', 'Envío a cargo del vendedor', 'shipping', shipping)
-  push('installments', `Costo de cuotas (${pct(installmentsRate)})`, 'installments', price * installmentsRate)
+  push(
+    'shipping',
+    overrides?.shippingLabel ?? 'Envío a cargo del vendedor',
+    'shipping',
+    shipping,
+  )
+  push('installments', `Costo de cuotas (${pct(installmentsRate)})`, 'installments', installmentsAmount)
   push('tax', `Impuestos (${pct(taxRate)})`, 'tax', price * taxRate)
 
   const totalFees = round2(fees.reduce((sum, fee) => sum + fee.amount, 0))
@@ -201,7 +264,7 @@ export function computeNetBreakdown(input: NetInput): NetBreakdown {
     netPerUnit,
     breakEvenPrice: roundPrice(breakEvenRaw, currency),
     recommendedPrice: roundPrice(Math.max(recommendedRaw, breakEvenRaw), currency),
-    notes: isMl ? table.notes : 'Venta directa: sin comisión de marketplace.',
+    notes: isMl ? (overrides?.notes ?? table.notes) : 'Venta directa: sin comisión de marketplace.',
   }
   if (costBasis !== undefined) breakdown.costBasis = round2(costBasis)
   if (marginPct !== undefined) breakdown.marginPct = marginPct

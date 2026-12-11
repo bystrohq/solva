@@ -10,6 +10,7 @@ import type {
   EvaluationResult,
   ItemCondition,
   ItemSize,
+  MlFeeOverrides,
   NegotiationPolicy,
   RoomItem,
   RoomScanResult,
@@ -60,6 +61,8 @@ export interface EvaluateItemRequest {
   channel?: Channel
   condition?: ItemCondition
   packagingCost?: number
+  categoryId?: string
+  listingTypeId?: string
 }
 
 export interface NegotiationDraftResult {
@@ -92,13 +95,77 @@ export interface NegotiationService {
 // Mercado Libre Integration (Subagent A)
 // ---------------------------------------------------------------------------
 
+export interface MlCategorySummary {
+  id: string
+  name: string
+}
+
+export interface MlCategorySettings {
+  listing_allowed?: boolean
+  item_conditions?: string[]
+  shipping_modes?: string[]
+  buying_modes?: string[]
+  max_title_length?: number
+}
+
+export interface MlCategoryDetail {
+  id: string
+  name: string
+  children_categories?: MlCategorySummary[]
+  settings?: MlCategorySettings
+  path_from_root?: MlCategorySummary[]
+}
+
+export interface ResolvedCategory {
+  categoryId: string
+  categoryName?: string
+  source: 'explicit' | 'static-rule' | 'category-tree' | 'fallback'
+  detail?: MlCategoryDetail
+}
+
+export type MlCategoryResolverFn = (
+  item: Pick<RoomItem, 'name' | 'description' | 'brand' | 'model' | 'condition'>,
+  siteId: CountrySite,
+  explicitCategoryId?: string,
+) => Promise<ResolvedCategory>
+
+export interface MlFeeQuoteInput {
+  siteId: CountrySite
+  price: number
+  categoryId?: string
+  item?: Pick<RoomItem, 'name' | 'description' | 'brand' | 'model' | 'condition'>
+  condition?: ItemCondition
+  listingTypeId?: string
+  size?: ItemSize
+  freeShipping?: boolean
+}
+
+export interface MlFeeQuote {
+  source: 'ml-live' | 'fallback-table'
+  siteId: CountrySite
+  categoryId: string
+  listingTypeId: string
+  listingTypeName?: string
+  requiresPicture: boolean
+  shippingMode: 'me2' | 'custom' | 'not_specified'
+  localPickUp: boolean
+  freeShipping: boolean
+  sellerPaysShipping: boolean
+  freeShippingThreshold?: number
+  overrides: MlFeeOverrides
+}
+
+export type MlFeeQuoteProvider = (input: MlFeeQuoteInput) => Promise<MlFeeQuote>
+
 export interface PublishItemRequest {
   price?: number
   categoryId?: string
   pictures?: string[]
-  attributes?: Array<{ id: string; value_name: string }>
+  attributes?: Array<{ id: string; value_name?: string; value_id?: string }>
   listingTypeId?: string
   description?: string
+  size?: ItemSize
+  freeShipping?: boolean
 }
 
 export interface DelistItemRequest {
@@ -138,4 +205,5 @@ export interface MlIntegrationService {
   pollQuestionsOnce(): Promise<number>
   startPolling(): void
   stopPolling(): void
+  getRealFeeQuote?(input: MlFeeQuoteInput): Promise<MlFeeQuote>
 }

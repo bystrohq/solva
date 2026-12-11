@@ -206,10 +206,10 @@ export class ServerStore {
       .prepare(
         `INSERT INTO items (
            id, room_id, name, description, brand, model, condition, quantity,
-           status, price, ml_item_id, image_url, bbox_json, notes, created_at, updated_at
+           status, price, ml_item_id, ml_permalink, image_url, bbox_json, notes, created_at, updated_at
          ) VALUES (
            @id, @roomId, @name, @description, @brand, @model, @condition, @quantity,
-           @status, @price, @mlItemId, @imageUrl, @bboxJson, @notes, @createdAt, @updatedAt
+           @status, @price, @mlItemId, @mlPermalink, @imageUrl, @bboxJson, @notes, @createdAt, @updatedAt
          )
          ON CONFLICT(id) DO UPDATE SET
            room_id = excluded.room_id,
@@ -222,6 +222,7 @@ export class ServerStore {
            status = excluded.status,
            price = excluded.price,
            ml_item_id = excluded.ml_item_id,
+           ml_permalink = excluded.ml_permalink,
            image_url = excluded.image_url,
            bbox_json = excluded.bbox_json,
            notes = excluded.notes,
@@ -239,6 +240,7 @@ export class ServerStore {
         status: item.status,
         price: item.price ?? null,
         mlItemId: item.mlItemId ?? null,
+        mlPermalink: item.mlPermalink ?? null,
         imageUrl: item.imageUrl ?? null,
         bboxJson: item.bbox ? JSON.stringify(item.bbox) : null,
         notes: item.notes ?? null,
@@ -704,6 +706,7 @@ interface RawItemRow {
   status: string
   price: number | null
   ml_item_id: string | null
+  ml_permalink: string | null
   image_url: string | null
   bbox_json: string | null
   notes: string | null
@@ -732,6 +735,7 @@ function mapItemRow(row: RawItemRow): RoomItem {
     status: row.status as ItemStatus,
     ...(row.price !== null ? { price: row.price } : {}),
     ...(row.ml_item_id ? { mlItemId: row.ml_item_id } : {}),
+    ...(row.ml_permalink ? { mlPermalink: row.ml_permalink } : {}),
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
     ...(bbox ? { bbox } : {}),
     ...(row.notes ? { notes: row.notes } : {}),

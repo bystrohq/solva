@@ -12,7 +12,7 @@
  */
 import { detectContactLeaks } from '@solva/shared'
 import type { CountrySite } from '@solva/shared'
-import type { FetchLike } from '../contracts.js'
+import type { FetchLike, MlCategoryDetail, MlCategorySummary } from '../contracts.js'
 import { MlHttpError, isMlHttpError } from './errors.js'
 import type { MlOAuth } from './oauth.js'
 
@@ -49,8 +49,19 @@ export interface MlCategoryAttribute {
   id: string
   name?: string
   value_type?: string
+  value_max_length?: number
+  default_unit?: string
+  allowed_units?: Array<{ id: string; name: string }>
   tags?: Record<string, boolean | string | undefined>
   values?: MlCategoryAttributeValue[]
+}
+
+export interface MlSaleFeeDetails {
+  percentage_fee?: number
+  financing_add_on_fee?: number
+  gross_amount?: number
+  fixed_fee?: number
+  meli_percentage_fee?: number
 }
 
 export interface MlListingPrice {
@@ -58,13 +69,21 @@ export interface MlListingPrice {
   listing_type_name?: string
   sale_fee_amount?: number
   listing_fee_amount?: number
+  sale_fee_details?: MlSaleFeeDetails
+  requires_picture?: boolean
   currency_id?: string
+}
+
+export interface MlFreeShippingConfig {
+  condition?: { value?: number; type?: string }
+  rule?: { default?: boolean; free_mode?: string; free_shipping_flag?: boolean }
 }
 
 export interface MlShippingPreferences {
   modes?: string[]
-  free_configurations?: unknown[]
+  free_configurations?: MlFreeShippingConfig[]
   local_pick_up?: boolean
+  logistics?: Array<{ mode?: string; types?: Array<{ type?: string; default?: boolean }> }>
   [key: string]: unknown
 }
 
@@ -171,6 +190,32 @@ export class MlApiClient {
       ''
 
     return { id, url }
+  }
+
+  async getSiteCategories(siteId: CountrySite): Promise<MlCategorySummary[]> {
+    const data = await this.requestJson<unknown>({
+      method: 'GET',
+      path: `/sites/${encodeURIComponent(siteId)}/categories`,
+    })
+    return Array.isArray(data) ? (data as MlCategorySummary[]) : []
+  }
+
+  async getCategory(categoryId: string): Promise<MlCategoryDetail> {
+    return this.requestJson<MlCategoryDetail>({
+      method: 'GET',
+      path: `/categories/${encodeURIComponent(categoryId)}`,
+    })
+  }
+
+  async searchUserItemsBySku(userId: string, sku: string): Promise<string[]> {
+    const params = new URLSearchParams({ sku })
+    const data = await this.requestJson<{ results?: string[] }>({
+      method: 'GET',
+      path: `/users/${encodeURIComponent(userId)}/items/search?${params.toString()}`,
+    })
+    return Array.isArray(data?.results)
+      ? data.results.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : []
   }
 
   async getCategoryAttributes(categoryId: string): Promise<MlCategoryAttribute[]> {
