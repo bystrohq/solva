@@ -199,12 +199,19 @@ Los tres están en el team **Bystro**. Para redeployar la Web App o la landing c
 el CLI, corré `vercel deploy --prod` desde la **raíz del repo** con el link del
 proyecto en `.vercel/project.json`: el CLI aplica el Root Directory del proyecto
 sobre el cwd y, si corrés dentro de `apps/web`, busca `apps/web/apps/web`.
-Las dos configuraciones que requieren dashboard quedan pendientes:
+Configuraciones de dashboard (aplicadas el 11 dic 2026):
 
 1. **Supabase Auth → URL Configuration**: Site URL `https://app-solva.vercel.app`
    y redirects `https://app-solva.vercel.app/cuenta` + `http://localhost:5180/cuenta`.
-   El PAT disponible puede leer la config pero no escribirla (`auth_config_write`).
-2. **ML DevCenter**: redirect `https://api-solva.vercel.app/api/ml/callback`.
+   Verificado con un magic link de prueba: `/auth/v1/verify` responde 303 hacia
+   `/cuenta` en el dominio de producción.
+2. **ML DevCenter → Configuración de OAuth**: redirect
+   `https://api-solva.vercel.app/api/ml/callback` y scopes `offline_access read write`.
+   Verificado: la URL de autorización sale con el `redirect_uri` exacto y PKCE, y
+   `auth.mercadolibre.com.ar` acepta la solicitud (302 al login de ML).
+
+El PAT de Supabase disponible lee la config pero no puede escribirla
+(`auth_config_write`); por eso el punto 1 se cargó desde el dashboard.
 
 ### API cloud en Vercel (proyecto `api-solva`)
 
