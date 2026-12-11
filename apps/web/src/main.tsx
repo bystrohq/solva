@@ -3,36 +3,15 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { StoreProvider } from './lib/store'
-import AccountPage from './views/AccountPage'
-import SettingsPage from './views/SettingsPage'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('falta #root en index.html')
 
-/**
- * Rutas sueltas fuera del shell. El servidor reescribe todo a `index.html`
- * (ver `vercel.json`), así que llegar directo a `/cuenta` o `/ajustes` es
- * válido tanto en producción como en `pnpm dev`.
- */
-function currentRoute(): 'app' | 'account' | 'settings' {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  if (path === '/cuenta') return 'account'
-  if (new URLSearchParams(window.location.search).get('cuenta') === '1') return 'account'
-  if (path === '/ajustes' || path === '/settings') return 'settings'
-  return 'app'
-}
-
-const route = currentRoute()
-
 createRoot(root).render(
   <StrictMode>
-    {route === 'account' ? (
-      <AccountPage />
-    ) : (
-      <StoreProvider>
-        {route === 'settings' ? <SettingsPage /> : <App />}
-      </StoreProvider>
-    )}
+    <StoreProvider>
+      <App />
+    </StoreProvider>
   </StrictMode>,
 )
 

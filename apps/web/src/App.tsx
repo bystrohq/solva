@@ -1,21 +1,60 @@
-import { MobileHeader, NavRail, TabBar, type ShellStatus } from './components/AppNav'
+import { useCallback, useEffect, useState } from 'react'
+import { MobileHeader, NavRail, TabBar, type AppRoute } from './components/AppNav'
 import { PhotoViewerProvider } from './components/PhotoViewer'
 import { StatusToast } from './components/StatusToast'
 import CameraModal from './components/CameraModal'
 import type { Tab } from './lib/model'
 import { useStore } from './lib/store'
+import AccountPage from './views/AccountPage'
 import InboxView from './views/InboxView'
 import RoomView from './views/RoomView'
 import SalesView from './views/SalesView'
+import SettingsPage from './views/SettingsPage'
 import KitModal from './views/KitModal'
+
+type PageRoute = 'app' | 'account' | 'settings'
+
+function readPageRoute(): PageRoute {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/'
+  if (path === '/cuenta') return 'account'
+  if (new URLSearchParams(window.location.search).get('cuenta') === '1') return 'account'
+  if (path === '/ajustes' || path === '/settings') return 'settings'
+  return 'app'
+}
 
 export default function App() {
   const { state, commands } = useStore()
+  const [pageRoute, setPageRoute] = useState<PageRoute>(readPageRoute)
   const inboxBadge = state.snapshot.questions.filter(
     (question) => question.status === 'pending' || question.status === 'drafted',
   ).length
 
-  if (!state.ready) {
+  useEffect(() => {
+    const onPopState = () => setPageRoute(readPageRoute())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  const navigate = useCallback((path: '/' | '/cuenta' | '/ajustes') => {
+    const next: PageRoute =
+      path === '/cuenta' ? 'account' : path === '/ajustes' ? 'settings' : 'app'
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path)
+    }
+    setPageRoute(next)
+  }, [])
+
+  const handleTab = useCallback(
+    (tab: Tab) => {
+      commands.setTab(tab)
+      if (pageRoute !== 'app') {
+        navigate('/')
+      }
+    },
+    [commands, navigate, pageRoute],
+  )
+
+  if (!state.ready && pageRoute !== 'account') {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 bg-paper text-ink">
         <div className="h-1 w-24 overflow-hidden rounded-full bg-paper-2">
@@ -26,51 +65,51 @@ export default function App() {
     )
   }
 
-  const ml = state.snapshot.ml
-  const mlStatus = ml.connected ? 'conectado' : 'sin conectar'
-  const modeLabel =
-    state.mode === 'mock'
-      ? 'Simulación'
-      : state.connection === 'live'
-        ? 'En vivo'
-        : 'Reconectando'
-  const status: ShellStatus = {
-    label: modeLabel,
-    siteId: ml.siteId,
-    description: `${modeLabel} · Mercado Libre ${ml.siteId}: ${mlStatus}`,
-    dot:
-      state.mode === 'mock'
-        ? 'bg-accent'
-        : state.connection === 'live'
-          ? 'live-dot bg-good'
-          : 'bg-bad',
-  }
+  const activeRoute: AppRoute = pageRoute === 'app' ? state.tab : pageRoute
 
   return (
     <PhotoViewerProvider>
       <div className={`app-shell flex h-full min-h-0 bg-paper text-ink ${state.toast ? 'has-toast' : ''}`}>
-        <NavRail tab={state.tab} onTab={commands.setTab} badge={inboxBadge} status={status} />
+        <NavRail
+          activeRoute={activeRoute}
+          onTab={handleTab}
+          onNavigate={navigate}
+          badge={inboxBadge}
+        />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <MobileHeader status={status} />
+          <MobileHeader onNavigate={navigate} />
 
-          <main className="app-main flex min-h-0 flex-1 flex-col">
-            <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col">
-              {state.mode === 'live' && state.serverNote ? (
-                <p
-                  title={state.serverNote}
-                  className="mx-3 mb-2 shrink-0 truncate rounded-xl bg-bad-soft px-3 py-2 text-[14px] text-bad"
-                >
-                  {state.serverNote}
-                </p>
-              ) : null}
-              <div key={state.tab} className="view-in min-h-0 flex-1">
-                {renderView(state.tab)}
+          {pageRoute === 'app' ? (
+            <main className="app-main flex min-h-0 flex-1 flex-col">
+              <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col">
+                {state.mode === 'live' && state.serverNote ? (
+                  <p
+                    title={state.serverNote}
+                    className="mx-3 mb-2 shrink-0 truncate rounded-xl bg-bad-soft px-3 py-2 text-[14px] text-bad"
+                  >
+                    {state.serverNote}
+                  </p>
+                ) : null}
+                <div key={state.tab} className="view-in min-h-0 flex-1">
+                  {renderRoute(activeRoute, navigate)}
+                </div>
               </div>
-            </div>
-          </main>
+            </main>
+          ) : (
+            <main className="scroll-y min-h-0 flex-1">
+              <div key={activeRoute} className="view-in">
+                {renderRoute(activeRoute, navigate)}
+              </div>
+            </main>
+          )}
 
-          <TabBar tab={state.tab} onTab={commands.setTab} badge={inboxBadge} />
+          <TabBar
+            activeRoute={activeRoute}
+            onTab={handleTab}
+            onNavigate={navigate}
+            badge={inboxBadge}
+          />
         </div>
 
         {state.toast ? (
@@ -86,8 +125,10 @@ export default function App() {
   )
 }
 
-function renderView(tab: Tab) {
-  if (tab === 'sales') return <SalesView />
-  if (tab === 'inbox') return <InboxView />
+function renderRoute(route: AppRoute, onNavigate: (path: '/' | '/cuenta' | '/ajustes') => void) {
+  if (route === 'account') return <AccountPage onNavigate={onNavigate} />
+  if (route === 'settings') return <SettingsPage onNavigate={onNavigate} />
+  if (route === 'sales') return <SalesView />
+  if (route === 'inbox') return <InboxView />
   return <RoomView />
 }

@@ -3,7 +3,7 @@ import { TONE_LABEL, TONE_OPTIONS } from '../lib/constants'
 import { money } from '../lib/format'
 import type { AppState, PanelCommands } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
-import { Field, MoneyInput, Segmented, Switch } from './ui'
+import { Field, MoneyInput, RangeSlider, Segmented, Switch } from './ui'
 
 export function SettingsSelling({
   state,
@@ -50,17 +50,13 @@ export function SettingsSelling({
       <div className="grid grid-cols-2 gap-2">
         <SettingsPanel>
           <Field label="Regateo esperado" htmlFor="settings-haggle" hint="En mano a mano.">
-            <div className="flex h-10 items-center gap-2">
-              <input
+            <div className="flex h-10 items-center gap-3">
+              <RangeSlider
                 id="settings-haggle"
-                type="range"
                 min={0}
                 max={30}
                 value={settings.directHagglePct}
-                onChange={(event) =>
-                  commands.setSettings({ directHagglePct: Number(event.target.value) })
-                }
-                className="h-1.5 min-w-0 flex-1 accent-[var(--solva-ink)]"
+                onChange={(directHagglePct) => commands.setSettings({ directHagglePct })}
               />
               <span className="num w-9 text-right text-[14px] font-semibold">
                 {settings.directHagglePct}%

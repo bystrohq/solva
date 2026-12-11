@@ -15,7 +15,7 @@ Fuente de verdad de los valores: [`packages/design-tokens/tokens.css`](../../../
 - **Un tema por atributo.** `data-theme="light|dark"` sobre `<html>`. Deska lo escribe; la Web App lo resuelve con `matchMedia` y lo persiste. Nada de `prefers-color-scheme` suelto en componentes.
 - **Un solo look.** Superficies en lugar de líneas: el orden lo da el fondo (`paper` → `card` → `raise`), no los bordes. Inter con `-0.006em`, una sola tipografía, sin monoespaciada.
 - **Un solo acento.** El amarillo (`accent`) es la marca. Presupuesto por viewport: un relleno principal, un borde o bajo­rayado de estado, un dato vivo. Nunca fondos de tarjeta, títulos ni gráficos completos.
-- **Un solo kit.** Las primitivas son las del panel ([`apps/deska-panel/src/components/ui.tsx`](../../../apps/deska-panel/src/components/ui.tsx)). `apps/web` las espeja con las mismas clases, no inventa un segundo lenguaje ni instala otra librería de UI.
+- **Un solo kit.** Las primitivas compartidas viven en [`packages/ui/src/index.tsx`](../../../packages/ui/src/index.tsx) (`Button`, `Card`, `Chip`, `Segmented`, `Switch`, `RangeSlider`, `BrandMark`, `cx`) y se consumen en `apps/web` y `apps/marketing`. `apps/deska-panel` las espeja en [`apps/deska-panel/src/components/ui.tsx`](../../../apps/deska-panel/src/components/ui.tsx) con las mismas clases, sin inventar un segundo lenguaje ni instalar otra librería de UI.
 - **Un solo set de iconos.** `lucide-react`. Trazo 2.2–2.4 para iconos de 14–16 px, `strokeWidth` 1.9 sólo en estados vacíos grandes.
 - **Español para la persona, inglés para el código.** Sentence case. Sin signos de exclamación, sin voz de marketing dentro de la app.
 
@@ -26,7 +26,7 @@ Fuente de verdad de los valores: [`packages/design-tokens/tokens.css`](../../../
 | Texto | `text-[13px]` secundario · `14px` cuerpo denso · `15px` base · `17px` título de modal · `18px` campo de dinero · `22px` cifra · `26px` cifra protagonista |
 | Pesos | 550 etiquetas · 600 títulos · 650 `.display` · 680 `.figure` |
 | Radios | `20px` tarjetas · `16px` modales · `12px` campos y miniaturas · `rounded-full` botones, chips, dots |
-| Elevación | `shadow-panel` (reposo) y `shadow-lift` (modal, popover, pestaña activa). No hay tercera sombra |
+| Elevación | `shadow-panel` (reposo, ultra sutil) y `shadow-lift` (modal, popover). Sin sombras en botones de navegación lateral |
 | Espaciado | Grilla de 4 px. Header 56 px (`h-14`). Gaps 8 / 12 / 16. Tarjeta `px-3.5 py-3` |
 | Movimiento | 150–220 ms, `ease-out`, una sola vez. Entradas: `.rise`, `.pop`, `.fade`, `.view-in`. Loops sólo para señal de vida (`.live-dot`) y escaneo |
 
@@ -37,7 +37,7 @@ Fuente de verdad de los valores: [`packages/design-tokens/tokens.css`](../../../
 | `paper` / `paper-2` | Fondo de la app / relleno de campos, chips neutros y segmentados |
 | `card` / `raise` | Tarjeta y modal / elemento elevado sobre una superficie |
 | `ink` / `muted` / `faint` | Texto principal / secundario / terciario y placeholders |
-| `accent` / `accent-soft` / `accent-ink` | Marca: CTA primario, selección, dato vivo / lavado de acento / texto sobre acento |
+| `accent` / `accent-strong` / `accent-soft` / `accent-ink` | Marca: CTA primario, selección, barra de slider / hover de CTA primario / lavado de acento / texto sobre acento |
 | `good` · `bad` · `info` (+ `-soft`) | Veredictos: ganancia, bloqueo/error, información. Siempre con etiqueta o icono, nunca solo color |
 | `on-solid` | Texto sobre relleno sólido (`good`, `bad`, `ink`) |
 

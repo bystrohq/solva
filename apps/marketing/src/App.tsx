@@ -1,53 +1,87 @@
-import { startTransition, useEffect, useState } from 'react'
-import { Closing, Footer } from './components/Closing'
-import Guard from './components/Guard'
-import Header from './components/Header'
-import Hero from './components/Hero'
-import HowItWorks from './components/HowItWorks'
-import NetProof from './components/NetProof'
-import { useRevealFallback } from './lib/motion'
-
-/**
- * El hero se pinta primero. El resto se monta en una transición: React lo
- * hace por partes y el hilo principal no se bloquea durante la carga.
- */
-function useDeferredMount(): boolean {
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    startTransition(() => setReady(true))
-  }, [])
-  useEffect(() => {
-    if (!ready || !location.hash) return
-    // Un enlace directo a una sección (#neto) llega antes de que la sección exista.
-    document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()
-  }, [ready])
-  return ready
-}
+import { useEffect, useRef } from 'react'
+import { BentoSection } from './components/BentoSection'
+import { CtaSection, Footer } from './components/CtaFooter'
+import { HeroSection } from './components/HeroSection'
+import { Nav } from './components/Nav'
+import { SceneDefs } from './components/SceneDefs'
+import { StepsSection } from './components/StepsSection'
+import { isFinePointer, prefersReducedMotion } from './lib/landingData'
 
 export default function App() {
-  useRevealFallback()
-  const ready = useDeferredMount()
+  const glowRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const start = () => requestAnimationFrame(() => document.body.classList.add('ready'))
+    const fontsReady = document.fonts?.ready
+      ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 700))])
+      : Promise.resolve()
+    void fontsReady.then(start)
+  }, [])
+
+  useEffect(() => {
+    if (!isFinePointer() || prefersReducedMotion()) return
+    const g = glowRef.current
+    let tx = window.innerWidth * 0.7
+    let ty = window.innerHeight * 0.35
+    let cx = tx
+    let cy = ty
+    let on = false
+    let raf = 0
+
+    const onMove = (e: PointerEvent) => {
+      tx = e.clientX
+      ty = e.clientY
+      if (!on && g) {
+        on = true
+        g.classList.add('on')
+      }
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+
+    const loop = () => {
+      cx += (tx - cx) * 0.08
+      cy += (ty - cy) * 0.08
+      if (g) g.style.transform = `translate(${cx}px,${cy}px)`
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+
+    const cleanups: (() => void)[] = []
+    document.querySelectorAll<HTMLElement>('[data-magnetic]').forEach((b) => {
+      const mv = (e: PointerEvent) => {
+        const r = b.getBoundingClientRect()
+        b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px,${(e.clientY - r.top - r.height / 2) * 0.28}px)`
+      }
+      const lv = () => {
+        b.style.transform = ''
+      }
+      b.addEventListener('pointermove', mv)
+      b.addEventListener('pointerleave', lv)
+      cleanups.push(() => {
+        b.removeEventListener('pointermove', mv)
+        b.removeEventListener('pointerleave', lv)
+      })
+    })
+
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      cancelAnimationFrame(raf)
+      cleanups.forEach((fn) => fn())
+    }
+  }, [])
+
   return (
     <>
-      <a
-        href="#contenido"
-        className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-[14px] font-semibold text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-      >
-        Saltar al contenido
-      </a>
-      <Header ready={ready} />
-      <main id="contenido">
-        <Hero />
-        {ready ? (
-          <>
-            <HowItWorks />
-            <NetProof />
-            <Guard />
-            <Closing />
-          </>
-        ) : null}
+      <div className="glow" id="glow" ref={glowRef} />
+      <SceneDefs />
+      <Nav />
+      <main>
+        <HeroSection />
+        <StepsSection />
+        <BentoSection />
+        <CtaSection />
       </main>
-      {ready ? <Footer /> : null}
+      <Footer />
     </>
   )
 }
