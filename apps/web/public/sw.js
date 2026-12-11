@@ -12,7 +12,7 @@
  * anterior.
  */
 
-const VERSION = 'solva-web-v3'
+const VERSION = 'solva-web-v4'
 const SHELL = `${VERSION}-shell`
 const RUNTIME = `${VERSION}-runtime`
 
@@ -106,15 +106,28 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(RUNTIME)
       const cached = await cache.match(request)
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            cache.put(request, response.clone()).catch(() => {})
-          }
-          return response
+      if (cached) {
+        fetch(request)
+          .then((response) => {
+            if (response.ok && response.type === 'basic') {
+              cache.put(request, response.clone()).catch(() => {})
+            }
+          })
+          .catch(() => {})
+        return cached
+      }
+      try {
+        const response = await fetch(request)
+        if (response.ok && response.type === 'basic') {
+          cache.put(request, response.clone()).catch(() => {})
+        }
+        return response
+      } catch {
+        return new Response('Sin conexión.', {
+          status: 503,
+          headers: { 'content-type': 'text/plain' },
         })
-        .catch(() => cached)
-      return cached ?? (await network)
+      }
     })(),
   )
 })
