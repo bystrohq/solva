@@ -86,7 +86,7 @@ export function SettingsConnection({
                   onClick={() => void commands.setSite(option.site)}
                   className={cx(
                     'rounded-xl px-3 py-2 text-left transition-[background-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
-                    active ? 'bg-ink text-paper' : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
+                    active ? 'bg-ink text-paper' : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
                   )}
                 >
                   <span className="block text-[14px] font-semibold">{option.country}</span>

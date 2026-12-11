@@ -67,7 +67,7 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
         onClick={pick}
         className={cx(
           'group flex min-h-[180px] flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl p-4 text-center transition-colors duration-200',
-          over ? 'bg-accent-soft' : 'bg-card hover:bg-[color-mix(in_srgb,var(--vt-card)_96%,var(--vt-ink))]',
+          over ? 'bg-accent-soft' : 'bg-card hover:bg-[color-mix(in_srgb,var(--solva-card)_96%,var(--solva-ink))]',
           scanning && 'scanning',
         )}
       >

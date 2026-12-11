@@ -331,7 +331,7 @@ export default function CameraModal() {
                         cy={SHUTTER_SIZE / 2}
                         r={RING_RADIUS}
                         fill="none"
-                        stroke="var(--vt-accent)"
+                        stroke="var(--solva-accent)"
                         strokeWidth="3.5"
                         strokeLinecap="round"
                         strokeDasharray={RING_LENGTH}

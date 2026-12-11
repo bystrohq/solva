@@ -4,7 +4,7 @@ export type Theme = 'light' | 'dark'
 /** `system` sigue al sistema operativo; `light`/`dark` quedan fijos y se guardan. */
 export type ThemePreference = 'system' | Theme
 
-const STORAGE_KEY = 'vt-theme'
+const STORAGE_KEY = 'solva-theme'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 function readSaved(): Theme | null {
@@ -23,7 +23,7 @@ function systemTheme(): Theme {
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   // La barra del navegador acompaña al `paper` del tema, leído de tokens.css.
-  const paper = getComputedStyle(document.documentElement).getPropertyValue('--vt-paper').trim()
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--solva-paper').trim()
   if (paper) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper)
 }
 

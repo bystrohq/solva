@@ -136,7 +136,7 @@ function Composer() {
               'inline-flex h-8 items-center rounded-full px-3 text-[13px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97]',
               text === sample.text
                 ? 'bg-ink text-paper'
-                : 'bg-paper-2 text-muted hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))] hover:text-ink',
+                : 'bg-paper-2 text-muted hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))] hover:text-ink',
             )}
           >
             {sample.label}

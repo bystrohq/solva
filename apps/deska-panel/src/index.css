@@ -22,19 +22,19 @@
  * y un aro exterior se cortaba en el borde izquierdo del rail.
  */
 .field {
-  background: var(--vt-paper-2);
+  background: var(--solva-paper-2);
   border-radius: 12px;
   transition:
     background-color 0.15s ease,
     box-shadow 0.15s ease;
 }
 .field:hover {
-  background: color-mix(in srgb, var(--vt-paper-2) 88%, var(--vt-ink));
+  background: color-mix(in srgb, var(--solva-paper-2) 88%, var(--solva-ink));
 }
 .field:focus,
 .field:focus-within {
-  background: var(--vt-card);
-  box-shadow: inset 0 0 0 2px var(--vt-ring);
+  background: var(--solva-card);
+  box-shadow: inset 0 0 0 2px var(--solva-ring);
 }
 
 /* Variante invisible hasta pasar o enfocar: para títulos que se editan en el lugar. */
@@ -42,11 +42,11 @@
   background: transparent;
 }
 .field-ghost:hover {
-  background: var(--vt-paper-2);
+  background: var(--solva-paper-2);
 }
 .field-ghost:focus {
-  background: var(--vt-card);
-  box-shadow: inset 0 0 0 2px var(--vt-ring);
+  background: var(--solva-card);
+  box-shadow: inset 0 0 0 2px var(--solva-ring);
 }
 
 /*
@@ -149,7 +149,7 @@
   background-image: linear-gradient(
     100deg,
     transparent 30%,
-    color-mix(in srgb, var(--vt-accent) 30%, transparent) 50%,
+    color-mix(in srgb, var(--solva-accent) 30%, transparent) 50%,
     transparent 70%
   );
   background-size: 200% 100%;
@@ -158,7 +158,7 @@
 
 /* Foco de edición de bounding boxes */
 .box-handle {
-  box-shadow: 0 0 0 1px var(--vt-accent-ink);
+  box-shadow: 0 0 0 1px var(--solva-accent-ink);
 }
 
 /* --------------------------------------------------------------------------
@@ -204,14 +204,14 @@
 }
 
 .det-box::after {
-  border: 2.5px solid var(--vt-accent);
+  border: 2.5px solid var(--solva-accent);
   opacity: 0;
 }
 
 .det-box[data-locked='true'] {
-  background-color: color-mix(in srgb, var(--vt-accent) 9%, transparent);
+  background-color: color-mix(in srgb, var(--solva-accent) 9%, transparent);
   box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--vt-accent) 22%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--solva-accent) 22%, transparent),
     0 10px 30px -8px rgb(0 0 0 / 0.45);
   animation: vt-det-lock 0.22s ease-out both;
 }
@@ -233,8 +233,8 @@
     color 0.2s ease;
 }
 .det-box[data-locked='true'] .det-label {
-  background: var(--vt-accent);
-  color: var(--vt-accent-ink);
+  background: var(--solva-accent);
+  color: var(--solva-accent-ink);
 }
 
 @keyframes vt-det-in {

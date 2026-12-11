@@ -40,7 +40,7 @@
       ;(function () {
         var theme = 'light'
         try {
-          var saved = localStorage.getItem('vt-theme')
+          var saved = localStorage.getItem('solva-theme')
           if (saved === 'light' || saved === 'dark') theme = saved
           else if (matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark'
         } catch (e) {}

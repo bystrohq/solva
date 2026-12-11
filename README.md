@@ -83,7 +83,7 @@ pnpm dev:web              # Vite en http://127.0.0.1:5180
 pnpm build:web            # build + validación de PWA (manifest, íconos, sw.js, callback.html)
 ```
 
-- **Mismos tokens y mismos componentes** que el panel: la identidad no cambia entre panel, navegador y PWA instalada. Los colores son los `--vt-*` de `index.css`; el texto es el mismo.
+- **Mismos tokens y mismos componentes** que el panel: la identidad no cambia entre panel, navegador y PWA instalada. Los colores son los `--solva-*` de `index.css`; el texto es el mismo.
 - **Cámara en vivo** con detección automática (TFJS COCO-SSD, cargado en diferido) y cámara del sistema como respaldo.
 - **Backend real** contra `VITE_API_BASE` (default `http://localhost:3456`); si no hay servidor, degrada a simulación sin romper nada.
 - **Instalable**: `manifest.webmanifest`, íconos 192/512 (`any` y `maskable`) generados desde `apps/deska-panel/icon.svg`, `apple-touch-icon` y service worker con app shell en caché. `/api/*` y `/health` nunca se cachean.

@@ -24,10 +24,10 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink hover:brightness-95',
-  secondary: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
+  secondary: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
   ghost: 'text-muted hover:bg-paper-2 hover:text-ink',
   danger: 'bg-bad text-on-solid hover:brightness-95',
-  quiet: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
+  quiet: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
 }
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
@@ -214,7 +214,7 @@ export function Switch({
         onClick={() => onChange(!checked)}
         className={cx(
           'relative h-7 w-10 shrink-0 rounded-full transition-colors duration-200',
-          checked ? 'bg-ink' : 'bg-[color-mix(in_srgb,var(--vt-ink)_16%,transparent)]',
+          checked ? 'bg-ink' : 'bg-[color-mix(in_srgb,var(--solva-ink)_16%,transparent)]',
         )}
       >
         <span

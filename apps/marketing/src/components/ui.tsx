@@ -14,7 +14,7 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink hover:brightness-95',
-  secondary: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
+  secondary: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
   ghost: 'text-muted hover:bg-paper-2 hover:text-ink',
 }
 

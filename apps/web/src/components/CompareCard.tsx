@@ -238,8 +238,8 @@ function Channel({
         'channel min-w-0 rounded-2xl px-3.5 py-3 text-left transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98]',
         winner ? 'bg-accent-soft' : 'bg-paper-2',
         chosen
-          ? 'shadow-[inset_0_0_0_2px_var(--vt-ink)]'
-          : 'hover:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--vt-ink)_18%,transparent)]',
+          ? 'shadow-[inset_0_0_0_2px_var(--solva-ink)]'
+          : 'hover:shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--solva-ink)_18%,transparent)]',
       )}
     >
       <span className="channel-name truncate text-[13px] font-semibold text-muted">{name}</span>
@@ -249,7 +249,7 @@ function Channel({
           'channel-dot grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-200',
           chosen
             ? 'bg-ink text-paper'
-            : 'shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--vt-ink)_28%,transparent)]',
+            : 'shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--solva-ink)_28%,transparent)]',
         )}
       >
         {chosen ? <Check className="pop size-3" strokeWidth={3.5} /> : null}

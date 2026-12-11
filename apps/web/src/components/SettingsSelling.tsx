@@ -60,7 +60,7 @@ export function SettingsSelling({
                 onChange={(event) =>
                   commands.setSettings({ directHagglePct: Number(event.target.value) })
                 }
-                className="h-1.5 min-w-0 flex-1 accent-[var(--vt-ink)]"
+                className="h-1.5 min-w-0 flex-1 accent-[var(--solva-ink)]"
               />
               <span className="num w-9 text-right text-[14px] font-semibold">
                 {settings.directHagglePct}%

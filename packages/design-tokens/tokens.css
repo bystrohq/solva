@@ -8,92 +8,92 @@
      mano. Si falta un valor, se agrega acá con un rol semántico nuevo.
    - El tema vive en `data-theme="light|dark"` sobre <html>. Sin atributo, el
      tema es claro; nunca se usa `prefers-color-scheme` a escondidas.
-   - Los nombres describen el trabajo (`--vt-bad`), no el pigmento.
+   - Los nombres describen el trabajo (`--solva-bad`), no el pigmento.
 
    Consumo:
      @import 'tailwindcss';
      @import '@solva/design-tokens/tokens.css';
-   Eso deja disponibles los tokens (`var(--vt-*)`) y las utilidades Tailwind
+   Eso deja disponibles los tokens (`var(--solva-*)`) y las utilidades Tailwind
    (`bg-paper`, `text-ink`, `bg-accent`, `shadow-panel`, …).
 --------------------------------------------------------------------------- */
 
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --vt-paper: #f4f3ef;
-  --vt-paper-2: #e9e7e1;
-  --vt-card: #ffffff;
-  --vt-raise: #ffffff;
-  --vt-line: #e4e1d8;
-  --vt-line-strong: #cbc7ba;
-  --vt-ink: #13120e;
-  --vt-muted: #5c584f;
-  --vt-faint: #8a857a;
-  --vt-accent: #ffd43b;
-  --vt-accent-soft: #fff2bd;
-  --vt-accent-ink: #13120e;
-  --vt-good: #0b7550;
-  --vt-good-soft: #dcf2e7;
-  --vt-bad: #ad3620;
-  --vt-bad-soft: #fae4dd;
-  --vt-info: #2a55b3;
-  --vt-info-soft: #e3eafb;
-  --vt-on-solid: #ffffff;
-  --vt-ring: color-mix(in srgb, var(--vt-ink) 70%, transparent);
-  --vt-shadow: 0 1px 2px rgb(19 18 14 / 0.04), 0 8px 24px -12px rgb(19 18 14 / 0.14);
-  --vt-shadow-lift: 0 2px 4px rgb(19 18 14 / 0.05), 0 18px 36px -14px rgb(19 18 14 / 0.26);
-  --vt-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --solva-paper: #f4f3ef;
+  --solva-paper-2: #e9e7e1;
+  --solva-card: #ffffff;
+  --solva-raise: #ffffff;
+  --solva-line: #e4e1d8;
+  --solva-line-strong: #cbc7ba;
+  --solva-ink: #13120e;
+  --solva-muted: #5c584f;
+  --solva-faint: #8a857a;
+  --solva-accent: #ffd43b;
+  --solva-accent-soft: #fff2bd;
+  --solva-accent-ink: #13120e;
+  --solva-good: #0b7550;
+  --solva-good-soft: #dcf2e7;
+  --solva-bad: #ad3620;
+  --solva-bad-soft: #fae4dd;
+  --solva-info: #2a55b3;
+  --solva-info-soft: #e3eafb;
+  --solva-on-solid: #ffffff;
+  --solva-ring: color-mix(in srgb, var(--solva-ink) 70%, transparent);
+  --solva-shadow: 0 1px 2px rgb(19 18 14 / 0.04), 0 8px 24px -12px rgb(19 18 14 / 0.14);
+  --solva-shadow-lift: 0 2px 4px rgb(19 18 14 / 0.05), 0 18px 36px -14px rgb(19 18 14 / 0.26);
+  --solva-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --vt-paper: #0c0d10;
-  --vt-paper-2: #1d2026;
-  --vt-card: #15171b;
-  --vt-raise: #30343d;
-  --vt-line: #272b34;
-  --vt-line-strong: #3a3f4b;
-  --vt-ink: #f5f2ea;
-  --vt-muted: #b3ad9f;
-  --vt-faint: #858175;
-  --vt-accent: #ffd84a;
-  --vt-accent-soft: #352b0c;
-  --vt-accent-ink: #14120b;
-  --vt-good: #4fdaa2;
-  --vt-good-soft: #13291f;
-  --vt-bad: #ff8a70;
-  --vt-bad-soft: #301914;
-  --vt-info: #93b6ff;
-  --vt-info-soft: #151e34;
-  --vt-on-solid: #0c0d10;
-  --vt-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -16px rgb(0 0 0 / 0.8);
-  --vt-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 38px -16px rgb(0 0 0 / 0.9);
+  --solva-paper: #0c0d10;
+  --solva-paper-2: #1d2026;
+  --solva-card: #15171b;
+  --solva-raise: #30343d;
+  --solva-line: #272b34;
+  --solva-line-strong: #3a3f4b;
+  --solva-ink: #f5f2ea;
+  --solva-muted: #b3ad9f;
+  --solva-faint: #858175;
+  --solva-accent: #ffd84a;
+  --solva-accent-soft: #352b0c;
+  --solva-accent-ink: #14120b;
+  --solva-good: #4fdaa2;
+  --solva-good-soft: #13291f;
+  --solva-bad: #ff8a70;
+  --solva-bad-soft: #301914;
+  --solva-info: #93b6ff;
+  --solva-info-soft: #151e34;
+  --solva-on-solid: #0c0d10;
+  --solva-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -16px rgb(0 0 0 / 0.8);
+  --solva-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 38px -16px rgb(0 0 0 / 0.9);
 }
 
 /* Tokens semánticos → utilidades de Tailwind 4. */
 @theme inline {
-  --color-paper: var(--vt-paper);
-  --color-paper-2: var(--vt-paper-2);
-  --color-card: var(--vt-card);
-  --color-raise: var(--vt-raise);
-  --color-line: var(--vt-line);
-  --color-line-strong: var(--vt-line-strong);
-  --color-ink: var(--vt-ink);
-  --color-muted: var(--vt-muted);
-  --color-faint: var(--vt-faint);
-  --color-accent: var(--vt-accent);
-  --color-accent-soft: var(--vt-accent-soft);
-  --color-accent-ink: var(--vt-accent-ink);
-  --color-good: var(--vt-good);
-  --color-good-soft: var(--vt-good-soft);
-  --color-bad: var(--vt-bad);
-  --color-bad-soft: var(--vt-bad-soft);
-  --color-info: var(--vt-info);
-  --color-info-soft: var(--vt-info-soft);
-  --color-on-solid: var(--vt-on-solid);
-  --font-sans: var(--vt-sans);
-  --shadow-panel: var(--vt-shadow);
-  --shadow-lift: var(--vt-shadow-lift);
+  --color-paper: var(--solva-paper);
+  --color-paper-2: var(--solva-paper-2);
+  --color-card: var(--solva-card);
+  --color-raise: var(--solva-raise);
+  --color-line: var(--solva-line);
+  --color-line-strong: var(--solva-line-strong);
+  --color-ink: var(--solva-ink);
+  --color-muted: var(--solva-muted);
+  --color-faint: var(--solva-faint);
+  --color-accent: var(--solva-accent);
+  --color-accent-soft: var(--solva-accent-soft);
+  --color-accent-ink: var(--solva-accent-ink);
+  --color-good: var(--solva-good);
+  --color-good-soft: var(--solva-good-soft);
+  --color-bad: var(--solva-bad);
+  --color-bad-soft: var(--solva-bad-soft);
+  --color-info: var(--solva-info);
+  --color-info-soft: var(--solva-info-soft);
+  --color-on-solid: var(--solva-on-solid);
+  --font-sans: var(--solva-sans);
+  --shadow-panel: var(--solva-shadow);
+  --shadow-lift: var(--solva-shadow-lift);
 }
 
 @layer base {
@@ -105,9 +105,9 @@
 
   body {
     margin: 0;
-    background: var(--vt-paper);
-    color: var(--vt-ink);
-    font-family: var(--vt-sans);
+    background: var(--solva-paper);
+    color: var(--solva-ink);
+    font-family: var(--solva-sans);
     font-size: 15px;
     line-height: 1.45;
     letter-spacing: -0.006em;
@@ -138,19 +138,19 @@
   code {
     padding: 1px 6px;
     border-radius: 6px;
-    background: var(--vt-paper-2);
+    background: var(--solva-paper-2);
     font-size: 0.92em;
   }
 }
 
 ::selection {
-  background: var(--vt-accent);
-  color: var(--vt-accent-ink);
+  background: var(--solva-accent);
+  color: var(--solva-accent-ink);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--vt-ink) 22%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--solva-ink) 22%, transparent) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -159,7 +159,7 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--vt-ink) 22%, transparent);
+  background: color-mix(in srgb, var(--solva-ink) 22%, transparent);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
@@ -171,7 +171,7 @@
 
 /* El foco sólo se dibuja con teclado; los campos lo resuelven con `.field`. */
 :focus-visible {
-  outline: 2px solid var(--vt-ring);
+  outline: 2px solid var(--solva-ring);
   outline-offset: 2px;
 }
 
@@ -206,7 +206,7 @@ textarea:focus-visible {
 .label {
   font-size: 13px;
   font-weight: 550;
-  color: var(--vt-muted);
+  color: var(--solva-muted);
 }
 
 /* --------------------------------------------------------------------------
