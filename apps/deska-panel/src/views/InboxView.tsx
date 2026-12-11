@@ -123,7 +123,7 @@ export default function InboxView() {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-2.5 p-3 md:grid-cols-[290px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-2 px-3 pb-3 min-[640px]:grid-cols-[250px_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)] min-[860px]:grid-cols-[300px_minmax(0,1fr)]">
       <div className="flex min-h-0 flex-col gap-2">
         <Switch
           checked={autoPilot}
@@ -131,8 +131,8 @@ export default function InboxView() {
           label={autoPilot ? 'Piloto automático' : 'Aprobar antes de responder'}
           hint={
             autoPilot
-              ? 'Las preguntas nuevas se responden solas si pasan el filtro.'
-              : 'Nada se envía hasta que vos lo apruebes.'
+              ? 'Responde solo si pasa el filtro.'
+              : 'Nada se envía sin tu aprobación.'
           }
         />
         <InboxList
@@ -157,13 +157,12 @@ export default function InboxView() {
         />
       </div>
 
-      <section className="flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
+      <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
         {selected ? (
           <>
             <InboxConversation
               question={selected}
               context={context}
-              photo={state.photo}
               policy={itemPolicy}
               offers={offers}
               currency={currency}
@@ -193,8 +192,8 @@ export default function InboxView() {
               title={questions.length > 0 ? 'Nada en este filtro' : 'Tu bandeja está al día'}
               body={
                 questions.length > 0
-                  ? 'Cambiá de filtro para ver las otras preguntas.'
-                  : 'Cuando un comprador pregunte algo, vas a ver acá la pregunta y un borrador para responder.'
+                  ? 'Probá con otro filtro.'
+                  : 'Las preguntas de compradores aparecen acá, con un borrador listo.'
               }
             />
           </div>

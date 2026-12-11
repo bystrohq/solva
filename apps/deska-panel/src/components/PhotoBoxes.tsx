@@ -1,6 +1,7 @@
 import type { BoundingBox, RoomItem } from '@vendetodo/shared'
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { useStore } from '../lib/store'
+import { usePhotoViewer } from './PhotoViewer'
 import { cx } from './ui'
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se'
@@ -70,6 +71,7 @@ function placement(box: BoundingBox) {
 export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
   const { state, commands } = useStore()
   const layerRef = useRef<HTMLDivElement>(null)
+  const openViewer = usePhotoViewer()
   const dragRef = useRef<Drag | null>(null)
   const items = state.snapshot.items
 
@@ -135,7 +137,13 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
   const handlers = { onPointerMove: move, onPointerUp: end, onPointerCancel: cancel }
 
   return (
-    <div ref={layerRef} className="absolute inset-0">
+    <div
+      ref={layerRef}
+      className="absolute inset-0 cursor-zoom-in"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) openViewer(null)
+      }}
+    >
       {items.map((item, index) => {
         if (!item.bbox) return null
         const selected = item.id === activeId
@@ -147,20 +155,21 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
             aria-label={`Objeto ${index + 1}: ${item.name}`}
             aria-pressed={selected}
             onClick={() => commands.selectItem(item.id)}
+            onDoubleClick={() => openViewer(item.id)}
             onKeyDown={(event) => nudge(event, item)}
             onPointerDown={(event) => begin(event, item, 'move')}
             {...handlers}
             className={cx(
-              'absolute touch-none rounded-[7px] border-[1.5px] transition-colors',
+              'absolute touch-none rounded-[10px] border-[1.5px] transition-[background-color,border-color,opacity] duration-150',
               selected
                 ? 'cursor-move border-transparent bg-accent/10'
-                : 'border-white/90 shadow-[0_0_0_1px_rgba(26,23,16,0.35)] hover:border-accent hover:bg-accent/10',
+                : 'cursor-pointer border-white/70 shadow-[0_0_0_1px_rgba(0,0,0,0.22)] hover:border-accent hover:bg-white/15',
               discarded && 'border-dashed opacity-45',
             )}
             style={{ ...placement(item.bbox), zIndex: depth.get(item.id) }}
           >
             {selected ? null : (
-              <span className="num absolute left-1 top-1 grid size-[18px] place-items-center rounded-full bg-ink text-[10px] font-bold text-paper">
+              <span className="num absolute left-1 top-1 grid size-[19px] place-items-center rounded-full bg-black/60 text-[10px] font-bold text-white backdrop-blur-sm">
                 {index + 1}
               </span>
             )}
@@ -170,12 +179,12 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
 
       {active?.bbox ? (
         <div
-          className="pointer-events-none absolute rounded-[7px] border-[2.5px] border-accent shadow-[0_0_0_1px_rgba(26,23,16,0.55),inset_0_0_0_1px_rgba(26,23,16,0.35)]"
+          className="pointer-events-none absolute rounded-[10px] border-[2.5px] border-accent shadow-[0_0_0_1px_rgba(0,0,0,0.45),inset_0_0_0_1px_rgba(0,0,0,0.3)]"
           style={{ ...placement(active.bbox), zIndex: items.length + 1 }}
         >
           <span
             className={cx(
-              'absolute flex w-max max-w-[190px] items-center gap-1.5 rounded-[6px] bg-accent py-0.5 pl-1 pr-2 text-[10.5px] font-semibold text-accent-ink shadow-panel',
+              'absolute flex w-max max-w-[190px] items-center gap-1.5 rounded-full bg-accent py-0.5 pl-1 pr-2.5 text-[11px] font-semibold text-accent-ink shadow-panel',
               active.bbox.y < 0.1 ? 'top-1.5' : '-top-[26px]',
               active.bbox.x > 0.6 ? 'right-1' : 'left-1',
             )}

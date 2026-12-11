@@ -5,7 +5,7 @@ import { SalesActivityFeed } from '../components/SalesActivityFeed'
 import type { SalesGroup, SalesRow } from '../components/SalesItemCard'
 import { SalesPipeline, type SalesFilter } from '../components/SalesPipeline'
 import { Button, EmptyState, cx } from '../components/ui'
-import { money, plural } from '../lib/format'
+import { money } from '../lib/format'
 import { priceOf, type Stage } from '../lib/model'
 import { stageFor } from '../lib/stage'
 import { comparisonFor, useStore } from '../lib/store'
@@ -68,7 +68,7 @@ export default function SalesView() {
         <EmptyState
           icon={PackageCheck}
           title="Nada para vender todavía"
-          body="Subí una foto del cuarto y los objetos aparecen en esta mesa."
+          body="Subí una foto del cuarto y los objetos aparecen acá."
           action={
             <Button variant="primary" onClick={() => commands.setTab('room')}>
               <Camera className="size-3.5" /> Ir al Cuarto
@@ -80,10 +80,10 @@ export default function SalesView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2.5 p-3">
-      <div className="grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
+    <div className="flex h-full min-h-0 flex-col gap-2 px-3 pb-3">
+      <div className="grid shrink-0 grid-cols-2 gap-1.5 min-[620px]:grid-cols-4">
         <Figure
-          label="En preparación"
+          label="Preparando"
           value={String(preparing)}
           hint="por publicar"
           onClick={() => setFilter('preparing')}
@@ -91,32 +91,31 @@ export default function SalesView() {
         <Figure
           label="En ML"
           value={String(onMl)}
-          hint={onMl === 1 ? 'publicación activa' : 'publicaciones activas'}
+          hint={onMl === 1 ? 'activa' : 'activas'}
           onClick={() => setFilter('live')}
         />
         <Figure
-          label="Preguntas sin responder"
+          label="Sin responder"
           value={String(unanswered.length)}
-          hint={drafted > 0 ? `${drafted} con borrador listo` : 'ir a la bandeja'}
+          hint={drafted > 0 ? `${drafted} con borrador` : 'ir a la bandeja'}
           tone={unanswered.length > 0 ? 'bad' : undefined}
           onClick={() => commands.setTab('inbox')}
         />
         <Figure
           label="Neto vendido"
           value={money(soldNet, currency)}
-          hint={`${plural(sold.length, 'vendido', 'vendidos')} · estimado en ML`}
+          hint={sold.length === 1 ? '1 vendido' : `${sold.length} vendidos`}
           tone={sold.length > 0 ? 'good' : undefined}
           onClick={() => setFilter('closed')}
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_150px] gap-2.5 md:grid-cols-[minmax(0,1fr)_236px] md:grid-rows-[minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_120px] gap-2 min-[640px]:grid-cols-[minmax(0,1fr)_212px] min-[640px]:grid-rows-[minmax(0,1fr)] min-[860px]:grid-cols-[minmax(0,1fr)_232px]">
         <SalesPipeline
           rows={rows}
           filter={filter}
           onFilter={setFilter}
           discardedCount={items.length - rows.length}
-          photo={state.photo}
           listings={state.listings}
           busy={state.busy}
           canOpenLinks={state.runtime !== 'deska'}
@@ -149,21 +148,21 @@ function Figure({
     <button
       type="button"
       onClick={onClick}
-      className="min-w-0 px-3 py-2 text-left transition-colors hover:bg-paper-2/60"
+      className="min-w-0 rounded-xl bg-card px-3 py-1.5 text-left shadow-panel transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 active:scale-[0.98]"
     >
-      <span className="block truncate text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-        {label}
+      <span className="block truncate text-[11.5px] font-medium text-muted">{label}</span>
+      <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5">
+        <span
+          className={cx(
+            'display num shrink-0 text-[16px] leading-tight',
+            tone === 'good' && 'text-good',
+            tone === 'bad' && 'text-bad',
+          )}
+        >
+          {value}
+        </span>
+        <span className="truncate text-[11px] text-muted">{hint}</span>
       </span>
-      <span
-        className={cx(
-          'display num mt-0.5 block truncate text-[22px] leading-none',
-          tone === 'good' && 'text-good',
-          tone === 'bad' && 'text-bad',
-        )}
-      >
-        {value}
-      </span>
-      <span className="mt-1 block truncate text-[10px] text-muted">{hint}</span>
     </button>
   )
 }

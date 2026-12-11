@@ -5,12 +5,22 @@ import {
   type ItemSize,
   type RoomItem,
 } from '@vendetodo/shared'
-import { ChevronRight, Handshake, Loader2, Package, Sparkles, Store, Trash2 } from 'lucide-react'
+import {
+  ChevronRight,
+  Handshake,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  Sparkles,
+  Store,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SIZE_HINT, SIZE_LABEL, SIZE_OPTIONS, STATUS_LABEL } from '../lib/constants'
 import { money, relativeTime } from '../lib/format'
 import { useStore } from '../lib/store'
-import { Button, Chip, CropImage, Field, MoneyInput, Segmented, TextInput, cx } from './ui'
+import { ZoomableThumb } from './PhotoViewer'
+import { Button, Field, MoneyInput, Segmented, TextInput, cx } from './ui'
 
 export const PRICE_INPUT_ID = 'room-price-input'
 
@@ -21,20 +31,20 @@ const CONDITIONS: { value: ItemCondition; label: string }[] = [
   { value: 'new', label: 'Nuevo' },
 ]
 
+const CONDITION_LABEL: Record<ItemCondition, string> = { used: 'Usado', new: 'Nuevo' }
+
 type Appraisal = 'fresh' | 'stale' | 'missing'
 
-export default function ItemEditor({ item }: { item: RoomItem }) {
+/** Nombre, precio, tamaño y tasación: lo que alimenta la cuenta de abajo. */
+export function ItemHeader({ item }: { item: RoomItem }) {
   const { state, commands } = useStore()
-  const [confirming, setConfirming] = useState<'discard' | 'remove' | null>(null)
   const site = state.snapshot.ml.siteId
   const currency = currencyForSite(site)
   const size = state.sizes[item.id] ?? 'medium'
-  const decision = state.decisions[item.id] ?? 'pending'
   const price = item.price ?? 0
-  const evaluating = state.busy.includes(`evaluate:${item.id}`)
-  const listed = item.status === 'published' || item.status === 'publishing'
-  const locked = listed || item.status === 'sold'
   const index = state.snapshot.items.findIndex((candidate) => candidate.id === item.id)
+  const evaluating = state.busy.includes(`evaluate:${item.id}`)
+  const pending = state.snapshot.questions.filter((question) => question.status === 'pending').length
 
   const evaluation =
     state.evaluations[item.id] ??
@@ -53,157 +63,138 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
         : 'fresh'
   }
 
-  const choose = (next: 'sell_ml' | 'sell_direct') =>
-    commands.decide(item.id, decision === next ? 'pending' : next)
-
   return (
-    <section
-      aria-label={`Detalle de ${item.name}`}
-      className="rounded-[14px] border border-line bg-card p-3 shadow-panel"
-    >
-      <div className="flex gap-3">
-        <div className="relative size-[92px] shrink-0 overflow-hidden rounded-[10px] border border-line bg-paper-2">
-          {state.photo && item.bbox ? (
-            <CropImage
-              photo={state.photo}
-              bbox={item.bbox}
-              mode="square"
-              alt={`Recorte de ${item.name}`}
-              className="w-full"
-            />
-          ) : (
-            <span className="grid size-full place-items-center text-faint">
-              <Package className="size-6" strokeWidth={1.6} />
-            </span>
-          )}
-        </div>
-
+    <section aria-label={`Detalle de ${item.name}`} className="space-y-2">
+      <div className="flex items-center gap-2.5">
+        <ZoomableThumb item={item} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="label">Objeto {index + 1}</span>
-            {item.status !== 'draft' ? (
-              <Chip
-                tone={locked ? 'good' : item.status === 'error' ? 'bad' : 'neutral'}
-                className="ml-auto"
-              >
-                {STATUS_LABEL[item.status]}
-              </Chip>
-            ) : null}
-          </div>
           <DraftInput
             value={item.name}
             onCommit={(name) => commands.updateItem(item.id, { name })}
             label="Nombre del objeto"
             maxLength={160}
             required
-            className="display mt-0.5 h-7! rounded-none! border-x-0 border-t-0 border-transparent! bg-transparent! px-0! text-[17px]! hover:border-line-strong! focus:border-ink!"
+            className="field-ghost display -ml-2 h-6 rounded-md! px-2 text-[15px]"
           />
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <DraftInput
-              value={item.brand ?? ''}
-              onCommit={(brand) => commands.updateItem(item.id, { brand })}
-              label="Marca"
-              placeholder="Marca (opcional)"
-              maxLength={80}
-              className="h-8 min-w-0 flex-1"
-            />
-            <Segmented
-              value={item.condition}
-              options={CONDITIONS}
-              onChange={(condition) => commands.updateItem(item.id, { condition })}
-              className="shrink-0"
-            />
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[11px] text-muted">
+              Objeto {index + 1}
+              {item.status !== 'draft' ? ` · ${STATUS_LABEL[item.status]}` : ''}
+            </p>
+            {pending > 0 ? (
+              <button
+                type="button"
+                onClick={() => commands.setTab('inbox')}
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-bad-soft px-2 py-0.5 text-[11px] font-semibold text-bad transition-transform duration-150 active:scale-95"
+              >
+                <MessageSquare className="size-3" />
+                {pending === 1 ? '1 pregunta sin responder' : `${pending} preguntas sin responder`}
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
 
-      <div className="mt-2.5 grid grid-cols-[1fr_auto] items-start gap-2.5">
-        <Field label="Precio estimado" htmlFor={PRICE_INPUT_ID}>
-          <div
-            onKeyDown={(event) => {
-              if (!(event.target instanceof HTMLInputElement)) return
-              if (event.key === 'Enter') {
-                event.target.blur()
-                if (price > 0) void commands.evaluate(item.id)
-              }
-              if (event.key === 'Escape') event.target.blur()
-            }}
-          >
-            <MoneyInput
-              id={PRICE_INPUT_ID}
-              value={price}
-              currency={currency}
-              onChange={(value) => commands.updateItem(item.id, { price: value })}
-            />
-          </div>
-        </Field>
-        <Field label="Tamaño de envío">
+      <div className="flex items-center gap-2">
+        <div
+          className="min-w-0 flex-1"
+          onKeyDown={(event) => {
+            if (!(event.target instanceof HTMLInputElement)) return
+            if (event.key === 'Enter') {
+              event.target.blur()
+              if (price > 0) void commands.evaluate(item.id)
+            }
+            if (event.key === 'Escape') event.target.blur()
+          }}
+        >
+          <MoneyInput
+            id={PRICE_INPUT_ID}
+            label="Precio"
+            value={price}
+            currency={currency}
+            onChange={(value) => commands.updateItem(item.id, { price: value })}
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5" title={`${SIZE_LABEL[size]}: ${SIZE_HINT[size].toLowerCase()}`}>
+          <span className="label">Envío</span>
           <Segmented
             value={size}
             options={SIZE_OPTIONS.map((option) => ({ value: option, label: SIZE_SHORT[option] }))}
             onChange={(next) => commands.setSize(item.id, next)}
-            className="[&>button]:w-9 [&>button]:justify-center"
+            className="[&>button]:w-7 [&>button]:justify-center [&>button]:px-0"
           />
-        </Field>
+        </div>
       </div>
-      <p className="mt-1 text-right text-[10px] leading-snug text-muted">
-        {SIZE_LABEL[size]}: {SIZE_HINT[size].toLowerCase()}
-      </p>
 
-      <div
-        className={cx(
-          'mt-2 flex items-center gap-2 rounded-[10px] border px-2.5 py-1.5',
-          appraisal === 'fresh'
-            ? 'border-good/25 bg-good-soft'
-            : appraisal === 'stale'
-              ? 'border-accent bg-accent-soft'
-              : 'border-line bg-paper-2/60',
+      <div className="flex min-h-6 items-center gap-2 text-[11.5px] text-muted" aria-live="polite">
+        {price <= 0 ? (
+          <p>Poné un precio para tasarlo.</p>
+        ) : appraisal === 'fresh' && evaluation ? (
+          <>
+            <p className="num min-w-0 truncate" title={`Tasado ${relativeTime(evaluation.updatedAt)}`}>
+              {evaluation.priceRange ? (
+                <>
+                  Se vende entre{' '}
+                  <strong className="font-semibold text-ink">
+                    {money(evaluation.priceRange.low, currency)}
+                  </strong>{' '}
+                  y{' '}
+                  <strong className="font-semibold text-ink">
+                    {money(evaluation.priceRange.high, currency)}
+                  </strong>
+                </>
+              ) : (
+                'Tasación al día'
+              )}
+            </p>
+            <button
+              type="button"
+              aria-label="Tasar de nuevo"
+              title="Tasar de nuevo"
+              disabled={evaluating}
+              onClick={() => void commands.evaluate(item.id)}
+              className="grid size-6 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-90 disabled:opacity-50"
+            >
+              <RefreshCw className={cx('size-3.5', evaluating && 'animate-spin')} />
+            </button>
+          </>
+        ) : (
+          <>
+            <p>{appraisal === 'stale' ? 'La tasación quedó vieja.' : 'Todavía sin tasar.'}</p>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void commands.evaluate(item.id)}
+              disabled={evaluating}
+              className="ml-auto h-6! shrink-0"
+            >
+              {evaluating ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="size-3.5" />
+              )}
+              {evaluating ? 'Tasando' : 'Tasar'}
+            </Button>
+          </>
         )}
-      >
-        <p className="min-w-0 flex-1 text-[10.5px] leading-snug" aria-live="polite">
-          {appraisal === 'fresh' && evaluation ? (
-            <>
-              <strong className="font-semibold">Tasado {relativeTime(evaluation.updatedAt)}.</strong>{' '}
-              {evaluation.priceRange
-                ? `Suele venderse entre ${money(evaluation.priceRange.low, currency)} y ${money(
-                    evaluation.priceRange.high,
-                    currency,
-                  )}.`
-                : null}
-            </>
-          ) : appraisal === 'stale' ? (
-            <>
-              <strong className="font-semibold">Tasación desactualizada.</strong> Cambió el precio o
-              el tamaño.
-            </>
-          ) : price > 0 ? (
-            <>
-              <strong className="font-semibold">Sin tasación al día.</strong> Tasalo para ver en
-              cuánto suele venderse.
-            </>
-          ) : (
-            <>
-              <strong className="font-semibold">Falta el precio.</strong> Poné cuánto creés que
-              vale.
-            </>
-          )}
-        </p>
-        <Button
-          variant={appraisal === 'fresh' ? 'ghost' : 'secondary'}
-          size="sm"
-          onClick={() => void commands.evaluate(item.id)}
-          disabled={evaluating || price <= 0}
-          className="shrink-0"
-        >
-          {evaluating ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="size-3.5" />
-          )}
-          {evaluating ? 'Tasando' : appraisal === 'fresh' ? 'Tasar de nuevo' : 'Tasar'}
-        </Button>
       </div>
+    </section>
+  )
+}
 
+/** Decisión y detalles. Va debajo del comparador. */
+export default function ItemEditor({ item }: { item: RoomItem }) {
+  const { state, commands } = useStore()
+  const [confirming, setConfirming] = useState<'discard' | 'remove' | null>(null)
+  const decision = state.decisions[item.id] ?? 'pending'
+  const listed = item.status === 'published' || item.status === 'publishing'
+  const locked = listed || item.status === 'sold'
+
+  const choose = (next: 'sell_ml' | 'sell_direct') =>
+    commands.decide(item.id, decision === next ? 'pending' : next)
+
+  return (
+    <section aria-label={`Opciones de ${item.name}`} className="space-y-2">
       {confirming ? (
         <div
           role="alertdialog"
@@ -211,12 +202,12 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
           onKeyDown={(event) => {
             if (event.key === 'Escape') setConfirming(null)
           }}
-          className="mt-2 flex items-center gap-1.5 rounded-[10px] border border-bad/30 bg-bad-soft py-1 pl-2.5 pr-1"
+          className="pop flex items-center gap-1.5 rounded-2xl bg-bad-soft py-1.5 pl-3.5 pr-1.5"
         >
-          <p className="min-w-0 flex-1 text-[11px] font-semibold leading-snug text-bad">
+          <p className="min-w-0 flex-1 text-[12px] font-semibold leading-snug text-bad">
             {confirming === 'discard' ? '¿No vas a venderlo?' : '¿Borrarlo de la lista?'}
           </p>
-          <Button variant="secondary" size="sm" autoFocus onClick={() => setConfirming(null)}>
+          <Button variant="ghost" size="sm" autoFocus onClick={() => setConfirming(null)}>
             Cancelar
           </Button>
           <Button
@@ -228,12 +219,12 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
               else commands.removeItem(item.id)
             }}
           >
-            {confirming === 'discard' ? 'Sí, descartar' : 'Sí, borrar'}
+            {confirming === 'discard' ? 'Descartar' : 'Borrar'}
           </Button>
         </div>
       ) : decision === 'discarded' ? (
-        <div className="mt-2 flex items-center gap-1.5">
-          <p className="mr-auto text-[11px] text-muted">Descartado: no se vende.</p>
+        <div className="flex items-center gap-1.5">
+          <p className="mr-auto text-[12px] text-muted">Descartado: no se vende.</p>
           <Button variant="ghost" size="sm" onClick={() => setConfirming('remove')}>
             <Trash2 className="size-3.5" /> Borrar
           </Button>
@@ -242,7 +233,7 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
           </Button>
         </div>
       ) : (
-        <div role="group" aria-label="Qué hacés con este objeto" className="mt-2 flex gap-1.5">
+        <div role="group" aria-label="Qué hacés con este objeto" className="flex gap-1.5">
           <DecisionButton
             pressed={decision === 'sell_ml'}
             onClick={() => choose('sell_ml')}
@@ -258,37 +249,55 @@ export default function ItemEditor({ item }: { item: RoomItem }) {
           <button
             type="button"
             disabled={locked}
-            title={
-              locked ? 'Ya está publicado o vendido: no se puede descartar.' : 'No venderlo'
-            }
+            title={locked ? 'Ya está publicado o vendido: no se puede descartar.' : 'No venderlo'}
+            aria-label="Descartar"
             onClick={() => setConfirming('discard')}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-[11px] font-semibold text-muted transition-colors hover:bg-bad-soft hover:text-bad disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-muted transition-[background-color,color,transform] duration-150 hover:bg-bad-soft hover:text-bad active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Trash2 className="size-3.5" /> Descartar
           </button>
         </div>
       )}
 
-      <details className="group mt-2 border-t border-line pt-1.5">
-        <summary className="flex cursor-pointer list-none items-center gap-1 text-[11px] [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-3 shrink-0 text-muted transition-transform group-open:rotate-90" />
-          <span className="shrink-0 font-semibold">Notas para el comprador</span>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-0.5 text-[12px] transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-3.5 shrink-0 text-muted transition-transform duration-200 group-open:rotate-90" />
+          <span className="shrink-0 font-semibold">Más detalles</span>
           <span className="min-w-0 truncate text-faint group-open:hidden">
-            {item.notes ? item.notes : 'Detalles, accesorios, medidas'}
+            {[CONDITION_LABEL[item.condition], item.brand, item.notes].filter(Boolean).join(' · ')}
           </span>
         </summary>
-        <textarea
-          aria-label="Notas para el comprador"
-          value={item.notes ?? ''}
-          maxLength={2000}
-          rows={3}
-          onChange={(event) => commands.updateItem(item.id, { notes: event.target.value })}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') event.currentTarget.blur()
-          }}
-          placeholder="Ej: tiene un raspón en la base. Incluye el cargador."
-          className="mt-1.5 block w-full resize-none rounded-[9px] border border-line bg-card px-2.5 py-1.5 text-[12px] leading-snug outline-none placeholder:text-faint focus:border-line-strong"
-        />
+        <div className="reveal mt-2 space-y-3">
+          <div className="flex items-center gap-2">
+            <DraftInput
+              value={item.brand ?? ''}
+              onCommit={(brand) => commands.updateItem(item.id, { brand })}
+              label="Marca"
+              placeholder="Marca (opcional)"
+              maxLength={80}
+              className="min-w-0 flex-1"
+            />
+            <Segmented
+              value={item.condition}
+              options={CONDITIONS}
+              onChange={(condition) => commands.updateItem(item.id, { condition })}
+              size="md"
+              className="shrink-0"
+            />
+          </div>
+          <textarea
+            aria-label="Notas para el comprador"
+            value={item.notes ?? ''}
+            maxLength={2000}
+            rows={3}
+            onChange={(event) => commands.updateItem(item.id, { notes: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') event.currentTarget.blur()
+            }}
+            placeholder="Notas para el comprador: detalles, accesorios, medidas"
+            className="field block w-full resize-none px-3 py-2.5 text-[12.5px] leading-snug outline-none placeholder:text-faint"
+          />
+        </div>
       </details>
     </section>
   )
@@ -311,10 +320,10 @@ function DecisionButton({
       aria-pressed={pressed}
       onClick={onClick}
       className={cx(
-        'inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[9px] border text-[11px] font-semibold transition-colors',
+        'inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97]',
         pressed
-          ? 'border-ink bg-ink text-paper'
-          : 'border-line-strong bg-card text-ink hover:bg-paper-2',
+          ? 'bg-ink text-paper'
+          : 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
       )}
     >
       <Icon className="size-3.5 shrink-0" />

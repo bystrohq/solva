@@ -10,7 +10,7 @@ function listingLabel(item: RoomItem | undefined): { text: string; className: st
   if (item?.status === 'published') return { text: 'Publicado', className: 'text-good' }
   if (item?.status === 'sold') return { text: 'Vendido', className: 'text-muted' }
   if (item?.status === 'paused') return { text: 'Pausado', className: 'text-muted' }
-  return { text: 'Sin publicar', className: 'text-faint' }
+  return { text: 'Sin publicar', className: 'text-muted' }
 }
 
 export function InboxList({
@@ -41,8 +41,8 @@ export function InboxList({
   const emptyText = INBOX_FILTERS.find((option) => option.value === filter)?.empty
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
-      <div role="tablist" aria-label="Filtrar preguntas" className="flex flex-wrap gap-1 border-b border-line p-2">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
+      <div role="tablist" aria-label="Filtrar preguntas" className="flex flex-wrap gap-1 px-3 pb-1 pt-3">
         {INBOX_FILTERS.map((option) => {
           const active = option.value === filter
           return (
@@ -53,22 +53,18 @@ export function InboxList({
               aria-selected={active}
               onClick={() => onFilter(option.value)}
               className={cx(
-                'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[10px] font-semibold transition-colors',
-                active
-                  ? 'border-ink bg-ink text-paper'
-                  : 'border-line text-muted hover:border-line-strong hover:text-ink',
+                'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                active ? 'bg-ink text-paper' : 'bg-paper-2 text-muted hover:text-ink',
               )}
             >
               {option.label}
-              <span className={cx('tabular-nums', active ? 'text-accent' : 'text-faint')}>
-                {counts[option.value]}
-              </span>
+              <span className="tabular-nums opacity-70">{counts[option.value]}</span>
             </button>
           )
         })}
       </div>
 
-      <ul className="scroll-y min-h-0 flex-1 divide-y divide-line">
+      <ul className="scroll-y m-0 min-h-0 flex-1 list-none px-2 py-1">
         {questions.map((question) => {
           const item = items.find((candidate) => candidate.id === question.itemId)
           const listing = listingLabel(item)
@@ -81,26 +77,26 @@ export function InboxList({
                 aria-current={active}
                 onClick={() => onSelect(question.id)}
                 className={cx(
-                  'flex w-full items-start gap-2 px-2.5 py-2 text-left transition-colors',
-                  active ? 'highlight-edge bg-paper-2' : 'hover:bg-paper-2/50',
+                  'flex w-full items-start gap-2.5 rounded-2xl px-2 py-2 text-left transition-colors duration-150',
+                  active ? 'bg-paper-2' : 'hover:bg-paper',
                 )}
               >
                 <ItemThumb photo={photo} bbox={item?.bbox} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">
+                    <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
                       {item?.name ?? 'Objeto quitado'}
                     </span>
                     <Chip tone={status.tone}>{status.label}</Chip>
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug">
+                  <span className="mt-0.5 line-clamp-2 block text-[12px] leading-snug">
                     {question.text}
                   </span>
-                  <span className="mt-1 flex items-center gap-1 text-[9.5px] text-muted">
+                  <span className="mt-1 flex items-center gap-1 text-[10.5px] text-muted">
                     <span className="truncate">{question.asker ?? 'Comprador'}</span>
                     <span>·</span>
                     <span className="shrink-0">{relativeTime(question.receivedAt, now)}</span>
-                    <span className={cx('ml-auto shrink-0 font-semibold', listing.className)}>
+                    <span className={cx('ml-auto shrink-0 font-medium', listing.className)}>
                       {listing.text}
                     </span>
                   </span>
@@ -116,7 +112,7 @@ export function InboxList({
         ) : null}
       </ul>
 
-      <div className="flex items-center gap-2 border-t border-line bg-paper-2/50 px-2.5 py-1.5">
+      <div className="flex items-center gap-2 px-3 pb-3 pt-1">
         <Chip tone="accent">Demo</Chip>
         <Button size="sm" variant="quiet" className="ml-auto" onClick={onSimulate}>
           <FlaskConical className="size-3" /> Simular pregunta

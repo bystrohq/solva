@@ -14,29 +14,28 @@ export default function SettingsSheet() {
       open={state.settingsOpen}
       onClose={commands.closeSettings}
       title="Ajustes"
-      subtitle="Tus datos, tu cuenta y cómo querés vender."
       width="max-w-[620px]"
       footer={
         <>
-          <span className="mr-auto text-[10.5px] text-muted">Los cambios se guardan solos.</span>
+          <span className="mr-auto text-[11.5px] text-muted">Se guardan solos.</span>
           <Button variant="primary" onClick={commands.closeSettings}>
             Listo
           </Button>
         </>
       }
     >
-      <div className="space-y-3.5">
+      <div className="space-y-5 pb-1">
         <SettingsConnection state={state} commands={commands} />
         <SettingsSelling state={state} commands={commands} />
         <SettingsBlock title="Apariencia">
           <SettingsPanel className="flex items-center gap-2">
-            <span className="mr-auto text-[12px] font-semibold">Tema</span>
+            <span className="mr-auto text-[12.5px] font-semibold">Tema</span>
             <Segmented
               value={state.settings.theme}
               options={[
                 { value: 'auto', label: 'Auto' },
-                { value: 'light', label: 'Papel' },
-                { value: 'dark', label: 'Noche' },
+                { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
               ]}
               onChange={(theme) => commands.setSettings({ theme })}
             />

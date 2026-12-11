@@ -1,16 +1,18 @@
 import { currencyForSite } from '@vendetodo/shared'
-import { Check, Package, Plus, X } from 'lucide-react'
+import { Check, Maximize2, Package, Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { DECISION_LABEL } from '../lib/constants'
 import { money } from '../lib/format'
 import { priceOf } from '../lib/model'
 import { useStore } from '../lib/store'
+import { usePhotoViewer } from './PhotoViewer'
 import { CropImage, cx } from './ui'
 
 /** Riel horizontal con el recorte de cada objeto. */
 export default function RoomItemRail() {
   const { state, commands } = useStore()
   const railRef = useRef<HTMLDivElement>(null)
+  const openViewer = usePhotoViewer()
   const { items, activeItemId } = state.snapshot
   const currency = currencyForSite(state.snapshot.ml.siteId)
 
@@ -26,7 +28,7 @@ export default function RoomItemRail() {
   }, [activeItemId, items.length])
 
   return (
-    <div ref={railRef} className="scroll-x flex shrink-0 items-stretch gap-1.5 p-0.5 pb-1.5">
+    <div ref={railRef} className="scroll-x -mx-1 flex shrink-0 items-stretch gap-1 px-1 pb-1">
       {items.map((item, index) => {
         const selected = item.id === activeItemId
         const decision = state.decisions[item.id] ?? 'pending'
@@ -34,18 +36,18 @@ export default function RoomItemRail() {
         const chosen =
           item.status === 'sold' || decision === 'sell_ml' || decision === 'sell_direct'
         const price = priceOf(item, state.evaluations)
+        const zoomable = selected && state.photo !== null && item.bbox !== undefined
         return (
           <button
             key={item.id}
             type="button"
             aria-current={selected}
-            title={`${item.name} · ${item.status === 'sold' ? 'Vendido' : DECISION_LABEL[decision]}`}
-            onClick={() => commands.selectItem(item.id)}
+            title={`${item.name} · ${item.status === 'sold' ? 'Vendido' : DECISION_LABEL[decision]}${zoomable ? ' · Clic para ampliar' : ''}`}
+            onClick={() => (zoomable ? openViewer(item.id) : commands.selectItem(item.id))}
             className={cx(
-              'flex w-[76px] shrink-0 flex-col rounded-[10px] border bg-card p-1 text-left transition-colors',
-              selected
-                ? 'border-ink shadow-[0_0_0_1px_var(--vt-ink)]'
-                : 'border-line hover:border-line-strong',
+              'flex w-16 min-[760px]:w-[72px] shrink-0 flex-col rounded-xl p-1 text-left transition-[background-color,box-shadow,transform,opacity] duration-200 active:scale-[0.97]',
+              selected ? 'bg-card shadow-lift' : 'hover:bg-card/70',
+              zoomable && 'cursor-zoom-in',
             )}
           >
             <span className="relative block">
@@ -54,20 +56,30 @@ export default function RoomItemRail() {
                   photo={state.photo}
                   bbox={item.bbox}
                   mode="square"
-                  className={cx('w-full rounded-[7px]', discarded && 'opacity-35 grayscale')}
+                  className={cx('w-full rounded-lg', discarded && 'opacity-35 grayscale')}
                 />
               ) : (
-                <span className="grid aspect-square w-full place-items-center rounded-[7px] bg-paper-2 text-faint">
+                <span className="grid aspect-square w-full place-items-center rounded-xl bg-paper-2 text-faint">
                   <Package className="size-4" />
                 </span>
               )}
-              <span className="num absolute left-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-ink/85 text-[9px] font-bold text-paper">
+              <span
+                className={cx(
+                  'num absolute left-1 top-1 grid size-[18px] place-items-center rounded-full text-[10px] font-bold transition-colors duration-200',
+                  selected ? 'bg-accent text-accent-ink' : 'bg-black/55 text-white',
+                )}
+              >
                 {index + 1}
               </span>
+              {zoomable ? (
+                <span className="pop absolute bottom-1 left-1 grid size-[18px] place-items-center rounded-full bg-black/55 text-white">
+                  <Maximize2 className="size-2.5" strokeWidth={3} />
+                </span>
+              ) : null}
               {chosen || discarded ? (
                 <span
                   className={cx(
-                    'absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded-full text-card ring-2 ring-card',
+                    'pop absolute bottom-1 right-1 grid size-4 place-items-center rounded-full text-on-solid',
                     discarded ? 'bg-muted' : 'bg-good',
                   )}
                 >
@@ -81,14 +93,14 @@ export default function RoomItemRail() {
             </span>
             <span
               className={cx(
-                'mt-1 block w-full truncate text-[10px] font-semibold leading-tight',
+                'mt-1 block w-full truncate px-0.5 text-[11px] font-semibold leading-tight',
                 discarded && 'text-faint line-through',
               )}
             >
               {item.name}
             </span>
-            <span className="num block w-full truncate text-[9.5px] leading-tight text-muted">
-              {price > 0 ? money(price, currency) : 'sin precio'}
+            <span className="num block w-full truncate px-0.5 text-[10.5px] leading-tight text-muted">
+              {price > 0 ? money(price, currency) : 'Sin precio'}
             </span>
           </button>
         )
@@ -97,12 +109,13 @@ export default function RoomItemRail() {
       <button
         type="button"
         onClick={commands.addItem}
-        className="flex min-h-[96px] w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-line-strong text-muted transition-colors hover:border-ink hover:text-ink"
+        aria-label="Agregar objeto"
+        className="group flex min-h-[96px] w-16 min-[760px]:w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-[0.97]"
       >
-        <Plus className="size-4" />
-        <span className="px-1 text-center text-[10px] font-semibold leading-tight">
-          Agregar objeto
+        <span className="grid size-8 place-items-center rounded-full bg-paper-2 transition-transform duration-200 group-hover:rotate-90 group-hover:bg-card">
+          <Plus className="size-4" />
         </span>
+        <span className="text-[11px] font-semibold leading-tight">Agregar</span>
       </button>
     </div>
   )

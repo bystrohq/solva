@@ -15,7 +15,7 @@ import { memo, useState } from 'react'
 import { relativeTime } from '../lib/format'
 import type { ActivityEvent, Connection, DataMode } from '../lib/model'
 import { BLOCK_LABEL, isBlockReason, useNow } from './InboxShared'
-import { Chip, Dot, EmptyState, SectionTitle, cx } from './ui'
+import { Dot, EmptyState, cx } from './ui'
 
 const KIND_META: Record<ActivityEvent['kind'], { icon: LucideIcon; className: string }> = {
   scan: { icon: ScanLine, className: 'bg-paper-2 text-ink' },
@@ -23,7 +23,7 @@ const KIND_META: Record<ActivityEvent['kind'], { icon: LucideIcon; className: st
   publish: { icon: Store, className: 'bg-accent-soft text-ink' },
   question: { icon: MessageCircle, className: 'bg-bad-soft text-bad' },
   answer: { icon: Send, className: 'bg-good-soft text-good' },
-  sold: { icon: BadgeDollarSign, className: 'bg-good text-paper' },
+  sold: { icon: BadgeDollarSign, className: 'bg-good text-on-solid' },
   delist: { icon: CirclePause, className: 'bg-paper-2 text-muted' },
   system: { icon: Info, className: 'bg-paper-2 text-muted' },
   error: { icon: ShieldAlert, className: 'bg-bad-soft text-bad' },
@@ -55,22 +55,22 @@ function readableDetail(entry: ActivityEvent): string | null {
 function ConnectionBadge({ mode, connection }: { mode: DataMode; connection: Connection }) {
   if (mode === 'mock') {
     return (
-      <Chip tone="accent" title="Datos de ejemplo: nada sale a internet">
+      <span title="Datos de ejemplo: nada sale a internet" className="text-[11px] font-medium text-muted">
         Simulación
-      </Chip>
+      </span>
     )
   }
   if (connection === 'live') {
     return (
-      <Chip tone="good" title="Las novedades llegan solas">
+      <span title="Las novedades llegan solas" className="inline-flex items-center gap-1.5 text-[11px] font-medium text-good">
         <Dot className="live-dot bg-good" /> En vivo
-      </Chip>
+      </span>
     )
   }
   return (
-    <Chip tone={connection === 'connecting' ? 'neutral' : 'bad'}>
+    <span className={cx('text-[11px] font-medium', connection === 'connecting' ? 'text-muted' : 'text-bad')}>
       {connection === 'connecting' ? 'Conectando' : 'Sin conexión'}
-    </Chip>
+    </span>
   )
 }
 
@@ -87,21 +87,21 @@ export const SalesActivityFeed = memo(function SalesActivityFeed({
   const [initialIds] = useState(() => new Set(activity.map((entry) => entry.id)))
 
   return (
-    <section className="flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-line bg-card shadow-panel">
-      <div className="flex items-center border-b border-line px-3 py-2">
-        <SectionTitle title="Actividad en vivo" className="min-w-0 flex-1" />
+    <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
+      <div className="flex items-center px-4 pb-1 pt-3.5">
+        <h3 className="min-w-0 flex-1 text-[13px] font-semibold">Actividad</h3>
         <ConnectionBadge mode={mode} connection={connection} />
       </div>
       {activity.length === 0 ? (
         <div className="scroll-y min-h-0 flex-1">
           <EmptyState
             icon={Activity}
-            title="Todavía no pasó nada"
-            body="Cuando tases, publiques, te pregunten algo o vendas, el movimiento aparece acá."
+            title="Todo tranquilo"
+            body="Acá aparece lo que pasa con tus publicaciones."
           />
         </div>
       ) : (
-        <ol className="scroll-y m-0 min-h-0 flex-1 list-none p-0" aria-live="polite">
+        <ol className="scroll-y m-0 min-h-0 flex-1 list-none px-2 pb-2" aria-live="polite">
           {activity.slice(0, 40).map((entry) => {
             const meta = KIND_META[entry.kind]
             const Icon = meta.icon
@@ -109,25 +109,22 @@ export const SalesActivityFeed = memo(function SalesActivityFeed({
             return (
               <li
                 key={entry.id}
-                className={cx(
-                  'flex gap-2 border-b border-line px-2.5 py-2 last:border-b-0',
-                  !initialIds.has(entry.id) && 'rise',
-                )}
+                className={cx('flex gap-2.5 rounded-2xl px-2 py-2', !initialIds.has(entry.id) && 'rise')}
               >
                 <span
                   className={cx(
-                    'grid size-6 shrink-0 place-items-center rounded-full',
+                    'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full',
                     meta.className,
                   )}
                 >
                   <Icon className="size-3" strokeWidth={2.4} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold leading-snug">{entry.text}</p>
+                  <p className="text-[12px] font-medium leading-snug">{entry.text}</p>
                   {detail ? (
-                    <p className="num line-clamp-2 text-[10px] leading-snug text-muted">{detail}</p>
+                    <p className="line-clamp-2 text-[11px] leading-snug text-muted">{detail}</p>
                   ) : null}
-                  <time dateTime={entry.at} className="text-[9.5px] text-faint">
+                  <time dateTime={entry.at} className="text-[10.5px] text-faint">
                     {relativeTime(entry.at, now)}
                   </time>
                 </div>

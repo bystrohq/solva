@@ -3,7 +3,7 @@ import { cx } from './ui'
 
 export function SettingsBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-b border-line pb-3.5 last:border-b-0 last:pb-1">
+    <section>
       <h3 className="display m-0 mb-2 text-[14px]">{title}</h3>
       <div className="space-y-2">{children}</div>
     </section>
@@ -11,7 +11,5 @@ export function SettingsBlock({ title, children }: { title: string; children: Re
 }
 
 export function SettingsPanel({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cx('rounded-[12px] border border-line bg-card p-3', className)}>{children}</div>
-  )
+  return <div className={cx('rounded-2xl bg-paper p-3.5', className)}>{children}</div>
 }

@@ -74,10 +74,10 @@ export function SettingsActions({
     <SettingsBlock title="Acciones para agentes">
       <SettingsPanel>
         <div className="flex items-center gap-2">
-          <span className="mr-auto text-[12px] font-semibold">Disponibles hoy</span>
-          <Chip tone="good">{DECLARED_ACTIONS.length} declaradas</Chip>
+          <span className="mr-auto text-[12.5px] font-semibold">Disponibles hoy</span>
+          <Chip tone="good">{DECLARED_ACTIONS.length} acciones</Chip>
         </div>
-        <ul className="m-0 mt-2 grid list-none grid-cols-2 gap-1.5 p-0">
+        <ul className="m-0 mt-2.5 grid list-none grid-cols-2 gap-1.5 p-0">
           {DECLARED_ACTIONS.map((action) => (
             <li key={action.name}>
               <button
@@ -85,10 +85,10 @@ export function SettingsActions({
                 aria-pressed={selected === action.name}
                 onClick={() => setSelected(action.name)}
                 className={cx(
-                  'h-full w-full rounded-[9px] border px-2 py-1.5 text-left transition-colors',
+                  'h-full w-full rounded-xl px-2.5 py-2 text-left transition-[background-color,transform] duration-150 active:scale-[0.98]',
                   selected === action.name
-                    ? 'border-ink bg-accent-soft'
-                    : 'border-line bg-paper hover:border-line-strong',
+                    ? 'bg-accent-soft'
+                    : 'bg-card hover:bg-paper-2',
                 )}
               >
                 <ActionLabel {...action} />
@@ -97,14 +97,14 @@ export function SettingsActions({
           ))}
         </ul>
 
-        <div className="mt-2 rounded-[9px] border border-line bg-paper-2 p-2">
-          <code className="block break-words text-[10.5px] leading-relaxed">{example}</code>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="mr-auto text-[10px] leading-snug text-muted">
-              Cargado como carpeta, el id real aparece en <code>panels_connected</code>.
+        <div className="mt-2 rounded-xl bg-card p-3">
+          <code className="block break-words bg-transparent p-0 text-[11.5px] leading-relaxed">{example}</code>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="mr-auto text-[11px] leading-snug text-muted">
+              Como carpeta, el id real aparece en <code>panels_connected</code>.
             </span>
             <Button size="sm" onClick={() => void commands.copy(example, 'Ejemplo')}>
-              <Copy className="size-3" /> Copiar ejemplo
+              <Copy className="size-3" /> Copiar
             </Button>
           </div>
         </div>
@@ -126,12 +126,12 @@ function ActionLabel({
     <>
       <span className="flex items-center gap-1">
         <Check className="size-3 shrink-0 text-good" strokeWidth={3} />
-        <code className="min-w-0 flex-1 break-all text-[10px] font-semibold">{name}</code>
-        <span className="shrink-0 text-[8.5px] font-semibold uppercase tracking-wide text-muted">
-          {kind}
+        <code className="min-w-0 flex-1 break-all bg-transparent p-0 text-[11px] font-semibold">{name}</code>
+        <span className="shrink-0 text-[10px] font-medium text-muted">
+          {kind === 'read' ? 'lectura' : 'escritura'}
         </span>
       </span>
-      <span className="mt-0.5 block text-[10px] leading-snug text-muted">{hint}</span>
+      <span className="mt-0.5 block text-[11px] leading-snug text-muted">{hint}</span>
     </>
   )
 }

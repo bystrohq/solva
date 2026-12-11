@@ -9,40 +9,32 @@ export default function RoomMarketPicker() {
   const locked = state.mode === 'live'
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="label">Vendés en</span>
-      <div role="radiogroup" aria-label="País donde vendés" className="flex gap-1">
-        {SITE_OPTIONS.map((option) => {
-          const selected = option.site === active
-          return (
-            <button
-              key={option.site}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              disabled={locked}
-              title={
-                locked
-                  ? 'En modo real el país lo define la conexión con Mercado Libre.'
-                  : undefined
-              }
-              onClick={() => void commands.setSite(option.site)}
-              className={cx(
-                'inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55',
-                selected
-                  ? 'border-ink bg-ink text-paper'
-                  : 'border-line bg-card text-muted hover:border-line-strong hover:text-ink',
-              )}
-            >
-              <Flag site={option.site} />
-              {option.country}
-              <span className={cx('text-[9.5px]', selected ? 'opacity-70' : 'text-faint')}>
-                {option.currency}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+    <div role="radiogroup" aria-label="País donde vendés" className="inline-flex gap-0.5 rounded-full bg-paper-2 p-[3px]">
+      {SITE_OPTIONS.map((option) => {
+        const selected = option.site === active
+        return (
+          <button
+            key={option.site}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={locked}
+            title={
+              locked
+                ? 'En modo real el país lo define la conexión con Mercado Libre.'
+                : `${option.country} · ${option.currency}`
+            }
+            onClick={() => void commands.setSite(option.site)}
+            className={cx(
+              'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-55',
+              selected ? 'bg-raise text-ink shadow-panel' : 'text-muted hover:text-ink',
+            )}
+          >
+            <Flag site={option.site} />
+            {option.country}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -52,7 +44,7 @@ function Flag({ site }: { site: CountrySite }) {
     <svg
       viewBox="0 0 18 12"
       aria-hidden="true"
-      className="h-[11px] w-4 shrink-0 overflow-hidden rounded-[2px] ring-1 ring-black/10"
+      className="h-[11px] w-4 shrink-0 overflow-hidden rounded-[2px]"
     >
       {site === 'MLA' ? (
         <>
