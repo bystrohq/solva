@@ -147,7 +147,7 @@ function KitSheet({ item }: { item: RoomItem }) {
       open
       onClose={commands.closeKit}
       title="Tu aviso, listo para pegar"
-      subtitle="Mano a mano: sin comisión ni envío."
+      subtitle="Sin comisión ni envío."
       width="max-w-[660px]"
       footer={
         <>
@@ -160,14 +160,14 @@ function KitSheet({ item }: { item: RoomItem }) {
                 void commands.publish(item.id)
               }}
             >
-              <Store className="size-3.5" /> Publicar en Mercado Libre
+              <Store className="size-4" /> Publicar en Mercado Libre
             </Button>
           ) : null}
           <Button variant="secondary" onClick={download} disabled={!state.photo || !item.bbox}>
-            <Download className="size-3.5" /> Descargar recorte
+            <Download className="size-4" /> Descargar recorte
           </Button>
           <Button variant="primary" onClick={() => copy(everything, 'all', 'Aviso completo')}>
-            {copied === 'all' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copied === 'all' ? <Check className="size-4" /> : <Copy className="size-4" />}
             {copied === 'all' ? 'Copiado' : 'Copiar todo'}
           </Button>
         </>
@@ -188,33 +188,28 @@ function KitSheet({ item }: { item: RoomItem }) {
               />
             ) : (
               <div className="grid aspect-square w-full place-items-center text-faint">
-                <Package className="size-8" strokeWidth={1.5} />
+                <Package className="size-9" strokeWidth={1.5} />
               </div>
             )}
           </div>
-          <p className="mt-1.5 text-[11px] leading-snug text-muted">
-            {!state.photo
-              ? 'Subí una foto para tener el recorte.'
-              : state.photo.source === 'demo'
-                ? 'Recorte del ejemplo.'
-                : 'Recorte de tu foto.'}
-          </p>
+          {!state.photo ? (
+            <p className="mt-1.5 text-[13px] leading-snug text-muted">
+              Subí una foto para tener el recorte.
+            </p>
+          ) : null}
 
           <div className="mt-3">
             <Row
-              label="Precio mano a mano"
+              label="Precio"
               copied={copied === 'price'}
               onCopy={price > 0 ? () => copy(priceText, 'price', 'Precio') : undefined}
             />
-            <p className="display num mt-0.5 text-[26px] leading-none">
+            <p className="display num mt-0.5 text-[30px] leading-none">
               {priceText || 'Sin precio'}
             </p>
-            <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
+            <p className="mt-1.5 text-[13px] leading-snug text-muted">
               {price > 0
-                ? `En ML tendrías que pedir cerca de ${money(
-                    mlPrice,
-                    currency,
-                  )} para cubrir costos.`
+                ? `Igualarlo en ML: ${money(mlPrice, currency)}`
                 : 'Ponele un precio antes de publicar.'}
             </p>
           </div>
@@ -227,7 +222,7 @@ function KitSheet({ item }: { item: RoomItem }) {
               copied={copied === 'title'}
               onCopy={() => copy(listing.title, 'title', 'Título')}
             />
-            <p className="display mt-1 text-[17px] leading-snug">{listing.title}</p>
+            <p className="display mt-1 text-[19px] leading-snug">{listing.title}</p>
           </div>
 
           <div className="rounded-2xl bg-paper p-3">
@@ -236,13 +231,13 @@ function KitSheet({ item }: { item: RoomItem }) {
               copied={copied === 'description'}
               onCopy={() => copy(listing.description, 'description', 'Texto')}
             />
-            <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed">
+            <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed">
               {listing.description}
             </p>
           </div>
 
-          <p className="flex items-start gap-1.5 text-[11.5px] leading-snug text-muted">
-            <ShieldCheck className="mt-px size-3.5 shrink-0 text-good" />
+          <p className="flex items-start gap-1.5 text-[13px] leading-snug text-muted">
+            <ShieldCheck className="mt-px size-4 shrink-0 text-good" />
             {kit.omitted.length > 0
               ? `Dejamos afuera ${kit.omitted.join(
                   ' y ',
@@ -264,9 +259,9 @@ function Row({ label, copied, onCopy }: { label: string; copied: boolean; onCopy
           type="button"
           onClick={onCopy}
           aria-label={`Copiar ${label.toLowerCase()}`}
-          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold text-muted transition-colors hover:bg-paper-2 hover:text-ink"
         >
-          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           {copied ? 'Copiado' : 'Copiar'}
         </button>
       ) : null}

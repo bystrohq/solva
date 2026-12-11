@@ -16,19 +16,24 @@ export default function RoomItemRail() {
   const { items, activeItemId } = state.snapshot
   const currency = currencyForSite(state.snapshot.ml.siteId)
 
-  // Sólo mueve el riel: `scrollIntoView` también arrastraría la página apilada.
+  // Sólo mueve la columna de la foto, y sólo si tiene scroll propio: con la
+  // página apilada (ventana angosta) `scrollIntoView` arrastraría todo.
   useEffect(() => {
-    const rail = railRef.current
-    const card = rail?.querySelector('[aria-current="true"]')
-    if (!rail || !card) return
-    const frame = rail.getBoundingClientRect()
+    const card = railRef.current?.querySelector('[aria-current="true"]')
+    const column = railRef.current?.closest('[data-photo-column]')
+    if (!card || !(column instanceof HTMLElement)) return
+    if (getComputedStyle(column).overflowY !== 'auto') return
+    const frame = column.getBoundingClientRect()
     const box = card.getBoundingClientRect()
-    if (box.left < frame.left) rail.scrollLeft -= frame.left - box.left + 6
-    else if (box.right > frame.right) rail.scrollLeft += box.right - frame.right + 6
+    if (box.top < frame.top) column.scrollTop -= frame.top - box.top + 6
+    else if (box.bottom > frame.bottom) column.scrollTop += box.bottom - frame.bottom + 6
   }, [activeItemId, items.length])
 
   return (
-    <div ref={railRef} className="scroll-x -mx-1 flex shrink-0 items-stretch gap-1 px-1 pb-1">
+    <div
+      ref={railRef}
+      className="grid shrink-0 grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5"
+    >
       {items.map((item, index) => {
         const selected = item.id === activeItemId
         const decision = state.decisions[item.id] ?? 'pending'
@@ -42,10 +47,11 @@ export default function RoomItemRail() {
             key={item.id}
             type="button"
             aria-current={selected}
+            aria-label={`${index + 1}. ${item.name}${price > 0 ? `, ${money(price, currency)}` : ''}`}
             title={`${item.name} · ${item.status === 'sold' ? 'Vendido' : DECISION_LABEL[decision]}${zoomable ? ' · Clic para ampliar' : ''}`}
             onClick={() => (zoomable ? openViewer(item.id) : commands.selectItem(item.id))}
             className={cx(
-              'flex w-16 min-[760px]:w-[72px] shrink-0 flex-col rounded-xl p-1 text-left transition-[background-color,box-shadow,transform,opacity] duration-200 active:scale-[0.97]',
+              'flex min-w-0 flex-col rounded-2xl p-1 text-left transition-[background-color,box-shadow,transform,opacity] duration-200 active:scale-[0.97]',
               selected ? 'bg-card shadow-lift' : 'hover:bg-card/70',
               zoomable && 'cursor-zoom-in',
             )}
@@ -56,7 +62,7 @@ export default function RoomItemRail() {
                   photo={state.photo}
                   bbox={item.bbox}
                   mode="square"
-                  className={cx('w-full rounded-lg', discarded && 'opacity-35 grayscale')}
+                  className={cx('w-full rounded-xl', discarded && 'opacity-35 grayscale')}
                 />
               ) : (
                 <span className="grid aspect-square w-full place-items-center rounded-xl bg-paper-2 text-faint">
@@ -65,7 +71,7 @@ export default function RoomItemRail() {
               )}
               <span
                 className={cx(
-                  'num absolute left-1 top-1 grid size-[18px] place-items-center rounded-full text-[10px] font-bold transition-colors duration-200',
+                  'num absolute left-1 top-1 grid size-5 place-items-center rounded-full text-[12px] font-bold transition-colors duration-200',
                   selected ? 'bg-accent text-accent-ink' : 'bg-black/55 text-white',
                 )}
               >
@@ -73,7 +79,7 @@ export default function RoomItemRail() {
               </span>
               {zoomable ? (
                 <span className="pop absolute bottom-1 left-1 grid size-[18px] place-items-center rounded-full bg-black/55 text-white">
-                  <Maximize2 className="size-2.5" strokeWidth={3} />
+                  <Maximize2 className="size-3" strokeWidth={3} />
                 </span>
               ) : null}
               {chosen || discarded ? (
@@ -84,23 +90,20 @@ export default function RoomItemRail() {
                   )}
                 >
                   {discarded ? (
-                    <X className="size-2.5" strokeWidth={3.5} />
+                    <X className="size-3" strokeWidth={3.5} />
                   ) : (
-                    <Check className="size-2.5" strokeWidth={3.5} />
+                    <Check className="size-3" strokeWidth={3.5} />
                   )}
                 </span>
               ) : null}
             </span>
             <span
               className={cx(
-                'mt-1 block w-full truncate px-0.5 text-[11px] font-semibold leading-tight',
-                discarded && 'text-faint line-through',
+                'num mt-1 block w-full truncate px-0.5 pb-0.5 text-center text-[13px] font-semibold leading-tight',
+                discarded ? 'text-faint line-through' : selected ? 'text-ink' : 'text-muted',
               )}
             >
-              {item.name}
-            </span>
-            <span className="num block w-full truncate px-0.5 text-[10.5px] leading-tight text-muted">
-              {price > 0 ? money(price, currency) : 'Sin precio'}
+              {price > 0 ? money(price, currency) : '—'}
             </span>
           </button>
         )
@@ -110,12 +113,12 @@ export default function RoomItemRail() {
         type="button"
         onClick={commands.addItem}
         aria-label="Agregar objeto"
-        className="group flex min-h-[96px] w-16 min-[760px]:w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-[0.97]"
+        title="Agregar objeto"
+        className="group flex aspect-square min-w-0 flex-col items-center justify-center rounded-2xl bg-paper-2/60 text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-[0.97]"
       >
-        <span className="grid size-8 place-items-center rounded-full bg-paper-2 transition-transform duration-200 group-hover:rotate-90 group-hover:bg-card">
-          <Plus className="size-4" />
+        <span className="grid size-10 place-items-center rounded-full bg-paper-2 transition-transform duration-200 group-hover:rotate-90 group-hover:bg-card">
+          <Plus className="size-5" />
         </span>
-        <span className="text-[11px] font-semibold leading-tight">Agregar</span>
       </button>
     </div>
   )

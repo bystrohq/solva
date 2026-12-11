@@ -8,7 +8,7 @@ import RoomItemRail from './RoomItemRail'
 import { cx } from './ui'
 
 const TOOL =
-  'grid h-8 min-w-8 place-items-center rounded-full px-2 text-white transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-90 disabled:opacity-40'
+  'grid h-9 min-w-9 place-items-center rounded-full px-2.5 text-white transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-90 disabled:opacity-40'
 
 /** Foto del cuarto con las cajas editables y el riel de recortes. */
 export default function PhotoStage({ photo }: { photo: PhotoState }) {
@@ -40,8 +40,11 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 min-[640px]:min-h-0 min-[640px]:[container-type:size]">
-      {/* En dos columnas la foto se ajusta al hueco (menos el riel) sin perder la proporción de las cajas. */}
+    <section
+      data-photo-column
+      className="flex min-w-0 flex-col gap-3 min-[640px]:-m-1 min-[640px]:min-h-0 min-[640px]:scroll-area min-[640px]:[container-type:size]"
+    >
+      {/* En dos columnas la foto deja asomar la primera fila de objetos; el resto se ve bajando. */}
       <div
         className="flex shrink-0 justify-center"
         style={{ '--ratio': ratio } as CSSProperties}
@@ -56,7 +59,7 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
         }}
       >
         <div
-          className="relative isolate w-full max-w-[calc(56vh*var(--ratio))] min-[640px]:w-[min(100cqw,calc((100cqh-112px)*var(--ratio)))] min-[640px]:max-w-none"
+          className="relative isolate w-full max-w-[calc(56vh*var(--ratio))] min-[640px]:w-[min(100cqw,calc((100cqh-108px)*var(--ratio)))] min-[640px]:max-w-none"
           style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
         >
           <img
@@ -67,7 +70,7 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
                 : 'Tu foto del cuarto'
             }
             draggable={false}
-            className="absolute inset-0 size-full select-none rounded-xl shadow-panel"
+            className="absolute inset-0 size-full select-none rounded-[18px] shadow-panel"
           />
           <PhotoBoxes activeId={activeItemId} />
 
@@ -83,7 +86,7 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
               onClick={() => openViewer(null)}
               className={TOOL}
             >
-              <Maximize2 className="size-3.5" />
+              <Maximize2 className="size-4" />
             </button>
             <button
               type="button"
@@ -92,7 +95,7 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
               onClick={() => inputRef.current?.click()}
               className={TOOL}
             >
-              <ImageUp className="size-3.5" />
+              <ImageUp className="size-4" />
             </button>
             <button
               type="button"
@@ -100,9 +103,9 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
               title="Vuelve a buscar objetos en la foto. Reemplaza la lista actual."
               onClick={rescan}
               disabled={scanning}
-              className={cx(TOOL, 'gap-1.5 text-[11.5px] font-semibold', confirmRescan && 'bg-accent text-accent-ink hover:bg-accent')}
+              className={cx(TOOL, 'gap-1.5 text-[13px] font-semibold', confirmRescan && 'bg-accent text-accent-ink hover:bg-accent')}
             >
-              <RefreshCw className="size-3.5" />
+              <RefreshCw className="size-4" />
               {confirmRescan ? '¿Reemplazar la lista?' : null}
             </button>
             <button
@@ -112,19 +115,19 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
               onClick={commands.clearPhoto}
               className={TOOL}
             >
-              <Trash2 className="size-3.5" />
+              <Trash2 className="size-4" />
             </button>
           </div>
 
           {photo.source === 'demo' ? (
-            <span className="pointer-events-none absolute bottom-2 left-2 z-[120] rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+            <span className="pointer-events-none absolute bottom-2 left-2 z-[120] rounded-full bg-black/45 px-2.5 py-1 text-[13px] font-medium text-white backdrop-blur-md">
               Ilustración de ejemplo
             </span>
           ) : null}
           {scanning ? (
-            <div className="scanning fade absolute inset-0 z-[130] grid place-items-center rounded-xl bg-black/25">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12px] font-semibold text-paper">
-                <Loader2 className="size-3.5 animate-spin" /> Buscando objetos…
+            <div className="scanning fade absolute inset-0 z-[130] grid place-items-center rounded-[18px] bg-black/25">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[14px] font-semibold text-paper">
+                <Loader2 className="size-4 animate-spin" /> Buscando objetos…
               </span>
             </div>
           ) : null}

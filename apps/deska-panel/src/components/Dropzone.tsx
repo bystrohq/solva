@@ -82,10 +82,10 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
           )}
         </span>
         <div aria-live="polite">
-          <p className="text-[14px] font-semibold">
+          <p className="text-[16px] font-semibold">
             {scanning ? 'Mirando tu foto…' : over ? 'Soltala acá' : 'Arrastrá una foto de tu cuarto'}
           </p>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 text-[13px] text-muted">
             {scanning ? 'Un momento' : 'Te decimos qué vender y cuánto te queda'}
           </p>
         </div>
@@ -117,9 +117,9 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
       {error ? (
         <p
           role="alert"
-          className="pop flex shrink-0 items-start gap-2 rounded-lg bg-bad-soft px-3 py-2 text-[12px] leading-snug text-bad"
+          className="pop flex shrink-0 items-start gap-2 rounded-lg bg-bad-soft px-3 py-2 text-[14px] leading-snug text-bad"
         >
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
           {error}
         </p>
       ) : null}
@@ -130,20 +130,20 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
           <button
             type="button"
             onClick={onBrowse}
-            className="text-[11.5px] font-medium text-muted transition-colors hover:text-ink"
+            className="text-[13px] font-medium text-muted transition-colors hover:text-ink"
           >
             Ver {itemCount} {itemCount === 1 ? 'objeto' : 'objetos'} sin foto
           </button>
         ) : null}
         <span className="ml-auto">
           {ml.connected ? (
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-good">
-              <Check className="size-3.5" strokeWidth={3} />
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-good">
+              <Check className="size-4" strokeWidth={3} />
               Mercado Libre conectado
             </span>
           ) : (
             <Button size="sm" variant="secondary" onClick={() => void commands.connectMl()}>
-              <Plug className="size-3.5" /> Conectar Mercado Libre
+              <Plug className="size-4" /> Conectar Mercado Libre
             </Button>
           )}
         </span>

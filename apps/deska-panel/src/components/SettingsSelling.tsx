@@ -21,8 +21,8 @@ export function SettingsSelling({
     <SettingsBlock title="Cómo vender">
       <SettingsPanel className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] font-semibold">Priorizar</div>
-          <p className="text-[11.5px] leading-snug text-muted">
+          <div className="text-[14px] font-semibold">Priorizar</div>
+          <p className="text-[13px] leading-snug text-muted">
             {settings.goal === 'money'
               ? 'El canal que más plata te deja.'
               : 'Vender antes, con el alcance de ML.'}
@@ -50,7 +50,7 @@ export function SettingsSelling({
       <div className="grid grid-cols-2 gap-2">
         <SettingsPanel>
           <Field label="Regateo esperado" htmlFor="settings-haggle" hint="En mano a mano.">
-            <div className="flex h-9 items-center gap-2">
+            <div className="flex h-10 items-center gap-2">
               <input
                 id="settings-haggle"
                 type="range"
@@ -62,7 +62,7 @@ export function SettingsSelling({
                 }
                 className="h-1.5 min-w-0 flex-1 accent-[var(--vt-ink)]"
               />
-              <span className="num w-9 text-right text-[12.5px] font-semibold">
+              <span className="num w-9 text-right text-[14px] font-semibold">
                 {settings.directHagglePct}%
               </span>
             </div>
@@ -86,7 +86,7 @@ export function SettingsSelling({
       </div>
 
       <SettingsPanel>
-        <div className="text-[12.5px] font-semibold">Negociación</div>
+        <div className="text-[14px] font-semibold">Negociación</div>
         {policy ? (
           <>
             <dl className="mt-2.5 grid grid-cols-3 gap-2">
@@ -95,19 +95,19 @@ export function SettingsSelling({
               <PolicyFigure label="Descuento máximo" value={`${policy.maxAutoDiscountPct}%`} />
             </dl>
             <div className="mt-3 flex items-center gap-2">
-              <span className="mr-auto text-[12px] font-semibold">Tono</span>
+              <span className="mr-auto text-[14px] font-semibold">Tono</span>
               <Segmented
                 value={policy.tone}
                 options={TONE_OPTIONS.map((tone) => ({ value: tone, label: TONE_LABEL[tone] }))}
                 onChange={commands.setTone}
               />
             </div>
-            <p className="mt-2.5 text-[11.5px] leading-snug text-muted">
+            <p className="mt-2.5 text-[13px] leading-snug text-muted">
               Piso, objetivo y descuento los fija tu agente con <code>set_negotiation_policy</code>.
             </p>
           </>
         ) : (
-          <p className="mt-1 text-[11.5px] leading-snug text-muted">
+          <p className="mt-1 text-[13px] leading-snug text-muted">
             Todavía no hay política. Pedile a tu agente que la cree con{' '}
             <code>set_negotiation_policy</code>.
           </p>
@@ -121,7 +121,7 @@ function PolicyFigure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <dt className="label">{label}</dt>
-      <dd className="display num m-0 truncate text-[16px]">{value}</dd>
+      <dd className="display num m-0 truncate text-[18px]">{value}</dd>
     </div>
   )
 }

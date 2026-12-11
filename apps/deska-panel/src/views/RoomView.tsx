@@ -20,13 +20,13 @@ export default function RoomView() {
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto min-[640px]:overflow-hidden">
-      <div className="grid gap-3 px-3 pb-3 min-[640px]:h-full min-[640px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)]">
+    <div className="h-full min-h-0 overflow-y-auto [scrollbar-gutter:stable] min-[640px]:overflow-hidden">
+      <div className="grid gap-4 px-3 pb-3 min-[640px]:h-full min-[640px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)] min-[880px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         {state.photo ? (
           <PhotoStage photo={state.photo} />
         ) : (
           <section className="flex min-w-0 flex-col gap-3 min-[640px]:min-h-0">
-            <div className="flex min-h-[200px] flex-1 items-center justify-center rounded-2xl bg-paper-2">
+            <div className="flex min-h-[200px] flex-1 items-center justify-center rounded-[22px] bg-paper-2">
               <EmptyState
                 icon={ImagePlus}
                 title="Todavía no hay foto"
@@ -44,16 +44,16 @@ export default function RoomView() {
 
         <aside
           aria-label="Objeto seleccionado"
-          className="flex min-w-0 flex-col gap-2 min-[640px]:-mr-2 min-[640px]:min-h-0 min-[640px]:overflow-y-auto min-[640px]:pr-2 [&>*]:shrink-0"
+          className="flex min-w-0 flex-col min-[640px]:-my-1 min-[640px]:-ml-1 min-[640px]:-mr-3 min-[640px]:min-h-0 min-[640px]:scroll-area [&>*]:shrink-0"
         >
           {item ? (
-            <div key={item.id} className="rise flex flex-col gap-2">
+            <div key={item.id} className="rise flex flex-col gap-3">
               <ItemHeader item={item} />
               <CompareCard item={item} />
               <ItemEditor item={item} />
             </div>
           ) : (
-            <div className="rounded-2xl bg-card shadow-panel">
+            <div className="rounded-[22px] bg-card shadow-panel">
               {items.length > 0 ? (
                 <EmptyState
                   icon={MousePointerClick}
@@ -67,7 +67,7 @@ export default function RoomView() {
                   body="Agregá uno y acomodá su caja sobre la foto."
                   action={
                     <Button variant="primary" onClick={commands.addItem}>
-                      <Plus className="size-3.5" /> Agregar objeto
+                      <Plus className="size-4" /> Agregar
                     </Button>
                   }
                 />

@@ -64,7 +64,7 @@ export function ZoomableThumb({
     >
       <ItemThumb photo={state.photo} bbox={item.bbox} size={size} />
       <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/40 text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-        <Maximize2 className="size-3.5" />
+        <Maximize2 className="size-4" />
       </span>
     </button>
   )
@@ -77,7 +77,7 @@ function withMargin(box: BoundingBox): BoundingBox {
 }
 
 const CONTROL =
-  'grid size-7 shrink-0 place-items-center rounded-full text-white transition-[background-color,transform,opacity] duration-150 hover:bg-white/15 active:scale-90 disabled:pointer-events-none disabled:opacity-35'
+  'grid size-8 shrink-0 place-items-center rounded-full text-white transition-[background-color,transform,opacity] duration-150 hover:bg-white/15 active:scale-90 disabled:pointer-events-none disabled:opacity-35'
 
 const ARROW =
   'absolute top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-black/75 active:scale-90'
@@ -254,7 +254,7 @@ function PhotoViewer({
       className="fade fixed inset-0 z-[70] flex flex-col bg-[#0b0c0f] text-white outline-none"
     >
       <div className="flex h-11 shrink-0 items-center gap-1 pl-4 pr-2">
-        <p className="min-w-0 flex-1 truncate text-[13px] font-semibold" aria-live="polite">
+        <p className="min-w-0 flex-1 truncate text-[15px] font-semibold" aria-live="polite">
           {slide.name}
           {slide.price > 0 ? (
             <span className="num ml-2 font-medium text-white/60">

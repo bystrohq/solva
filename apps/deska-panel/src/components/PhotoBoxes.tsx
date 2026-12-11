@@ -169,7 +169,7 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
             style={{ ...placement(item.bbox), zIndex: depth.get(item.id) }}
           >
             {selected ? null : (
-              <span className="num absolute left-1 top-1 grid size-[19px] place-items-center rounded-full bg-black/60 text-[10px] font-bold text-white backdrop-blur-sm">
+              <span className="num absolute left-1 top-1 grid size-[19px] place-items-center rounded-full bg-black/60 text-[11.5px] font-bold text-white backdrop-blur-sm">
                 {index + 1}
               </span>
             )}
@@ -184,12 +184,12 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
         >
           <span
             className={cx(
-              'absolute flex w-max max-w-[190px] items-center gap-1.5 rounded-full bg-accent py-0.5 pl-1 pr-2.5 text-[11px] font-semibold text-accent-ink shadow-panel',
+              'absolute flex w-max max-w-[190px] items-center gap-1.5 rounded-full bg-accent py-0.5 pl-1 pr-2.5 text-[13px] font-semibold text-accent-ink shadow-panel',
               active.bbox.y < 0.1 ? 'top-1.5' : '-top-[26px]',
               active.bbox.x > 0.6 ? 'right-1' : 'left-1',
             )}
           >
-            <span className="num grid size-4 shrink-0 place-items-center rounded-full bg-accent-ink text-[9px] text-accent">
+            <span className="num grid size-4 shrink-0 place-items-center rounded-full bg-accent-ink text-[11px] text-accent">
               {activeIndex + 1}
             </span>
             <span className="truncate">{active.name}</span>
@@ -205,7 +205,7 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
                 className,
               )}
             >
-              <span className="box-handle size-2.5 rounded-[3px] bg-accent" />
+              <span className="box-handle size-3 rounded-[3px] bg-accent" />
             </span>
           ))}
         </div>

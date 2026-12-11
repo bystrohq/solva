@@ -17,7 +17,7 @@ export default function SettingsSheet() {
       width="max-w-[620px]"
       footer={
         <>
-          <span className="mr-auto text-[11.5px] text-muted">Se guardan solos.</span>
+          <span className="mr-auto text-[13px] text-muted">Se guardan solos.</span>
           <Button variant="primary" onClick={commands.closeSettings}>
             Listo
           </Button>
@@ -29,7 +29,7 @@ export default function SettingsSheet() {
         <SettingsSelling state={state} commands={commands} />
         <SettingsBlock title="Apariencia">
           <SettingsPanel className="flex items-center gap-2">
-            <span className="mr-auto text-[12.5px] font-semibold">Tema</span>
+            <span className="mr-auto text-[14px] font-semibold">Tema</span>
             <Segmented
               value={state.settings.theme}
               options={[

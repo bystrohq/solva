@@ -2,7 +2,7 @@ import { PackageCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { ListingLink, PanelCommands } from '../lib/model'
 import { SalesItemCard, type SalesGroup, type SalesRow } from './SalesItemCard'
-import { EmptyState, Segmented } from './ui'
+import { EmptyState } from './ui'
 
 export type SalesFilter = SalesGroup | 'all'
 
@@ -34,40 +34,29 @@ export function SalesPipeline({
   // Sólo se anima lo que cambia de grupo mientras la vista está abierta.
   const [initialKeys] = useState(() => new Set(rows.map((row) => `${row.item.id}:${row.group}`)))
   const shown = filter === 'all' ? GROUPS : GROUPS.filter((group) => group.value === filter)
-  const countOf = (group: SalesGroup) => rows.filter((row) => row.group === group).length
 
   return (
-    <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
-      <div className="scroll-x px-3 pb-1 pt-3">
-        <Segmented<SalesFilter>
-          value={filter}
-          onChange={onFilter}
-          options={[
-            { value: 'all', label: `Todo ${rows.length}` },
-            ...GROUPS.map((group) => ({
-              value: group.value,
-              label: `${group.label} ${countOf(group.value)}`,
-            })),
-          ]}
-        />
-      </div>
-
-      <div className="scroll-y min-h-0 flex-1 px-2 pb-2">
+    <section className="flex min-h-0 flex-col overflow-hidden rounded-[22px] bg-card shadow-panel">
+      <div className="scroll-y min-h-0 flex-1 px-2 py-2">
         {shown.map((group) => {
           const mine = rows.filter((row) => row.group === group.value)
+          if (filter === 'all' && mine.length === 0) return null
           return (
             <div key={group.value}>
-              {filter === 'all' ? (
-                <h3 className="sticky top-0 z-10 bg-card px-2 pb-0.5 pt-2 text-[12px] font-semibold text-muted">
-                  {group.label}
-                </h3>
-              ) : null}
+              <h3 className="sticky top-0 z-10 flex items-center bg-card px-2 pb-1 pt-1.5 text-[14px] font-semibold text-muted">
+                {group.label}
+                {filter !== 'all' ? (
+                  <button
+                    type="button"
+                    onClick={() => onFilter('all')}
+                    className="ml-auto rounded-full px-2.5 py-1 text-[13px] font-semibold text-ink transition-colors hover:bg-paper-2"
+                  >
+                    Ver todo
+                  </button>
+                ) : null}
+              </h3>
               {mine.length === 0 ? (
-                filter === 'all' ? (
-                  <p className="px-2 pb-1 text-[12px] text-faint">{group.empty}</p>
-                ) : (
-                  <EmptyState icon={PackageCheck} title="Nada en esta etapa" body={group.empty} />
-                )
+                <EmptyState icon={PackageCheck} title="Nada en esta etapa" body={group.empty} />
               ) : (
                 <ul className="m-0 list-none p-0">
                   {mine.map((row) => (
@@ -88,7 +77,7 @@ export function SalesPipeline({
           )
         })}
         {discardedCount > 0 && filter === 'all' ? (
-          <p className="px-2 pt-3 text-[11px] text-faint">
+          <p className="px-2 pt-3 text-[13px] text-faint">
             {discardedCount === 1
               ? '1 objeto descartado no se muestra.'
               : `${discardedCount} objetos descartados no se muestran.`}

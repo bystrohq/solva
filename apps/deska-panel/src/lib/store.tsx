@@ -38,8 +38,11 @@ import {
   getState,
   isServerUp,
   mlAuthUrl,
+  mlPermalink,
+  negotiateQuestion,
   publishItem,
   replyToQuestion,
+  savePolicy,
   scanRoom,
   simulateQuestion as postSimulateQuestion,
   subscribeEvents,
@@ -468,12 +471,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 ].slice(0, 60),
                 toast: { id: uid('toast'), kind: 'info', text: 'Llegó una pregunta nueva.' },
               }))
-              if (stateRef.current.settings.autoPilot) {
-                setTimeout(() => void autoAnswer(question.id), 1_400)
-              } else {
-                // El broker siempre propone: aunque no esté en automático, deja el
-                // borrador listo para aprobar. Nunca envía solo.
-                setTimeout(() => void generateDraft(question.id), 700)
+              if (question.status === 'pending') {
+                if (stateRef.current.settings.autoPilot) {
+                  setTimeout(() => void autoAnswer(question.id), 1_400)
+                } else {
+                  // El broker siempre propone: aunque no esté en automático, deja el
+                  // borrador listo para aprobar. Nunca envía solo.
+                  setTimeout(() => void generateDraft(question.id), 700)
+                }
               }
             }
           }
@@ -506,13 +511,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // --- Comandos -----------------------------------------------------------
   const setTab = useCallback((tab: Tab) => set((previous) => ({ ...previous, tab })), [set])
 
+  const syncPolicyToServer = useCallback(
+    (patch: { autoReply?: boolean; tone?: NegotiationTone }) => {
+      const current = stateRef.current
+      if (current.mode !== 'live' || current.runtime === 'deska') return
+      const existing = current.snapshot.policy
+      const activeItem =
+        current.snapshot.items.find((item) => item.id === current.snapshot.activeItemId) ??
+        current.snapshot.items[0]
+      const targetPrice = existing?.targetPrice ?? activeItem?.price ?? 100_000
+      const floorPrice = Math.min(
+        targetPrice,
+        existing?.floorPrice ?? Math.round(targetPrice * 0.85),
+      )
+      void savePolicy({
+        itemId: existing?.itemId ?? null,
+        floorPrice,
+        targetPrice,
+        maxAutoDiscountPct: existing?.maxAutoDiscountPct ?? 15,
+        minMarginPct: existing?.minMarginPct ?? 20,
+        autoReply: patch.autoReply ?? current.settings.autoPilot,
+        tone: patch.tone ?? existing?.tone ?? 'friendly',
+        blockedTerms: existing?.blockedTerms ?? [],
+      }).catch(() => {
+        /* sincronización best-effort */
+      })
+    },
+    [],
+  )
+
   const setSettings = useCallback(
-    (patch: Partial<Settings>) =>
+    (patch: Partial<Settings>) => {
       set((previous) => ({
         ...previous,
         settings: { ...previous.settings, ...patch },
-      })),
-    [set],
+      }))
+      if (patch.autoPilot !== undefined) {
+        syncPolicyToServer({ autoReply: patch.autoPilot })
+      }
+    },
+    [set, syncPolicyToServer],
   )
 
   const setMode = useCallback(
@@ -594,7 +632,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const adoptScan = useCallback(
-    (items: RoomItem[], photo: PhotoState, note: string | null, mode: 'mock' | 'live') => {
+    (
+      items: RoomItem[],
+      photo: PhotoState,
+      note: string | null,
+      mode: 'mock' | 'live',
+      roomId?: string,
+    ) => {
       const now = new Date().toISOString()
       const normalized = items.map((item) => ({
         ...item,
@@ -608,6 +652,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         photo,
         snapshot: {
           ...previous.snapshot,
+          ...(roomId ? { roomId } : {}),
           items: normalized,
           activeItemId: normalized[0]?.id ?? null,
           evaluation: null,
@@ -670,7 +715,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               imageBase64: dataUrlToBase64(dataUrl),
               mimeType: file.type,
             })
-            adoptScan(result.items, photo, null, 'live')
+            adoptScan(result.items, photo, result.warnings?.[0] ?? null, 'live', result.roomId)
             return
           } catch (error) {
             const notReady =
@@ -796,7 +841,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             imageBase64: dataUrlToBase64(current.photo.src),
             mimeType: 'image/jpeg',
           })
-          adoptScan(result.items, current.photo, null, 'live')
+          adoptScan(result.items, current.photo, result.warnings?.[0] ?? null, 'live', result.roomId)
           return
         } catch (error) {
           if (!(error instanceof ApiError && (error.notImplemented || error.offline))) throw error
@@ -979,7 +1024,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const item = current.snapshot.items.find((candidate) => candidate.id === itemId)
       if (!item) return
       const price = item.price ?? 0
-      if (price <= 0) {
+      const isLive = current.mode === 'live' && current.runtime !== 'deska'
+      if (!isLive && price <= 0) {
         pushToast('bad', 'Poné un precio estimado antes de tasar.')
         return
       }
@@ -987,18 +1033,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         let view: PanelEvaluationView
         let note: string | null = null
-        if (current.mode === 'live' && current.runtime !== 'deska') {
+        if (isLive) {
           try {
             const result = await evaluateItem(itemId, {
-              price,
+              ...(price > 0 ? { price } : {}),
               size: current.sizes[itemId] ?? 'medium',
               channel: 'ml',
               condition: item.condition,
+              packagingCost: current.settings.packingBySite[current.snapshot.ml.siteId],
             })
             view = evaluationView(result)
           } catch (error) {
+            if (error instanceof ApiError && error.status === 409) {
+              pushToast(
+                'bad',
+                'No encontramos comparables suficientes. Ingresá un precio estimado y volvé a tasar.',
+              )
+              return
+            }
             if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
               throw error
+            }
+            if (price <= 0) {
+              pushToast('bad', 'El servidor no respondió. Poné un precio estimado para tasar local.')
+              return
             }
             view = evaluationFor({
               site: current.snapshot.ml.siteId,
@@ -1083,10 +1141,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         let note: string | null = null
         if (current.mode === 'live' && current.runtime !== 'deska') {
           try {
-            const live = await publishItem(itemId, { price })
+            const description = item.notes?.trim() || item.description?.trim()
+            const live = await publishItem(itemId, {
+              price,
+              ...(description ? { description } : {}),
+            })
             const url =
               current.listings[itemId]?.url ??
-              `https://www.mercadolibre.com/${live.mlItemId ?? ''}`
+              (live.mlItemId ? mlPermalink(live.mlItemId, current.snapshot.ml.siteId) : '')
             published = {
               item: live,
               url,
@@ -1167,10 +1229,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         let note: string | null = null
         if (current.mode === 'live' && current.runtime !== 'deska') {
           try {
-            updated = await delistItem(
-              itemId,
-              reason === 'sold' ? 'sold_elsewhere' : reason,
-            )
+            updated = await delistItem(itemId, reason)
           } catch (error) {
             if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
               throw error
@@ -1347,6 +1406,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         (candidate) => candidate.id === questionId,
       )
       if (!question) return ''
+
+      if (current.mode === 'live' && current.runtime !== 'deska') {
+        try {
+          const negotiated = await negotiateQuestion(questionId)
+          set((previous) => ({
+            ...previous,
+            snapshot: {
+              ...previous.snapshot,
+              questions: previous.snapshot.questions.map((candidate) =>
+                candidate.id === questionId ? negotiated : candidate,
+              ),
+            },
+          }))
+          return negotiated.answer ?? negotiated.draft ?? ''
+        } catch (error) {
+          if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
+            /* cae al borrador local si falla */
+          }
+        }
+      }
+
       const item =
         current.snapshot.items.find((candidate) => candidate.id === question.itemId) ?? null
       const rawPolicy = current.snapshot.policy
@@ -1515,6 +1595,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (questionId: string) => {
       if (!stateRef.current.settings.autoPilot) return
       const text = await generateDraft(questionId)
+      const latest = stateRef.current.snapshot.questions.find(
+        (candidate) => candidate.id === questionId,
+      )
+      if (!latest || latest.status === 'answered' || latest.status === 'blocked') return
       if (text) await sendReply(questionId, text)
     },
     [generateDraft, sendReply],
@@ -1578,7 +1662,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const setTone = useCallback(
-    (tone: NegotiationTone) =>
+    (tone: NegotiationTone) => {
       set((previous) => ({
         ...previous,
         snapshot: previous.snapshot.policy
@@ -1587,8 +1671,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               policy: { ...previous.snapshot.policy, tone, updatedAt: new Date().toISOString() },
             }
           : previous.snapshot,
-      })),
-    [set],
+      }))
+      syncPolicyToServer({ tone })
+    },
+    [set, syncPolicyToServer],
   )
 
   const commands = useMemo<PanelCommands>(
