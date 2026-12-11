@@ -1,16 +1,31 @@
 /**
  * Mercado Libre integration facade (`createMlService`).
- * Composes OAuth 2.0 + PKCE, typed API client, publisher, webhook processor and 8s backup poller.
+ * Composes OAuth 2.0 + PKCE, typed API client, official category tree resolver,
+ * live `listing_prices` + `shipping_preferences` pricing service, hardened publisher,
+ * webhook processor, and 8s backup poller.
  */
-import type { FetchLike, MlIntegrationService } from '../contracts.js'
+import type { FetchLike, MlFeeQuoteInput, MlIntegrationService } from '../contracts.js'
 import { env } from '../env.js'
 import type { Env } from '../env.js'
 import type { ServerStore } from '../store.js'
+import { buildItemAttributes } from './attributes.js'
+import type { MlItemAttributePayload } from './attributes.js'
+import { MlCategoryResolver, resolveUsedCategoryId } from './categories.js'
+import type { MlCategoryResolverDeps } from './categories.js'
 import { MlApiClient } from './client.js'
 import { MlHttpError, isMlHttpError } from './errors.js'
 import { MlOAuth } from './oauth.js'
 import { MlPoller } from './poller.js'
-import { MlPublisher, resolveUsedCategoryId, sanitizeMlTitle } from './publisher.js'
+import { MlPricingService } from './pricing.js'
+import type { MlPricingServiceDeps } from './pricing.js'
+import {
+  MAX_ML_PICTURE_BYTES,
+  MAX_ML_PICTURE_DIMENSION,
+  MlPublisher,
+  isPublicHttpUrl,
+  optimizeImageForMl,
+  sanitizeMlTitle,
+} from './publisher.js'
 import type { ResolveLocalImage } from './publisher.js'
 import { MlWebhookHandler, extractResourceId, ingestMlOrder, ingestMlQuestion } from './webhook.js'
 import type { OnNewQuestionHook } from './webhook.js'
@@ -39,6 +54,8 @@ export interface MlServiceDeps {
 export interface MlServiceBundle extends MlIntegrationService {
   readonly oauth: MlOAuth
   readonly client: MlApiClient
+  readonly categoryResolver: MlCategoryResolver
+  readonly pricing: MlPricingService
   readonly poller: MlPoller
   readonly MlHttpError: typeof MlHttpError
 }
@@ -62,12 +79,29 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     ...(deps.baseRetryDelayMs !== undefined ? { baseRetryDelayMs: deps.baseRetryDelayMs } : {}),
   })
 
+  const categoryResolver = new MlCategoryResolver({
+    client,
+    oauth,
+    ...(deps.now ? { now: deps.now } : {}),
+  })
+
+  const pricing = new MlPricingService({
+    store: deps.store,
+    oauth,
+    client,
+    categoryResolver,
+    ...(deps.now ? { now: deps.now } : {}),
+  })
+
   const publisher = new MlPublisher({
     store: deps.store,
     oauth,
     client,
     defaultSiteId: config.ML_SITE_ID,
     ...(deps.resolveLocalImage ? { resolveLocalImage: deps.resolveLocalImage } : {}),
+    resolveCategoryId: (item, siteId, explicitCategoryId) =>
+      categoryResolver.resolveCategory(item, siteId, explicitCategoryId),
+    getRealFeeQuote: (input) => pricing.getRealFeeQuote(input),
   })
 
   const webhook = new MlWebhookHandler({
@@ -89,6 +123,8 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
   return {
     oauth,
     client,
+    categoryResolver,
+    pricing,
     poller,
     MlHttpError,
 
@@ -102,20 +138,28 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     pollQuestionsOnce: () => poller.pollQuestionsOnce(),
     startPolling: () => poller.start(),
     stopPolling: () => poller.stop(),
+    getRealFeeQuote: (input: MlFeeQuoteInput) => pricing.getRealFeeQuote(input),
   }
 }
 
 export {
+  MAX_ML_PICTURE_BYTES,
+  MAX_ML_PICTURE_DIMENSION,
   MlApiClient,
+  MlCategoryResolver,
   MlHttpError,
   MlOAuth,
   MlPoller,
+  MlPricingService,
   MlPublisher,
   MlWebhookHandler,
+  buildItemAttributes,
   extractResourceId,
   ingestMlOrder,
   ingestMlQuestion,
   isMlHttpError,
+  isPublicHttpUrl,
+  optimizeImageForMl,
   resolveUsedCategoryId,
   sanitizeMlTitle,
 }
@@ -124,14 +168,17 @@ export type {
   MlApiClientDeps,
   MlCategoryAttribute,
   MlCategoryAttributeValue,
+  MlFreeShippingConfig,
   MlItemResponse,
   MlListingPrice,
   MlOrderItem,
   MlOrderResponse,
   MlQuestionResponse,
+  MlSaleFeeDetails,
   MlShippingPreferences,
   MlUploadedPicture,
 } from './client.js'
+export type { MlCategoryResolverDeps, MlItemAttributePayload, MlPricingServiceDeps }
 export type { MlHttpErrorOptions, MlHttpStatus } from './errors.js'
 export type { MlOAuthConfig, MlOAuthDeps } from './oauth.js'
 export type { MlPollerConfig, MlPollerDeps } from './poller.js'

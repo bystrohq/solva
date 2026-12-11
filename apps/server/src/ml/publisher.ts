@@ -37,6 +37,7 @@ import type {
 import { publish } from '../lib/bus.js'
 import type { ServerStore } from '../store.js'
 import { buildItemAttributes } from './attributes.js'
+import { resolveUsedCategoryId } from './categories.js'
 import type { MlApiClient, MlItemResponse } from './client.js'
 import { MlHttpError, isMlHttpError } from './errors.js'
 import type { MlOAuth } from './oauth.js'
@@ -56,56 +57,7 @@ export interface MlPublisherDeps {
   getRealFeeQuote?: MlFeeQuoteProvider
 }
 
-interface CategoryRule {
-  keywords: readonly string[]
-  ids: Record<CountrySite, string>
-}
-
-const USED_CATEGORY_RULES: readonly CategoryRule[] = [
-  {
-    keywords: ['monitor', 'pantalla', 'display'],
-    ids: { MLA: 'MLA14407', MLM: 'MLM14407', MLC: 'MLC14407' },
-  },
-  {
-    keywords: ['console', 'consola', 'playstation', 'ps4', 'ps5', 'xbox', 'nintendo', 'switch'],
-    ids: { MLA: 'MLA438566', MLM: 'MLM438566', MLC: 'MLC438566' },
-  },
-  {
-    keywords: ['chair', 'silla', 'sillon', 'sofa', 'butaca', 'poltrona'],
-    ids: { MLA: 'MLA436380', MLM: 'MLM436380', MLC: 'MLC436380' },
-  },
-  {
-    keywords: ['bike', 'bicicleta', 'bici', 'mountain bike', 'rodado'],
-    ids: { MLA: 'MLA6143', MLM: 'MLM6143', MLC: 'MLC6143' },
-  },
-  {
-    keywords: ['headphones', 'auricular', 'auriculares', 'audifono', 'audifonos', 'airpods', 'headset'],
-    ids: { MLA: 'MLA3697', MLM: 'MLM3697', MLC: 'MLC3697' },
-  },
-  {
-    keywords: ['coffee maker', 'cafetera', 'espresso', 'nespresso', 'dolce gusto'],
-    ids: { MLA: 'MLA4340', MLM: 'MLM4340', MLC: 'MLC4340' },
-  },
-]
-
-const FALLBACK_CATEGORY_IDS: Record<CountrySite, string> = {
-  MLA: 'MLA3530',
-  MLM: 'MLM3530',
-  MLC: 'MLC3530',
-}
-
-export function resolveUsedCategoryId(
-  item: Pick<RoomItem, 'name' | 'description'>,
-  siteId: CountrySite,
-): string {
-  const haystack = normalizeText(`${item.name} ${item.description ?? ''}`)
-  for (const rule of USED_CATEGORY_RULES) {
-    if (rule.keywords.some((kw) => haystack.includes(kw))) {
-      return rule.ids[siteId]
-    }
-  }
-  return FALLBACK_CATEGORY_IDS[siteId]
-}
+export { resolveUsedCategoryId } from './categories.js'
 
 export function sanitizeMlTitle(raw: string, maxLength = 60): string {
   const effectiveMax = Number.isFinite(maxLength) && maxLength > 0 ? Math.floor(maxLength) : 60

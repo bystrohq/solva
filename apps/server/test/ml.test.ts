@@ -510,6 +510,7 @@ describe('Mercado Libre integration', () => {
         store,
         config: makeConfig(),
         fetchFn,
+        baseRetryDelayMs: 0,
         resolveLocalImage: async (imgUrl) => (imgUrl === '/crops/itm-sillon.png' ? tinyPng : null),
       })
 
@@ -569,9 +570,9 @@ describe('Mercado Libre integration', () => {
       expect(createCalls).toBe(1)
       expect(reactivateCalls).toBe(1)
 
-      // Helper assertions
+      // Helper assertions (MLA has verified leaf IDs; MLM/MLC never copy MLA numeric IDs)
       expect(resolveUsedCategoryId({ name: 'Monitor Dell 27' }, 'MLA')).toBe('MLA14407')
-      expect(resolveUsedCategoryId({ name: 'Bicicleta MTB' }, 'MLM')).toBe('MLM6143')
+      expect(resolveUsedCategoryId({ name: 'Bicicleta MTB' }, 'MLM')).toBe('MLM1953')
       expect(sanitizeMlTitle('Monitor Dell $250.000 envío gratis oferta')).toBe('Monitor Dell')
       expect(sanitizeMlTitle('Título muy largo para probar recorte personalizado', 20)).toBe(
         'Título muy largo par',
@@ -692,6 +693,7 @@ describe('Mercado Libre integration', () => {
         store,
         config: makeConfig(),
         fetchFn,
+        baseRetryDelayMs: 0,
         resolveLocalImage: async () => null,
       })
 
@@ -1159,7 +1161,12 @@ describe('Mercado Libre integration', () => {
         throw new Error(`Unexpected fetch: ${method} ${url}`)
       }
 
-      const ml1 = createMlService({ store, config: makeConfig(), fetchFn: fetchFnClosed })
+      const ml1 = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn: fetchFnClosed,
+        baseRetryDelayMs: 0,
+      })
       const republished = await ml1.publishItem('itm-sillon', { price: 300000 })
       expect(createCalls).toBe(1)
       expect(capturedPictures).toEqual([{ id: 'PIC-CACHED-1' }])
