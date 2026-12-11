@@ -207,10 +207,75 @@ describe('REST + SSE integration with mocked ML API', () => {
     })
     expect(deskaNullRes.headers.get('access-control-allow-origin')).toBe('null')
 
+    const vercelRes = await runtime.app.request('/health', {
+      headers: { Origin: 'https://vendetodoo.vercel.app' },
+    })
+    expect(vercelRes.headers.get('access-control-allow-origin')).toBe(
+      'https://vendetodoo.vercel.app',
+    )
+
     const evilRes = await runtime.app.request('/health', {
       headers: { Origin: 'https://evil.example.com' },
     })
     expect(evilRes.headers.get('access-control-allow-origin')).toBeFalsy()
+  })
+
+  it('acknowledges the Private Network Access preflight used by the Vercel callback', async () => {
+    const res = await runtime.app.request('/api/ml/callback', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://vendetodoo.vercel.app',
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Private-Network': 'true',
+      },
+    })
+    expect(res.status).toBe(204)
+    expect(res.headers.get('access-control-allow-origin')).toBe(
+      'https://vendetodoo.vercel.app',
+    )
+    expect(res.headers.get('access-control-allow-private-network')).toBe('true')
+  })
+
+  it('renders a friendly HTML callback page for browsers and keeps JSON for clients', async () => {
+    const authRes = await runtime.app.request('/api/ml/auth')
+    const redirectUrl = new URL(authRes.headers.get('location') ?? '')
+    const state = redirectUrl.searchParams.get('state') ?? ''
+
+    const htmlRes = await runtime.app.request(
+      `/api/ml/callback?code=test-code&state=${encodeURIComponent(state)}`,
+      { headers: { accept: 'text/html,application/xhtml+xml' } },
+    )
+    expect(htmlRes.status).toBe(200)
+    expect(htmlRes.headers.get('content-type')).toContain('text/html')
+    expect(htmlRes.headers.get('cache-control')).toBe('no-store')
+    const html = await htmlRes.text()
+    expect(html).toContain('¡Mercado Libre conectado!')
+    expect(html).toContain('Volver a VendeTodo')
+    expect(html).toContain('VENDETODO.INT')
+  })
+
+  it('renders a clear HTML error when ML denies access or the state is invalid', async () => {
+    const denied = await runtime.app.request(
+      '/api/ml/callback?error=access_denied&error_description=The+user+denied+the+request',
+      { headers: { accept: 'text/html' } },
+    )
+    expect(denied.status).toBe(400)
+    expect(denied.headers.get('content-type')).toContain('text/html')
+    expect(await denied.text()).toContain('Cancelaste la autorización')
+
+    const invalid = await runtime.app.request('/api/ml/callback?code=x&state=wrong', {
+      headers: { accept: 'text/html' },
+    })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.text()).toContain('No se pudo conectar Mercado Libre')
+
+    const json = await runtime.app.request('/api/ml/callback?code=x&state=wrong', {
+      headers: { accept: 'application/json' },
+    })
+    expect(json.status).toBe(400)
+    expect(json.headers.get('content-type')).toContain('application/json')
+    const body = (await json.json()) as { error: { code: string } }
+    expect(body.error.code).toBe('invalid_state')
   })
 
   it('runs OAuth PKCE -> scan-room -> crop -> evaluate -> publish -> webhook auto-reply -> orders_v2', async () => {

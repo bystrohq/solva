@@ -18,7 +18,7 @@ const EnvSchema = z.object({
   ML_CLIENT_ID: z.string().default(''),
   ML_CLIENT_SECRET: z.string().default(''),
   ML_SITE_ID: CountrySiteSchema.default('MLA'),
-  ML_REDIRECT_URI: z.string().default('http://localhost:3456/api/ml/callback'),
+  ML_REDIRECT_URI: z.string().default('https://vendetodoo.vercel.app/callback.html'),
   ML_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(8000),
   ML_ORDERS_POLL_INTERVAL_MS: z.coerce.number().int().min(5000).max(600_000).default(30_000),
 

@@ -7,6 +7,11 @@
 
 const LOCALHOST_ORIGIN_RE = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/
 
+/** Public origins that host the OAuth callback bridge (HTTPS -> localhost). */
+const TRUSTED_PUBLIC_ORIGINS: ReadonlySet<string> = new Set([
+  'https://vendetodoo.vercel.app',
+])
+
 function isStrictLocalhostOrigin(origin: string): boolean {
   if (!LOCALHOST_ORIGIN_RE.test(origin)) return false
   try {
@@ -30,7 +35,8 @@ function isStrictLocalhostOrigin(origin: string): boolean {
  *
  * - When `configuredOrigin === '*'`: returns `'*'` (supports Deska `Origin: null` and localhost).
  * - Otherwise allows exact matches from comma-separated `configuredOrigin`, PLUS `'null'`
- *   (Deska sandbox) and strict localhost (`http://localhost:<port>`, `http://127.0.0.1:<port>`).
+ *   (Deska sandbox), the Vercel OAuth callback origin and strict localhost
+ *   (`http://localhost:<port>`, `http://127.0.0.1:<port>`).
  * - Rejects arbitrary remote internet origins (`https://evil.com` -> `null`).
  */
 export function isAllowedOrigin(
@@ -49,6 +55,7 @@ export function isAllowedOrigin(
 
   if (allowedEntries.includes('*')) return '*'
   if (origin === 'null') return 'null'
+  if (TRUSTED_PUBLIC_ORIGINS.has(origin)) return origin
   if (allowedEntries.includes(origin)) return origin
   if (isStrictLocalhostOrigin(origin)) return origin
 
