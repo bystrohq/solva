@@ -8,6 +8,8 @@ import { CountrySiteSchema } from '@solva/shared'
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3456),
+  /** Container/PaaS deploys set `0.0.0.0`; local stays loopback-only. */
+  HOST: z.string().default('127.0.0.1'),
   PUBLIC_BASE_URL: z.string().default('http://127.0.0.1:3456'),
   /** `*` in dev/Deska because Deska panel runs with opaque origin (`Origin: null`). */
   CORS_ORIGIN: z.string().default('*'),
