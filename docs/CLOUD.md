@@ -187,6 +187,25 @@ Errores: `{ error: { code, message, details? } }`, igual que el contrato v1.
 
 ## 7. Deploy
 
+### Estado en producción (11 dic 2026)
+
+| Proyecto Vercel | Root | URL | Estado |
+| --- | --- | --- | --- |
+| `api-solva` | `apps/cloud` | <https://api-solva.vercel.app> | ✅ `/health` 200 |
+| `app-solva` | `apps/web` | <https://app-solva.vercel.app> | ✅ con `VITE_*` inyectadas |
+| `getsolva` | `apps/marketing` | <https://getsolva.vercel.app> | ✅ landing |
+
+Los tres están en el team **Bystro**. Para redeployar la Web App o la landing con
+el CLI, corré `vercel deploy --prod` desde la **raíz del repo** con el link del
+proyecto en `.vercel/project.json`: el CLI aplica el Root Directory del proyecto
+sobre el cwd y, si corrés dentro de `apps/web`, busca `apps/web/apps/web`.
+Las dos configuraciones que requieren dashboard quedan pendientes:
+
+1. **Supabase Auth → URL Configuration**: Site URL `https://app-solva.vercel.app`
+   y redirects `https://app-solva.vercel.app/cuenta` + `http://localhost:5180/cuenta`.
+   El PAT disponible puede leer la config pero no escribirla (`auth_config_write`).
+2. **ML DevCenter**: redirect `https://api-solva.vercel.app/api/ml/callback`.
+
 ### API cloud en Vercel (proyecto `api-solva`)
 
 El API usa el **framework Hono de Vercel** (`apps/cloud/vercel.json`). El entry
