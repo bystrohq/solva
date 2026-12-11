@@ -78,7 +78,7 @@ describe('errores de Mercado Libre', () => {
       error: { code: string; message: string; details?: unknown }
     }
     expect(body.error.code).toBe('ml_forbidden')
-    expect(body.error.message).toContain('certificación')
+    expect(body.error.message).toContain('permisos')
     expect(body.error.details).toEqual({ blocked_by: 'PolicyAgent' })
   })
 })
