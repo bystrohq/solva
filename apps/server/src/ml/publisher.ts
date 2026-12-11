@@ -328,6 +328,8 @@ export class MlPublisher {
 
       const payload: Record<string, unknown> = {
         title: sanitizeMlTitle(item.name, maxTitleLength),
+        // ML 2026 requires `family_name` for every new item (User Products model).
+        family_name: sanitizeMlTitle(item.name, maxTitleLength),
         category_id: categoryId,
         price,
         currency_id: currencyForSite(siteId),
@@ -353,8 +355,13 @@ export class MlPublisher {
       try {
         created = await this.client.createItem(payload)
       } catch (createErr) {
-        // Idempotency Case B (timeout / 5xx recovery): check if ML already created the item with our SKU.
-        if (
+        // User Products sellers (tag `user_product_seller`) get `title` rejected: the
+        // family name defines the title. Retry once without it instead of failing.
+        if (isTitleRejectedError(createErr)) {
+          const { title: _title, ...payloadWithoutTitle } = payload
+          created = await this.client.createItem(payloadWithoutTitle)
+        } else if (
+          // Idempotency Case B (timeout / 5xx recovery): check if ML already created the item with our SKU.
           isMlHttpError(createErr) &&
           (createErr.code === 'ml_network_error' || createErr.code === 'ml_upstream_error')
         ) {
@@ -362,8 +369,10 @@ export class MlPublisher {
           if (recovered) {
             return recovered
           }
+          throw createErr
+        } else {
+          throw createErr
         }
-        throw createErr
       }
 
       if (!created?.id) {
@@ -686,4 +695,13 @@ export class MlPublisher {
 
 function extractPermalink(raw: unknown): string | undefined {
   return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : undefined
+}
+
+/** Detects ML's `body.invalid_fields` rejection that lists `title` as the invalid field. */
+function isTitleRejectedError(error: unknown): boolean {
+  if (!isMlHttpError(error)) return false
+  const details = (error.details ?? {}) as Record<string, unknown>
+  const mlStatus = typeof details.mlStatus === 'number' ? details.mlStatus : error.status
+  const haystack = JSON.stringify(details).toLowerCase()
+  return mlStatus === 400 && haystack.includes('title')
 }
