@@ -11,6 +11,8 @@ import type {
   HealthResponse,
   ItemSize,
   MlConnectionStatus,
+  NegotiationPolicy,
+  NegotiationTone,
   PanelSnapshot,
   RoomItem,
   RoomScanResult,
@@ -145,41 +147,51 @@ export function scanRoom(input: {
   imageBase64: string
   mimeType: string
 }): Promise<RoomScanResult> {
-  return request<RoomScanResult>('/api/scan-room', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
+  return request<RoomScanResult>(
+    '/api/scan-room',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    45_000,
+  )
 }
 
 export function evaluateItem(
   itemId: string,
   input: {
-    price: number
+    price?: number
     costBasis?: number
     size: ItemSize
     channel: 'ml' | 'fb' | 'wa'
     condition: 'new' | 'used'
+    packagingCost?: number
   },
 ): Promise<EvaluationResult> {
   return request<EvaluationResult>(
     `/api/items/${encodeURIComponent(itemId)}/evaluate`,
     { method: 'POST', body: JSON.stringify(input) },
+    30_000,
   )
 }
 
 export function publishItem(
   itemId: string,
-  input: { price: number; categoryId?: string; pictures?: string[] },
+  input: { price: number; categoryId?: string; pictures?: string[]; description?: string },
 ): Promise<RoomItem> {
-  return request<RoomItem>(`/api/items/${encodeURIComponent(itemId)}/publish`, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
+  return request<RoomItem>(
+    `/api/items/${encodeURIComponent(itemId)}/publish`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    30_000,
+  )
 }
 
 export function delistItem(
   itemId: string,
-  reason: 'sold_elsewhere' | 'pause' | 'error',
+  reason: 'sold_elsewhere' | 'pause' | 'sold' | 'error',
 ): Promise<RoomItem> {
   return request<RoomItem>(`/api/items/${encodeURIComponent(itemId)}/delist`, {
     method: 'POST',
@@ -191,6 +203,30 @@ export function linkMlItem(itemId: string, mlItemId: string): Promise<RoomItem> 
   return request<RoomItem>(`/api/items/${encodeURIComponent(itemId)}/link-ml`, {
     method: 'POST',
     body: JSON.stringify({ mlItemId }),
+  })
+}
+
+export function negotiateQuestion(questionId: string): Promise<BuyerQuestion> {
+  return request<BuyerQuestion>(
+    `/api/questions/${encodeURIComponent(questionId)}/negotiate`,
+    { method: 'POST' },
+    30_000,
+  )
+}
+
+export function savePolicy(input: {
+  itemId?: string | null
+  floorPrice: number
+  targetPrice: number
+  maxAutoDiscountPct?: number
+  minMarginPct?: number
+  autoReply: boolean
+  tone: NegotiationTone
+  blockedTerms?: string[]
+}): Promise<NegotiationPolicy> {
+  return request<NegotiationPolicy>('/api/policy', {
+    method: 'PUT',
+    body: JSON.stringify(input),
   })
 }
 
@@ -214,6 +250,19 @@ export function simulateQuestion(input: {
 
 export function mlAuthUrl(site: CountrySite): string {
   return `${API_BASE}/api/ml/auth?site=${site}`
+}
+
+export function mlPermalink(mlItemId: string, site: CountrySite): string {
+  const host =
+    site === 'MLM'
+      ? 'articulo.mercadolibre.com.mx'
+      : site === 'MLC'
+        ? 'articulo.mercadolibre.cl'
+        : 'articulo.mercadolibre.com.ar'
+  const formatted = /^ML[A-Z]\d+$/i.test(mlItemId)
+    ? `${mlItemId.slice(0, 3)}-${mlItemId.slice(3)}`
+    : mlItemId
+  return `https://${host}/${formatted}`
 }
 
 export type { MlConnectionStatus }
