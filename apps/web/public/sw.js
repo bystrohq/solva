@@ -1,5 +1,5 @@
 /*
- * Service Worker de VendeTodo (PWA).
+ * Service Worker de Solva (PWA).
  *
  * Reglas:
  *  - el shell y los assets estáticos se cachean y se sirven al instante;
@@ -12,7 +12,7 @@
  * anterior.
  */
 
-const VERSION = 'vt-web-v1'
+const VERSION = 'vt-web-v2'
 const SHELL = `${VERSION}-shell`
 const RUNTIME = `${VERSION}-runtime`
 

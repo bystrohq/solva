@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "VendeTodo — de tu cuarto a una venta",
-  "short_name": "VendeTodo",
-  "description": "Escaneá tu cuarto, tasá cada objeto con el neto real de Mercado Libre y vendé sin salir de casa.",
+  "name": "Solva",
+  "short_name": "Solva",
+  "description": "Escaneá una foto de tu cuarto y vendé lo que no usás, con el neto real de Mercado Libre.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "/",

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex" />
-    <title>VendeTodo · Conectar Mercado Libre</title>
+    <title>Solva · Conectar Mercado Libre</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <style>
       :root {
@@ -105,9 +105,15 @@
   </head>
   <body>
     <main>
-      <div class="logo" aria-hidden="true">VT</div>
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="28" height="28" fill="currentColor">
+          <path d="M10 32 V18.5 C10 13.806 13.806 10 18.5 10 H32 V19.5 A12.5 12.5 0 0 0 19.5 32 Z" />
+          <path d="M54 32 V45.5 C54 50.194 50.194 54 45.5 54 H32 V44.5 A12.5 12.5 0 0 0 44.5 32 Z" />
+          <circle cx="32" cy="32" r="7.8" />
+        </svg>
+      </div>
       <h1 id="status" data-state="ok">Conectando con Mercado Libre…</h1>
-      <p id="detail">Hablando con el servidor de VendeTodo en tu computadora.</p>
+      <p id="detail">Hablando con el servidor de Solva en tu computadora.</p>
       <a id="retry" href="#" hidden>Volver a intentar</a>
     </main>
     <script>
@@ -149,7 +155,7 @@
       } else if (!code || !state) {
         show(
           'Falta el código de Mercado Libre.',
-          'Abrí esta página desde el botón “Conectar Mercado Libre” de VendeTodo, no directamente.',
+          'Abrí esta página desde el botón “Conectar Mercado Libre” de Solva, no directamente.',
           true,
         )
       } else {
@@ -160,13 +166,13 @@
         fetch(target, { mode: 'cors', signal: controller.signal })
           .then(async (response) => {
             if (!response.ok) throw new Error('HTTP ' + response.status)
-            show('¡Mercado Libre conectado!', 'Ya podés volver a VendeTodo y publicar.')
+            show('¡Mercado Libre conectado!', 'Ya podés volver a Solva y publicar.')
             setTimeout(() => window.close(), 1400)
           })
           .catch(() => {
             show(
               'No pude avisarle al servidor.',
-              'Verificá que VendeTodo esté corriendo en http://localhost:3456 y volvé a intentar.',
+              'Verificá que Solva esté corriendo en http://localhost:3456 y volvé a intentar.',
               true,
             )
             retry.href = target

@@ -1,5 +1,5 @@
 /**
- * El corazón de VendeTodo: cuánto queda realmente en el bolsillo por canal.
+ * El corazón de Solva: cuánto queda realmente en el bolsillo por canal.
  *
  * El neto de ML sale de `computeNetBreakdown` del contrato (comisión, cuotas,
  * envío, impuestos), no de una cuenta ad-hoc. El neto mano a mano es el precio

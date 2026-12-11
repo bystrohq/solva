@@ -1,6 +1,6 @@
 # @vendetodo/web
 
-Web App + PWA instalable de VendeTodo, publicada en <https://vendetodoo.vercel.app>.
+Web App + PWA instalable de **Solva**, publicada en <https://vendetodoo.vercel.app>.
 
 Es la **misma app** que el panel de Deska, sin el sandbox de Deska: pantalla completa, instalable, con cámara en vivo y conexión al backend real.
 

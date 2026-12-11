@@ -360,7 +360,7 @@ function mapCameraError(error: unknown): { status: CameraStatus; message: string
       return {
         status: 'unavailable',
         message:
-          'Este contenedor bloquea el acceso a cámara. Abrí VendeTodo en localhost o elegí una foto.',
+          'Este contenedor bloquea el acceso a cámara. Abrí Solva en localhost o elegí una foto.',
       }
     }
   }
@@ -453,7 +453,7 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
     if (!isCameraSupported()) {
       setStatus('unavailable')
       setError(
-        'Este entorno no expone cámara en vivo. Abrí VendeTodo en localhost o elegí una foto.',
+        'Este entorno no expone cámara en vivo. Abrí Solva en localhost o elegí una foto.',
       )
       return
     }

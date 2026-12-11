@@ -1204,7 +1204,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }))
 
         void hostRef.current
-          .notify({ title: 'VendeTodo', body: `${item.name} está en Mercado Libre.` })
+          .notify({ title: 'Solva', body: `${item.name} está en Mercado Libre.` })
           .catch(() => {})
       } catch (error) {
         pushToast(

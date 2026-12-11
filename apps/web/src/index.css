@@ -331,6 +331,25 @@
 }
 
 /*
+ * Marca Solva: el símbolo suelto hereda el color del texto; en tema oscuro el
+ * disco solar toma el acento. Un punto amarillo suelto sobre papel claro no
+ * llega al contraste mínimo, así que ahí va todo en tinta.
+ */
+.brand-dot {
+  fill: currentColor;
+}
+
+[data-theme='dark'] .brand-dot {
+  fill: var(--vt-accent);
+}
+
+.wordmark {
+  font-weight: 650;
+  letter-spacing: -0.036em;
+  line-height: 1;
+}
+
+/*
  * Navegación por tamaño:
  *   < 640 px     cabecera + tabs abajo (pulgar)
  *   640–1023 px  rail de iconos

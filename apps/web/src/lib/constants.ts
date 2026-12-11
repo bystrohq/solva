@@ -165,7 +165,7 @@ export const QUESTION_POOL: { text: string; askers: string[] }[] = [
   },
 ]
 
-export const DEMO_SELLER = 'vendetodo.demo'
+export const DEMO_SELLER = 'solva.demo'
 
 /** Las 12 acciones que declara `panel.json` (contrato v1 + verbos de producto). */
 export const DECLARED_ACTIONS: { name: string; kind: 'read' | 'write'; hint: string }[] = [

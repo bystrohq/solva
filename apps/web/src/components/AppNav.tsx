@@ -28,29 +28,24 @@ interface NavProps {
 
 const HOVER_ON_PAPER_2 = 'hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_86%,var(--vt-ink))]'
 
-/** Logo drawn with theme tokens so it follows light/dark like the rest of the UI. */
+/**
+ * Brand mark: the loose symbol (no box). It inherits the text color, so it
+ * works on paper and on raised surfaces; in dark theme the sun dot takes the
+ * accent (see `.brand-dot` in index.css) — a lone yellow dot on light paper
+ * would lose contrast.
+ */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" className={cx('shrink-0', className)}>
-      <rect width="64" height="64" rx="15" fill="var(--vt-accent)" />
-      <g transform="translate(-1.8 -1.8) rotate(45 32 32)">
-        <path
-          d="M13 32 22.5 21.5H47a4.5 4.5 0 0 1 4.5 4.5v12a4.5 4.5 0 0 1-4.5 4.5H22.5Z"
-          fill="var(--vt-accent-ink)"
-          stroke="var(--vt-accent-ink)"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <circle cx="22.5" cy="32" r="3" fill="var(--vt-accent)" />
-      </g>
       <path
-        d="m28.6 33.8 4.2 4.2 8.3-8.6"
-        fill="none"
-        stroke="var(--vt-accent)"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M10 32 V18.5 C10 13.806 13.806 10 18.5 10 H32 V19.5 A12.5 12.5 0 0 0 19.5 32 Z"
+        fill="currentColor"
       />
+      <path
+        d="M54 32 V45.5 C54 50.194 50.194 54 45.5 54 H32 V44.5 A12.5 12.5 0 0 0 44.5 32 Z"
+        fill="currentColor"
+      />
+      <circle className="brand-dot" cx="32" cy="32" r="7.8" fill="currentColor" />
     </svg>
   )
 }
@@ -81,7 +76,7 @@ export function NavRail({ tab, onTab, badge, status, onSettings }: NavProps) {
     >
       <div className="flex h-16 items-center justify-center gap-2.5 lg:justify-start lg:px-5">
         <BrandMark className="size-9 lg:size-8" />
-        <span className="display hidden text-[17px] lg:inline">VendeTodo</span>
+        <span className="wordmark hidden text-[17px] lg:inline">Solva</span>
       </div>
 
       <ul className="mt-2 flex flex-col items-center gap-1.5 px-3 lg:items-stretch">
@@ -149,7 +144,7 @@ export function MobileHeader({ status, onSettings }: Pick<NavProps, 'status' | '
   return (
     <header className="mobile-header flex shrink-0 items-center gap-2.5 sm:hidden">
       <BrandMark className="size-8" />
-      <span className="display text-[17px]">VendeTodo</span>
+      <span className="wordmark text-[17px]">Solva</span>
       <button
         type="button"
         onClick={onSettings}
