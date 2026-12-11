@@ -13,8 +13,9 @@ import type { BuyerQuestion, RoomItem } from '@vendetodo/shared'
 import type { Comparison } from '../lib/compare'
 import { STAGE_META } from '../lib/constants'
 import { money } from '../lib/format'
-import type { PanelCommands, PhotoState, Stage } from '../lib/model'
-import { Button, Chip, Dot, ItemThumb, cx } from './ui'
+import type { PanelCommands, Stage } from '../lib/model'
+import { ZoomableThumb } from './PhotoViewer'
+import { Button, Dot, IconButton, cx } from './ui'
 
 export type SalesGroup = 'preparing' | 'live' | 'closed'
 
@@ -34,7 +35,6 @@ export const SalesItemCard = memo(function SalesItemCard({
   price,
   comparison,
   openQuestion,
-  photo,
   listingUrl,
   canOpenLinks,
   publishing,
@@ -42,7 +42,6 @@ export const SalesItemCard = memo(function SalesItemCard({
   isNew,
   commands,
 }: SalesRow & {
-  photo: PhotoState | null
   listingUrl: string | undefined
   /** El panel cargado como carpeta no puede abrir pestañas: se copia el link. */
   canOpenLinks: boolean
@@ -69,90 +68,98 @@ export const SalesItemCard = memo(function SalesItemCard({
   const busy = publishing || delisting
 
   return (
-    <li className={cx('flex gap-2.5 px-3 py-2.5', isNew && 'rise')}>
-      <ItemThumb photo={photo} bbox={item.bbox} size="md" alt={item.name} />
+    <li
+      className={cx(
+        'flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors duration-150 hover:bg-paper/70',
+        isNew && 'rise',
+      )}
+    >
+      <ZoomableThumb item={item} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <button
-              type="button"
-              title="Ver en el Cuarto"
-              onClick={() => {
-                commands.selectItem(item.id)
-                commands.setTab('room')
-              }}
-              className="block max-w-full truncate text-left text-[12.5px] font-semibold hover:underline"
-            >
-              {item.name}
-            </button>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span className={cx('inline-flex items-center gap-1 text-[10px] font-semibold', meta.tone)}>
-                <Dot className={meta.dot} />
-                {meta.label}
-              </span>
-              {!finished && price > 0 ? (
-                <Chip tone="accent" title={comparison.headline}>
-                  {comparison.winner === 'ml' ? 'Conviene ML' : 'Conviene mano a mano'}
-                </Chip>
-              ) : null}
-            </div>
-          </div>
-          <div className="shrink-0 text-right">
-            <div className="display num text-[17px] leading-none">
-              {price > 0 ? money(price, currency) : 'Sin precio'}
-            </div>
-            {price > 0 ? (
-              <div className="num mt-1 text-[10px] text-muted">
-                Neto ML <strong className="font-semibold text-ink">{money(comparison.ml.pocket, currency)}</strong>
-                <span className="mx-1 text-faint">·</span>
-                En mano <strong className="font-semibold text-ink">{money(comparison.direct.pocket, currency)}</strong>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {openQuestion && !finished ? (
+        <div className="flex items-baseline gap-2">
           <button
             type="button"
+            title="Ver en el Cuarto"
             onClick={() => {
               commands.selectItem(item.id)
-              commands.setTab('inbox')
+              commands.setTab('room')
             }}
-            className="mt-1.5 flex w-full items-center gap-1.5 rounded-[8px] border border-bad/25 bg-bad-soft px-2 py-1 text-left text-[10.5px] text-bad"
+            className="min-w-0 truncate text-left text-[13px] font-semibold hover:underline"
           >
-            <MessageSquare className="size-3 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">“{openQuestion.text}”</span>
-            <span className="shrink-0 font-semibold">Responder</span>
+            {item.name}
           </button>
-        ) : null}
+          <span className="display num ml-auto shrink-0 text-[14px]">
+            {price > 0 ? money(price, currency) : 'Sin precio'}
+          </span>
+        </div>
 
-        {!finished || listingUrl ? (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {confirmingSale ? (
-              <>
-                <span className="text-[11px] font-semibold">¿Confirmás la venta?</span>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  autoFocus
-                  disabled={busy}
+        <div className="mt-0.5 flex h-7 items-center gap-2">
+          {confirmingSale ? (
+            <>
+              <span className="pop mr-auto truncate text-[12px] font-semibold">¿Se vendió?</span>
+              <Button
+                size="sm"
+                variant="primary"
+                autoFocus
+                disabled={busy}
+                className="h-7!"
+                onClick={() => {
+                  setConfirmingSale(false)
+                  void commands.markSold(item.id)
+                }}
+              >
+                Sí, se vendió
+              </Button>
+              <Button size="sm" variant="ghost" className="h-7!" onClick={() => setConfirmingSale(false)}>
+                Cancelar
+              </Button>
+            </>
+          ) : (
+            <>
+              {openQuestion && !finished ? (
+                <button
+                  type="button"
+                  title={`“${openQuestion.text}”`}
+                  aria-label={`Responder: ${openQuestion.text}`}
                   onClick={() => {
-                    setConfirmingSale(false)
-                    void commands.markSold(item.id)
+                    commands.selectItem(item.id)
+                    commands.setTab('inbox')
                   }}
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-bad-soft px-2 text-[11.5px] font-semibold text-bad transition-transform duration-150 active:scale-95"
                 >
-                  Sí, se vendió
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmingSale(false)}>
-                  Cancelar
-                </Button>
-              </>
-            ) : (
-              <>
+                  <MessageSquare className="size-3" /> Responder
+                </button>
+              ) : (
+                <span className={cx('inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium', meta.tone)}>
+                  <Dot className={meta.dot} />
+                  {meta.label}
+                </span>
+              )}
+
+              {price > 0 ? (
+                <span
+                  title={finished ? undefined : comparison.headline}
+                  className="num flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-muted"
+                >
+                  <Net
+                    label="ML"
+                    value={money(comparison.ml.pocket, currency)}
+                    best={!finished && comparison.winner === 'ml'}
+                  />
+                  <Net
+                    label="Mano"
+                    value={money(comparison.direct.pocket, currency)}
+                    best={!finished && comparison.winner === 'direct'}
+                  />
+                </span>
+              ) : null}
+
+              <span className="ml-auto flex shrink-0 items-center gap-0.5">
                 {publishLabel ? (
                   <Button
                     size="sm"
                     variant="primary"
+                    className="h-7!"
                     disabled={busy || price <= 0}
                     title={price <= 0 ? 'Poné un precio en el Cuarto primero' : undefined}
                     onClick={() => void commands.publish(item.id)}
@@ -161,59 +168,68 @@ export const SalesItemCard = memo(function SalesItemCard({
                     {publishing ? 'Publicando…' : publishLabel}
                   </Button>
                 ) : null}
+                {!finished && canMarkSold ? (
+                  <IconButton
+                    label="Marcar vendido"
+                    disabled={busy}
+                    className="size-7!"
+                    onClick={() => setConfirmingSale(true)}
+                  >
+                    <CircleDollarSign className="size-3.5" />
+                  </IconButton>
+                ) : null}
                 {!finished ? (
-                  <>
-                    <Button size="sm" variant="quiet" onClick={() => commands.openKit(item.id)}>
-                      <Share2 className="size-3" /> Kit FB/WA
-                    </Button>
-                    {canMarkSold ? (
-                      <Button
-                        size="sm"
-                        variant="quiet"
-                        disabled={busy}
-                        onClick={() => setConfirmingSale(true)}
-                      >
-                        <CircleDollarSign className="size-3" /> Marcar vendido
-                      </Button>
-                    ) : null}
-                  </>
+                  <IconButton label="Kit FB/WA" className="size-7!" onClick={() => commands.openKit(item.id)}>
+                    <Share2 className="size-3.5" />
+                  </IconButton>
                 ) : null}
                 {group === 'live' ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
+                  <IconButton
+                    label={delisting ? 'Pausando…' : 'Pausar'}
                     disabled={busy}
+                    className="size-7!"
                     onClick={() => void commands.delist(item.id, 'pause')}
                   >
-                    <Pause className="size-3" /> {delisting ? 'Un momento…' : 'Pausar'}
-                  </Button>
+                    <Pause className="size-3.5" />
+                  </IconButton>
                 ) : null}
-              </>
-            )}
-            {listingUrl ? (
-              canOpenLinks ? (
-                <a
-                  href={listingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-auto inline-flex h-7 items-center gap-1 text-[11px] font-semibold underline decoration-accent decoration-2 underline-offset-4"
-                >
-                  Ver en ML <ArrowUpRight className="size-3" />
-                </a>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="ml-auto"
-                  onClick={() => void commands.copy(listingUrl, 'Link')}
-                >
-                  <Copy className="size-3" /> Copiar link de ML
-                </Button>
-              )
-            ) : null}
-          </div>
-        ) : null}
+                {listingUrl ? (
+                  canOpenLinks ? (
+                    <a
+                      href={listingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Ver en ML"
+                      title="Ver en ML"
+                      className="grid size-7 place-items-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+                    >
+                      <ArrowUpRight className="size-3.5" />
+                    </a>
+                  ) : (
+                    <IconButton
+                      label="Copiar link de ML"
+                      className="size-7!"
+                      onClick={() => void commands.copy(listingUrl, 'Link')}
+                    >
+                      <Copy className="size-3.5" />
+                    </IconButton>
+                  )
+                ) : null}
+              </span>
+            </>
+          )}
+        </div>
       </div>
     </li>
   )
 })
+
+/** Neto de un canal; el que conviene va resaltado. */
+function Net({ label, value, best }: { label: string; value: string; best: boolean }) {
+  return (
+    <span className={cx('rounded-full px-1.5 py-0.5', best && 'bg-accent-soft')}>
+      {label} <strong className="font-semibold text-ink">{value}</strong>
+      {best ? <span className="sr-only"> (te conviene)</span> : null}
+    </span>
+  )
+}

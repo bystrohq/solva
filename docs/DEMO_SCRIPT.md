@@ -20,7 +20,7 @@ pnpm build:panel       # para el panel carpeta (dist/)
 - [ ] Deska abierto con `http://localhost:5173` en *A page on localhost*.
 - [ ] El chip del header dice **En vivo** (verde) o **Simulación** (amarillo). Las dos sirven.
 - [ ] Foto real de un cuarto a mano (escritorio), o usar la **foto de ejemplo** del panel.
-- [ ] Panel en Ajustes → *Datos* → **Simulación local** si no hay server o internet.
+- [ ] Panel en Ajustes → *Datos* → **Simulación** si no hay server o internet.
 - [ ] Segundo tab de Deska con `dist/` cargado (*Load a folder*) para el cierre.
 - [ ] Tercer paso listo: botón **Simular pregunta** en la Bandeja (fallback de ML).
 - [ ] Zoom del canvas 100 %, panel a ~900 px de ancho, notificaciones silenciadas.
@@ -69,7 +69,7 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 2. Mostrá el recorte real, el título, el precio y la descripción.
 3. “Un clic y tenés el texto listo para Facebook Marketplace o WhatsApp. Sin comisión.”
 4. Cerrá y tocá **Publicar en Mercado Libre** en el ítem de la bicicleta (o el que ya
-   está publicado): aparece en la Mesa de ventas con su link.
+   está publicado): aparece en la Ventas con su link.
 
 ## 1:30 — La pregunta (25 s)
 
@@ -84,9 +84,9 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 7. Si querés mostrar el piloto automático: activalo y tocá **Simular pregunta**. La
    respuesta sale sola, con el mismo filtro.
 
-## 1:55 — La mesa de ventas y el cierre (25 s)
+## 1:55 — La pestaña Ventas y el cierre (25 s)
 
-1. Andá a **Mesa de ventas**: “El ciclo completo: preparando → publicado → pregunta →
+1. Andá a **Ventas**: “El ciclo completo: preparando → publicado → pregunta →
    negociando → vendido.”
 2. Tocá **En vivo 1** para ver la bicicleta publicada, su neto y el link a la publicación.
 3. Tocá **Marcar vendido** en la bici y confirmá. “Se despublica y sale del inventario
@@ -103,7 +103,7 @@ en la demo usamos cuatro objetos de ejemplo para no depender de la red.”
 
 | Si falla… | Hacé esto |
 | --- | --- |
-| No hay server | Ajustes → **Simulación local**. La demo funciona igual. |
+| No hay server | Ajustes → **Simulación**. La demo funciona igual. |
 | El server devuelve 501 | El panel lo avisa y simula ese paso. Seguí; no lo menciones. |
 | No hay foto real | **Usar foto de ejemplo** (ilustración rotulada). No digas que es una foto. |
 | No llega la pregunta de ML | Bandeja → **Simular pregunta**. |

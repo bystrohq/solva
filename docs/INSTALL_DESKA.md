@@ -43,7 +43,7 @@ red**. Por eso el panel se puede abrir de dos formas, y cada una sirve para algo
 | Dónde viven los datos | En el servidor | En `deska.storage` |
 | Sirve para | Mostrar el flujo completo con backend | Que un agente maneje el panel |
 
-En **Ajustes → Datos** el panel tiene el interruptor **Simulación local / Backend real**.
+En **Ajustes → Datos** el panel tiene el interruptor **Simulación / Backend real**.
 En el modo B no hay red, así que siempre trabaja en simulación y guarda todo en
 `deska.storage`: no intenta hablar con el servidor ni con Mercado Libre.
 
@@ -69,7 +69,7 @@ pnpm dev:panel       # terminal 2: panel en http://localhost:5173
 2. En Deska: **Marketplace → Yours → My panels → Create a panel**.
 3. Elegí **Load a folder**.
 4. Seleccioná la carpeta **`dist`**, que está en `vendetodo` → `apps` → `deska-panel` → `dist`.
-5. El panel se abre en la portada para subir una foto. Abajo dice **Deska · sin red** y
+5. El panel se abre en la portada para subir una foto. El chip de arriba dice **Simulación** y
    hay un enlace **Ver la lista de 4 objetos sin foto** para recorrer los datos de ejemplo
    sin subir nada.
 

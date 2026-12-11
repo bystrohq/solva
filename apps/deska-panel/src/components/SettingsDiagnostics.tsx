@@ -48,11 +48,11 @@ export function SettingsDiagnostics({ state }: { state: AppState }) {
     <>
       <SettingsBlock title="Diagnóstico">
         <SettingsPanel>
-          <dl className="m-0 divide-y divide-line">
+          <dl className="m-0 space-y-1.5">
             {rows.map(([label, value]) => (
-              <div key={label} className="flex items-baseline gap-3 py-1.5 first:pt-0 last:pb-0">
-                <dt className="shrink-0 text-[10.5px] text-muted">{label}</dt>
-                <dd className="num m-0 min-w-0 flex-1 break-words text-right text-[11px] font-semibold">
+              <div key={label} className="flex items-baseline gap-3">
+                <dt className="shrink-0 text-[11.5px] text-muted">{label}</dt>
+                <dd className="num m-0 min-w-0 flex-1 break-words text-right text-[12px] font-medium">
                   {value}
                 </dd>
               </div>
@@ -61,13 +61,10 @@ export function SettingsDiagnostics({ state }: { state: AppState }) {
         </SettingsPanel>
       </SettingsBlock>
 
-      <SettingsBlock title="Acerca de">
-        <p className="text-[11px] leading-snug text-muted">
-          <strong className="display text-[13px] text-ink">VendeTodo v1</strong> · Bystro Labs. El
-          panel no guarda secretos: las credenciales de Mercado Libre viven cifradas en el
-          servidor.
-        </p>
-      </SettingsBlock>
+      <p className="text-[11.5px] leading-snug text-muted">
+        <strong className="display text-[13px] text-ink">VendeTodo v1</strong> · Bystro Labs. El
+        panel no guarda secretos: las credenciales de Mercado Libre viven cifradas en el servidor.
+      </p>
     </>
   )
 }

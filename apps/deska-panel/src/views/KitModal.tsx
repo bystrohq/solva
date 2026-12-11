@@ -147,7 +147,7 @@ function KitSheet({ item }: { item: RoomItem }) {
       open
       onClose={commands.closeKit}
       title="Tu aviso, listo para pegar"
-      subtitle="Venta mano a mano: sin comisión ni envío."
+      subtitle="Mano a mano: sin comisión ni envío."
       width="max-w-[660px]"
       footer={
         <>
@@ -177,7 +177,7 @@ function KitSheet({ item }: { item: RoomItem }) {
 
       <div className="mt-3 grid gap-3 min-[560px]:grid-cols-[190px_1fr]">
         <div>
-          <div className="overflow-hidden rounded-[12px] border border-line bg-paper-2">
+          <div className="overflow-hidden rounded-2xl bg-paper-2">
             {state.photo && item.bbox ? (
               <CropImage
                 photo={state.photo}
@@ -192,15 +192,15 @@ function KitSheet({ item }: { item: RoomItem }) {
               </div>
             )}
           </div>
-          <p className="mt-1 text-[10px] leading-snug text-muted">
+          <p className="mt-1.5 text-[11px] leading-snug text-muted">
             {!state.photo
               ? 'Subí una foto para tener el recorte.'
               : state.photo.source === 'demo'
-                ? 'Recorte de la ilustración de ejemplo.'
-                : 'Recorte de tu propia foto.'}
+                ? 'Recorte del ejemplo.'
+                : 'Recorte de tu foto.'}
           </p>
 
-          <div className="mt-2.5 border-t border-line pt-2">
+          <div className="mt-3">
             <Row
               label="Precio mano a mano"
               copied={copied === 'price'}
@@ -209,28 +209,28 @@ function KitSheet({ item }: { item: RoomItem }) {
             <p className="display num mt-0.5 text-[26px] leading-none">
               {priceText || 'Sin precio'}
             </p>
-            <p className="mt-1.5 text-[10.5px] leading-snug text-muted">
+            <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
               {price > 0
-                ? `En Mercado Libre tendrías que pedir cerca de ${money(
+                ? `En ML tendrías que pedir cerca de ${money(
                     mlPrice,
                     currency,
-                  )} para cubrir comisiones y envío.`
-                : 'Ponele un precio al objeto antes de publicar el aviso.'}
+                  )} para cubrir costos.`
+                : 'Ponele un precio antes de publicar.'}
             </p>
           </div>
         </div>
 
         <div className="min-w-0 space-y-2">
-          <div className="rounded-[11px] border border-line bg-card p-2.5">
+          <div className="rounded-2xl bg-paper p-3">
             <Row
               label="Título"
               copied={copied === 'title'}
               onCopy={() => copy(listing.title, 'title', 'Título')}
             />
-            <p className="display mt-1 text-[16px] leading-snug">{listing.title}</p>
+            <p className="display mt-1 text-[17px] leading-snug">{listing.title}</p>
           </div>
 
-          <div className="rounded-[11px] border border-line bg-card p-2.5">
+          <div className="rounded-2xl bg-paper p-3">
             <Row
               label={network === 'facebook' ? 'Descripción' : 'Mensaje corto'}
               copied={copied === 'description'}
@@ -241,13 +241,13 @@ function KitSheet({ item }: { item: RoomItem }) {
             </p>
           </div>
 
-          <p className="flex items-start gap-1.5 text-[10.5px] leading-snug text-muted">
+          <p className="flex items-start gap-1.5 text-[11.5px] leading-snug text-muted">
             <ShieldCheck className="mt-px size-3.5 shrink-0 text-good" />
             {kit.omitted.length > 0
               ? `Dejamos afuera ${kit.omitted.join(
                   ' y ',
-                )} porque parecen incluir teléfono, correo, enlaces o redes.`
-              : 'El texto no lleva teléfonos, correos ni enlaces.'}
+                )}: parecen incluir contacto.`
+              : 'Sin teléfonos, correos ni enlaces.'}
           </p>
         </div>
       </div>
@@ -264,7 +264,7 @@ function Row({ label, copied, onCopy }: { label: string; copied: boolean; onCopy
           type="button"
           onClick={onCopy}
           aria-label={`Copiar ${label.toLowerCase()}`}
-          className="ml-auto inline-flex items-center gap-1 text-[10.5px] font-semibold text-muted hover:text-ink"
+          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-paper-2 hover:text-ink"
         >
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           {copied ? 'Copiado' : 'Copiar'}

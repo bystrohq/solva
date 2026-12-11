@@ -1,7 +1,6 @@
 /**
  * Primitivas visuales. Chicas, con tokens del tema y sin dependencias nuevas.
- * La idea es que todo se vea como una libreta de barrio: papel, tinta y
- * resaltador; nada de gradientes corporativos ni cajas con sombras raras.
+ * Superficies suaves en lugar de bordes: el orden lo da el relleno y la sombra.
  */
 import { AlertCircle, Check, Package, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
@@ -21,20 +20,20 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet'
 type ButtonSize = 'sm' | 'md' | 'lg'
 
 const BUTTON_BASE =
-  'inline-flex select-none items-center justify-center gap-1.5 rounded-[9px] font-semibold transition-[background,color,border-color,opacity] disabled:cursor-not-allowed disabled:opacity-45'
+  'inline-flex select-none items-center justify-center gap-1.5 rounded-full font-semibold transition-[background-color,color,opacity,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100'
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-ink shadow-[0_1px_0_rgba(0,0,0,0.08)] hover:brightness-95',
-  secondary: 'border border-line-strong bg-card text-ink hover:bg-paper-2',
+  primary: 'bg-accent text-accent-ink hover:brightness-95',
+  secondary: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
   ghost: 'text-muted hover:bg-paper-2 hover:text-ink',
-  danger: 'bg-bad text-white hover:brightness-95',
-  quiet: 'border border-line bg-transparent text-ink hover:border-line-strong hover:bg-paper-2',
+  danger: 'bg-bad text-on-solid hover:brightness-95',
+  quiet: 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--vt-paper-2)_82%,var(--vt-ink))]',
 }
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-[11px]',
+  sm: 'h-7 px-2.5 text-[11.5px]',
   md: 'h-8 px-3 text-[12px]',
-  lg: 'h-10 px-4 text-[13px]',
+  lg: 'h-9 px-4 text-[12.5px]',
 }
 
 export function Button({
@@ -70,7 +69,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        'grid size-8 shrink-0 place-items-center rounded-[9px] border border-line bg-card text-muted transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40',
+        'grid size-8 shrink-0 place-items-center rounded-full text-muted transition-[background-color,color,transform] duration-150 hover:bg-paper-2 hover:text-ink active:scale-95 disabled:opacity-40',
         className,
       )}
       {...props}
@@ -87,12 +86,12 @@ export function IconButton({
 type ChipTone = 'neutral' | 'accent' | 'good' | 'bad' | 'info' | 'outline'
 
 const CHIP_TONE: Record<ChipTone, string> = {
-  neutral: 'border-line bg-paper-2 text-muted',
-  accent: 'border-accent/50 bg-accent-soft text-ink',
-  good: 'border-good/25 bg-good-soft text-good',
-  bad: 'border-bad/25 bg-bad-soft text-bad',
-  info: 'border-info/20 bg-info-soft text-info',
-  outline: 'border-line-strong bg-transparent text-ink',
+  neutral: 'bg-paper-2 text-muted',
+  accent: 'bg-accent-soft text-ink',
+  good: 'bg-good-soft text-good',
+  bad: 'bg-bad-soft text-bad',
+  info: 'bg-info-soft text-info',
+  outline: 'bg-paper-2 text-ink',
 }
 
 export function Chip({
@@ -112,7 +111,7 @@ export function Chip({
     <span
       title={title}
       className={cx(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-[3px] text-[10px] font-semibold leading-none',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium leading-none',
         CHIP_TONE[tone],
         className,
       )}
@@ -139,19 +138,19 @@ export function Segmented<T extends string>({
   size = 'sm',
 }: {
   value: T
-  options: { value: T; label: string; icon?: React.ComponentType<{ className?: string }> }[]
+  options: {
+    value: T
+    label: string
+    icon?: React.ComponentType<{ className?: string }>
+    /** Número chico junto a la etiqueta (por ejemplo preguntas sin responder). */
+    badge?: number
+  }[]
   onChange: (value: T) => void
   className?: string
   size?: 'sm' | 'md'
 }) {
   return (
-    <div
-      role="tablist"
-      className={cx(
-        'inline-flex items-center gap-0.5 rounded-[10px] border border-line bg-paper-2/70 p-0.5',
-        className,
-      )}
-    >
+    <div role="tablist" className={cx('inline-flex items-center gap-0.5 rounded-full bg-paper-2 p-[3px]', className)}>
       {options.map((option) => {
         const active = option.value === value
         const Icon = option.icon
@@ -163,15 +162,18 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-[8px] font-semibold transition-colors',
-              size === 'sm' ? 'h-7 px-2.5 text-[11px]' : 'h-8 px-3 text-[12px]',
-              active
-                ? 'bg-card text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-muted hover:text-ink',
+              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-[background-color,color,box-shadow] duration-150',
+              size === 'sm' ? 'h-6 px-2.5 text-[11.5px]' : 'h-7 px-3 text-[12px]',
+              active ? 'bg-raise text-ink shadow-panel' : 'text-muted hover:text-ink',
             )}
           >
             {Icon ? <Icon className="size-3.5" /> : null}
             {option.label}
+            {option.badge && option.badge > 0 ? (
+              <span className="num grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-accent-ink">
+                {option.badge}
+              </span>
+            ) : null}
           </button>
         )
       })}
@@ -195,13 +197,13 @@ export function Switch({
   return (
     <label
       className={cx(
-        'flex items-center justify-between gap-3 rounded-[10px] border border-line bg-card px-3 py-2.5',
+        'flex items-center justify-between gap-3 py-1',
         disabled ? 'opacity-60' : 'cursor-pointer',
       )}
     >
       <span className="min-w-0">
-        <span className="block text-[12px] font-semibold leading-tight">{label}</span>
-        {hint ? <span className="mt-0.5 block text-[10.5px] leading-snug text-muted">{hint}</span> : null}
+        <span className="block text-[12.5px] font-semibold leading-tight">{label}</span>
+        {hint ? <span className="mt-0.5 block text-[11px] leading-snug text-muted">{hint}</span> : null}
       </span>
       <button
         type="button"
@@ -211,14 +213,14 @@ export function Switch({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cx(
-          'relative h-5 w-9 shrink-0 rounded-full border transition-colors',
-          checked ? 'border-ink bg-ink' : 'border-line-strong bg-paper-2',
+          'relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200',
+          checked ? 'bg-ink' : 'bg-[color-mix(in_srgb,var(--vt-ink)_16%,transparent)]',
         )}
       >
         <span
           className={cx(
-            'absolute top-0.5 size-3.5 rounded-full transition-all',
-            checked ? 'left-[18px] bg-accent' : 'left-0.5 bg-faint',
+            'absolute top-1 size-4 rounded-full shadow-sm transition-[left,background-color] duration-200',
+            checked ? 'left-[20px] bg-accent' : 'left-1 bg-card',
           )}
         />
       </button>
@@ -244,8 +246,8 @@ export function Field({
       <label htmlFor={htmlFor} className="label block">
         {label}
       </label>
-      <div className="mt-1">{children}</div>
-      {hint ? <p className="mt-1 text-[10.5px] leading-snug text-muted">{hint}</p> : null}
+      <div className="mt-1.5">{children}</div>
+      {hint ? <p className="mt-1.5 text-[11px] leading-snug text-muted">{hint}</p> : null}
     </div>
   )
 }
@@ -257,7 +259,7 @@ export function TextInput({
   return (
     <input
       className={cx(
-        'h-8 w-full rounded-[9px] border border-line bg-card px-2.5 text-[12px] text-ink outline-none placeholder:text-faint focus:border-line-strong',
+        'field h-8 w-full px-3 text-[12.5px] text-ink outline-none placeholder:text-faint',
         className,
       )}
       {...props}
@@ -272,7 +274,10 @@ export function MoneyInput({
   placeholder,
   className,
   id,
+  label,
 }: {
+  /** Etiqueta dentro del campo, para filas compactas. */
+  label?: string
   value: number
   onChange: (value: number) => void
   currency: string
@@ -281,12 +286,12 @@ export function MoneyInput({
   id?: string
 }) {
   return (
-    <div
-      className={cx(
-        'flex h-8 items-center overflow-hidden rounded-[9px] border border-line bg-card focus-within:border-line-strong',
-        className,
-      )}
-    >
+    <div className={cx('field flex h-8 items-center overflow-hidden', className)}>
+      {label ? (
+        <label htmlFor={id} className="label shrink-0 pl-3">
+          {label}
+        </label>
+      ) : null}
       <input
         id={id}
         inputMode="numeric"
@@ -296,11 +301,9 @@ export function MoneyInput({
           onChange(digits ? Number(digits) : 0)
         }}
         placeholder={placeholder ?? '0'}
-        className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-[12px] tabular-nums outline-none placeholder:text-faint"
+        className="h-full min-w-0 flex-1 bg-transparent px-3 text-[13px] font-medium tabular-nums outline-none placeholder:text-faint"
       />
-      <span className="shrink-0 border-l border-line bg-paper-2 px-2 text-[9px] font-bold tracking-wide text-muted">
-        {currency}
-      </span>
+      <span className="shrink-0 pr-3 text-[11px] font-medium text-muted">{currency}</span>
     </div>
   )
 }
@@ -316,11 +319,7 @@ export function Card({
   className?: string
   children: ReactNode
 }) {
-  return (
-    <div className={cx('rounded-[14px] border border-line bg-card shadow-panel', className)}>
-      {children}
-    </div>
-  )
+  return <div className={cx('rounded-[20px] bg-card shadow-panel', className)}>{children}</div>
 }
 
 export function SectionTitle({
@@ -339,8 +338,8 @@ export function SectionTitle({
   return (
     <div className={cx('flex items-center gap-2', className)}>
       {Icon ? <Icon className="size-3.5 shrink-0 text-muted" strokeWidth={2.2} /> : null}
-      <span className="label">{title}</span>
-      {hint ? <span className="truncate text-[10.5px] text-faint">{hint}</span> : null}
+      <span className="text-[13px] font-semibold">{title}</span>
+      {hint ? <span className="truncate text-[11px] text-faint">{hint}</span> : null}
       {right ? <div className="ml-auto flex shrink-0 items-center gap-1.5">{right}</div> : null}
     </div>
   )
@@ -357,15 +356,12 @@ export function Stat({
   hint?: string
   tone?: 'good' | 'bad' | 'accent'
 }) {
-  const color =
-    tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : tone === 'accent' ? 'text-ink' : 'text-ink'
+  const color = tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-ink'
   return (
-    <div className="rounded-[11px] border border-line bg-card px-2.5 py-2">
-      <div className="truncate text-[9.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-        {label}
-      </div>
-      <div className={cx('num mt-0.5 text-[17px] font-semibold leading-none', color)}>{value}</div>
-      {hint ? <div className="mt-1 truncate text-[10px] text-muted">{hint}</div> : null}
+    <div className="rounded-2xl bg-card px-3 py-2.5 shadow-panel">
+      <div className="truncate text-[11px] font-medium text-muted">{label}</div>
+      <div className={cx('num mt-1 text-[18px] font-semibold leading-none', color)}>{value}</div>
+      {hint ? <div className="mt-1 truncate text-[11px] text-muted">{hint}</div> : null}
     </div>
   )
 }
@@ -382,15 +378,15 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-8 text-center">
+    <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-6 text-center">
       {Icon ? (
-        <div className="mb-1 grid size-9 place-items-center rounded-[11px] border border-line bg-paper-2 text-muted">
-          <Icon className="size-4" strokeWidth={2} />
+        <div className="mb-1 grid size-11 place-items-center rounded-full bg-paper-2 text-muted">
+          <Icon className="size-5" strokeWidth={1.9} />
         </div>
       ) : null}
-      <p className="text-[12px] font-semibold">{title}</p>
-      {body ? <p className="max-w-[28ch] text-[11px] leading-snug text-muted">{body}</p> : null}
-      {action ? <div className="mt-1.5">{action}</div> : null}
+      <p className="text-[13px] font-semibold">{title}</p>
+      {body ? <p className="max-w-[30ch] text-[12px] leading-snug text-muted">{body}</p> : null}
+      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   )
 }
@@ -429,7 +425,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]"
+      className="modal-overlay fade fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-3 backdrop-blur-[3px]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -440,26 +436,27 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cx(
-          'rise flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[16px] border border-line bg-paper shadow-[0_30px_80px_-30px_rgba(0,0,0,0.55)]',
+          'pop flex max-h-full w-full flex-col overflow-hidden rounded-2xl bg-card shadow-lift',
           width,
         )}
       >
-        <div className="flex items-start gap-3 border-b border-line px-4 py-3">
+        <div className="flex items-start gap-3 px-4 pb-1 pt-3">
           <div className="min-w-0 flex-1">
-            <h2 className="display text-[17px] leading-tight">{title}</h2>
+            <h2 className="display text-[15px] leading-tight">{title}</h2>
             {subtitle ? (
-              <p className="mt-0.5 text-[11px] leading-snug text-muted">{subtitle}</p>
+              <p className="mt-0.5 text-[12px] leading-snug text-muted">{subtitle}</p>
             ) : null}
           </div>
-          <IconButton label="Cerrar" onClick={onClose} className="border-transparent bg-transparent">
+          <IconButton label="Cerrar" onClick={onClose} className="-mr-2 -mt-1">
             <X className="size-4" />
           </IconButton>
         </div>
-        <div className="scroll-y min-h-0 flex-1 px-4 py-3">{children}</div>
+        <div className="scroll-y min-h-0 flex-1 px-4 py-2.5">{children}</div>
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t border-line bg-paper-2/60 px-4 py-2.5">
-            {footer}
-          </div>
+          <>
+            <div aria-hidden="true" className="pointer-events-none -mt-5 h-5 shrink-0 bg-gradient-to-t from-card to-transparent" />
+            <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">{footer}</div>
+          </>
         ) : null}
       </div>
     </div>
@@ -551,17 +548,17 @@ export function ItemThumb({
   alt?: string
 }) {
   const dimensions =
-    size === 'xs' ? 'size-7' : size === 'sm' ? 'size-9' : size === 'md' ? 'size-12' : 'size-16'
+    size === 'xs' ? 'size-8' : size === 'sm' ? 'size-10' : size === 'md' ? 'size-12' : 'size-16'
   if (!photo || !bbox) {
     return (
       <div
         className={cx(
-          'grid shrink-0 place-items-center overflow-hidden rounded-[8px] border border-line bg-paper-2 text-faint',
+          'grid shrink-0 place-items-center overflow-hidden rounded-xl bg-paper-2 text-faint',
           dimensions,
           className,
         )}
       >
-        <Package className={size === 'lg' ? 'size-5' : 'size-3.5'} strokeWidth={1.8} />
+        <Package className={size === 'lg' ? 'size-5' : 'size-4'} strokeWidth={1.8} />
       </div>
     )
   }
@@ -571,19 +568,18 @@ export function ItemThumb({
       bbox={bbox}
       mode="square"
       alt={alt}
-      className={cx('shrink-0 rounded-[8px] border border-line', dimensions, className)}
+      className={cx('shrink-0 rounded-xl', dimensions, className)}
     />
   )
 }
 
 export function AntiBanBanner({ reasons }: { reasons: string[] }) {
   return (
-    <div className="flex items-start gap-2 rounded-[9px] border border-bad/30 bg-bad-soft px-2.5 py-2 text-[11px] leading-snug text-bad">
+    <div className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-[12px] leading-snug text-bad">
       <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
       <span>
-        <strong className="font-semibold">Bloqueado:</strong> el texto incluye{' '}
-        {reasons.join(', ')}. Mercado Libre puede sancionar la cuenta si sacás la conversación
-        del sitio.
+        <strong className="font-semibold">No se puede enviar:</strong> incluye {reasons.join(', ')}.
+        Mercado Libre puede sancionar tu cuenta si sacás la charla del sitio.
       </span>
     </div>
   )

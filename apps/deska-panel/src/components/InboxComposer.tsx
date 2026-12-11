@@ -2,7 +2,7 @@ import { Lock, Send, ShieldCheck } from 'lucide-react'
 import { useMemo } from 'react'
 import { detectContactLeaks, type BuyerQuestion } from '@vendetodo/shared'
 import { ANSWER_MAX_LENGTH, BLOCK_LABEL, REPLY_PRESETS } from './InboxShared'
-import { AntiBanBanner, Button } from './ui'
+import { AntiBanBanner, Button, cx } from './ui'
 
 export function InboxComposer({
   question,
@@ -23,20 +23,18 @@ export function InboxComposer({
 
   if (question.status === 'answered' || question.status === 'expired') {
     return (
-      <div className="border-t border-line bg-paper-2/50 px-3 py-2.5">
+      <div className="px-3 pb-3 pt-1.5">
         <textarea
           value={question.answer ?? ''}
           readOnly
           disabled
           rows={2}
           aria-label="Respuesta enviada"
-          className="w-full resize-none rounded-[10px] border border-line bg-paper-2 px-2.5 py-2 text-[12px] leading-snug text-muted"
+          className="w-full resize-none rounded-2xl bg-paper-2 px-3 py-2.5 text-[12.5px] leading-snug text-muted"
         />
-        <p className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-muted">
+        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
           <Lock className="size-3" />
-          {question.status === 'answered'
-            ? 'Ya respondiste esta pregunta. No se puede editar.'
-            : 'La pregunta venció y ya no admite respuesta.'}
+          {question.status === 'answered' ? 'Ya la respondiste.' : 'La pregunta venció.'}
         </p>
       </div>
     )
@@ -46,19 +44,19 @@ export function InboxComposer({
   const canSend = text.trim().length > 0 && !blocked && !sending
 
   return (
-    <div className="border-t border-line bg-paper-2/50 px-3 py-2">
+    <div className="px-3 pb-3 pt-1.5">
       <div className="flex flex-wrap items-center gap-1">
         {REPLY_PRESETS.map((preset) => (
           <button
             key={preset.label}
             type="button"
             onClick={() => onChange(preset.text)}
-            className="rounded-full border border-line bg-card px-2 py-1 text-[10px] font-semibold text-muted transition-colors hover:border-line-strong hover:text-ink"
+            className="rounded-full bg-paper-2 px-2.5 py-1 text-[11.5px] font-semibold text-muted transition-[background-color,color,transform] duration-150 hover:text-ink active:scale-95"
           >
             {preset.label}
           </button>
         ))}
-        <span className="num ml-auto text-[10px] text-faint" aria-live="off">
+        <span className="num ml-auto text-[10.5px] text-muted" aria-live="off">
           {text.length}/{ANSWER_MAX_LENGTH}
         </span>
       </div>
@@ -71,24 +69,25 @@ export function InboxComposer({
             onSend()
           }
         }}
-        rows={3}
+        rows={2}
         maxLength={ANSWER_MAX_LENGTH}
         aria-label="Tu respuesta"
         aria-invalid={blocked}
         placeholder="Escribí tu respuesta. Sin teléfono, email, links ni redes."
-        className={`mt-1.5 w-full resize-none rounded-[10px] border bg-card px-2.5 py-2 text-[12px] leading-snug outline-none placeholder:text-faint ${
-          blocked ? 'border-bad' : 'border-line focus:border-line-strong'
-        }`}
+        className={cx(
+          'field mt-1.5 w-full resize-none px-3 py-2 text-[12.5px] leading-snug outline-none placeholder:text-faint',
+          blocked && 'bg-bad-soft!',
+        )}
       />
       {blocked ? (
-        <div role="alert" className="mt-1">
+        <div role="alert" className="pop mt-1.5">
           <AntiBanBanner reasons={leaks.map((reason) => BLOCK_LABEL[reason])} />
         </div>
       ) : null}
-      <div className="mt-1.5 flex items-center gap-2">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[10px] leading-snug text-muted">
+      <div className="mt-2 flex items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] leading-snug text-muted">
           <ShieldCheck className="size-3.5 shrink-0" />
-          El servidor vuelve a revisar el texto antes de enviarlo.
+          Se revisa antes de enviar.
         </span>
         <Button variant="primary" disabled={!canSend} onClick={onSend}>
           <Send className="size-3.5" />

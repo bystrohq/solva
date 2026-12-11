@@ -1,67 +1,70 @@
 @import 'tailwindcss';
 
 /* ---------------------------------------------------------------------------
-   VendeTodo · sistema de diseño "editorial de barrio"
-   Papel cálido, tinta, un amarillo de resaltador y números grandes.
+   VendeTodo · sistema de diseño minimalista
+   Superficies en lugar de líneas: el orden lo da el color de fondo, no los
+   bordes. Una sola tipografía sans, un amarillo de acento y movimiento corto.
    El panel respeta el tema de Deska: `data-theme="light|dark"` en <html>.
-   Los tokens son variables CSS para poder cambiar de tema en caliente.
 --------------------------------------------------------------------------- */
 
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --vt-paper: #f5f1e7;
-  --vt-paper-2: #ece6d8;
-  --vt-card: #fffdf7;
-  --vt-line: #e2d9c6;
-  --vt-line-strong: #cfc3ab;
-  --vt-ink: #1a1710;
-  --vt-muted: #6f6656;
-  --vt-faint: #a29782;
+  --vt-paper: #f6f5f1;
+  --vt-paper-2: #ebe9e3;
+  --vt-card: #ffffff;
+  --vt-raise: #ffffff;
+  --vt-line: #e4e1d8;
+  --vt-line-strong: #cbc7ba;
+  --vt-ink: #17150f;
+  --vt-muted: #6a655a;
+  --vt-faint: #9a958a;
   --vt-accent: #ffd63d;
-  --vt-accent-soft: #fff1b8;
-  --vt-accent-ink: #1a1710;
-  --vt-good: #0f7a54;
-  --vt-good-soft: #d9f0e5;
-  --vt-bad: #b23c25;
-  --vt-bad-soft: #f8e1da;
+  --vt-accent-soft: #fff1b3;
+  --vt-accent-ink: #17150f;
+  --vt-good: #0d7a52;
+  --vt-good-soft: #dbf1e6;
+  --vt-bad: #b23a24;
+  --vt-bad-soft: #f9e3dc;
   --vt-info: #2b57b8;
-  --vt-info-soft: #e0e8fb;
-  --vt-shadow: 0 1px 2px rgb(26 23 16 / 0.05), 0 10px 30px -18px rgb(26 23 16 / 0.35);
+  --vt-info-soft: #e3eafb;
+  --vt-on-solid: #ffffff;
+  --vt-ring: color-mix(in srgb, var(--vt-ink) 62%, transparent);
+  --vt-shadow: 0 1px 2px rgb(23 21 15 / 0.04), 0 10px 28px -14px rgb(23 21 15 / 0.16);
+  --vt-shadow-lift: 0 2px 4px rgb(23 21 15 / 0.05), 0 16px 34px -14px rgb(23 21 15 / 0.24);
   --vt-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --vt-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --vt-grain: radial-gradient(60% 45% at 12% 0%, rgb(255 214 61 / 0.14), transparent 70%),
-    radial-gradient(50% 40% at 100% 100%, rgb(15 122 84 / 0.06), transparent 70%);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --vt-paper: #0c0d10;
-  --vt-paper-2: #12141a;
-  --vt-card: #15171d;
+  --vt-paper: #0d0e11;
+  --vt-paper-2: #1f2229;
+  --vt-card: #16181d;
+  --vt-raise: #3a3f4b;
   --vt-line: #272b34;
   --vt-line-strong: #3a3f4b;
   --vt-ink: #f4f1e8;
-  --vt-muted: #a59d8d;
-  --vt-faint: #6f6a5f;
+  --vt-muted: #a7a08f;
+  --vt-faint: #747064;
   --vt-accent: #ffd84a;
-  --vt-accent-soft: #3b3312;
+  --vt-accent-soft: #3a3313;
   --vt-accent-ink: #14120b;
   --vt-good: #43d69b;
-  --vt-good-soft: #12281f;
+  --vt-good-soft: #12291f;
   --vt-bad: #ff8066;
-  --vt-bad-soft: #2e1713;
+  --vt-bad-soft: #2f1813;
   --vt-info: #8fb3ff;
-  --vt-info-soft: #141d33;
-  --vt-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -24px rgb(0 0 0 / 0.8);
-  --vt-grain: radial-gradient(60% 45% at 12% 0%, rgb(255 216 74 / 0.07), transparent 70%),
-    radial-gradient(50% 40% at 100% 100%, rgb(67 214 155 / 0.05), transparent 70%);
+  --vt-info-soft: #151e34;
+  --vt-on-solid: #0c0d10;
+  --vt-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 30px -16px rgb(0 0 0 / 0.75);
+  --vt-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 38px -16px rgb(0 0 0 / 0.85);
 }
 
 @theme inline {
   --color-paper: var(--vt-paper);
   --color-paper-2: var(--vt-paper-2);
   --color-card: var(--vt-card);
+  --color-raise: var(--vt-raise);
   --color-line: var(--vt-line);
   --color-line-strong: var(--vt-line-strong);
   --color-ink: var(--vt-ink);
@@ -76,10 +79,10 @@
   --color-bad-soft: var(--vt-bad-soft);
   --color-info: var(--vt-info);
   --color-info-soft: var(--vt-info-soft);
+  --color-on-solid: var(--vt-on-solid);
   --font-sans: var(--vt-sans);
-  --font-display: var(--vt-display);
   --shadow-panel: var(--vt-shadow);
-  --radius-card: 14px;
+  --shadow-lift: var(--vt-shadow-lift);
 }
 
 * {
@@ -116,6 +119,21 @@
   button {
     cursor: pointer;
   }
+
+  /* Sin monoespaciada: el código se distingue por el fondo, no por la fuente. */
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: inherit;
+  }
+
+  code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--vt-paper-2);
+    font-size: 0.92em;
+  }
 }
 
 ::selection {
@@ -125,7 +143,7 @@
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--vt-line-strong) transparent;
+  scrollbar-color: color-mix(in srgb, var(--vt-ink) 20%, transparent) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -134,7 +152,7 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background: var(--vt-line-strong);
+  background: color-mix(in srgb, var(--vt-ink) 20%, transparent);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
@@ -144,30 +162,54 @@
   background: transparent;
 }
 
+/* El foco sólo se dibuja con teclado; los campos lo resuelven con `.field`. */
 :focus-visible {
-  outline: 2px solid var(--vt-ink);
+  outline: 2px solid var(--vt-ring);
   outline-offset: 2px;
 }
 
-/* Fondo del panel: papel con un rayado muy sutil, como una libreta. */
-.panel-bg {
-  background-image: var(--vt-grain);
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
-.paper-grid {
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--vt-line) 55%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--vt-line) 55%, transparent) 1px, transparent 1px);
-  background-size: 22px 22px;
+/* Campo de texto: relleno suave, sin borde. Al enfocar se aclara y gana un aro. */
+.field {
+  background: var(--vt-paper-2);
+  border-radius: 12px;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.field:hover {
+  background: color-mix(in srgb, var(--vt-paper-2) 86%, var(--vt-ink));
+}
+.field:focus,
+.field:focus-within {
+  background: var(--vt-card);
+  box-shadow: 0 0 0 2px var(--vt-ring);
 }
 
-.hairline {
-  border-color: var(--vt-line);
+/* Variante invisible hasta pasar o enfocar: para títulos que se editan en el lugar. */
+.field-ghost {
+  background: transparent;
+}
+.field-ghost:hover {
+  background: var(--vt-paper-2);
+}
+.field-ghost:focus {
+  background: var(--vt-card);
+  box-shadow: 0 0 0 2px var(--vt-ring);
+}
+
+/* El aviso ocupa su propia franja abajo; los modales se achican para no quedar debajo. */
+.has-toast .modal-overlay {
+  padding-bottom: 48px;
 }
 
 .display {
-  font-family: var(--vt-display);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 
 .num {
@@ -176,10 +218,8 @@
 }
 
 .label {
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 550;
   color: var(--vt-muted);
 }
 
@@ -193,26 +233,9 @@
   overscroll-behavior-x: contain;
 }
 
-/* Franja de "recomendación": el borde de resaltador que se usa en toda la UI. */
-.highlight-edge {
-  position: relative;
-}
-.highlight-edge::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--vt-accent);
-}
-
-.dashed-frame {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--vt-line) 80%, transparent) 0 8px,
-    transparent 8px 16px
-  );
-}
+/* --------------------------------------------------------------------------
+   Movimiento: corto (≤ 240 ms) y sólo donde ayuda a entender qué cambió.
+-------------------------------------------------------------------------- */
 
 @keyframes vt-rise {
   from {
@@ -225,8 +248,46 @@
   }
 }
 
+@keyframes vt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .rise {
   animation: vt-rise 0.22s ease-out both;
+}
+
+.pop {
+  animation: vt-pop 0.18s ease-out both;
+}
+
+.fade {
+  animation: vt-fade 0.18s ease-out both;
+}
+
+/* Cambio de pestaña: el contenido entra con un fundido breve. */
+.view-in {
+  animation: vt-rise 0.2s ease-out both;
+}
+
+/* Contenido que se despliega al abrir un <details>. */
+details[open] > .reveal {
+  animation: vt-rise 0.2s ease-out both;
 }
 
 @keyframes vt-pulse-dot {
@@ -258,7 +319,7 @@
   background-image: linear-gradient(
     100deg,
     transparent 30%,
-    color-mix(in srgb, var(--vt-accent) 28%, transparent) 50%,
+    color-mix(in srgb, var(--vt-accent) 30%, transparent) 50%,
     transparent 70%
   );
   background-size: 200% 100%;

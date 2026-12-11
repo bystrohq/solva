@@ -1,15 +1,20 @@
-import { ImageUp, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { ImageUp, Loader2, Maximize2, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { PhotoState } from '../lib/model'
 import { useStore } from '../lib/store'
 import PhotoBoxes from './PhotoBoxes'
+import { usePhotoViewer } from './PhotoViewer'
 import RoomItemRail from './RoomItemRail'
-import { Button, IconButton } from './ui'
+import { cx } from './ui'
+
+const TOOL =
+  'grid h-8 min-w-8 place-items-center rounded-full px-2 text-white transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-90 disabled:opacity-40'
 
 /** Foto del cuarto con las cajas editables y el riel de recortes. */
 export default function PhotoStage({ photo }: { photo: PhotoState }) {
   const { state, commands } = useStore()
   const inputRef = useRef<HTMLInputElement>(null)
+  const openViewer = usePhotoViewer()
   const [confirmRescan, setConfirmRescan] = useState(false)
   const { items, activeItemId } = state.snapshot
   const scanning = state.busy.includes('scan')
@@ -35,35 +40,10 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 min-[760px]:min-h-0">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className="display text-[18px] leading-none">Tu cuarto</h2>
-        <span className="num text-[11px] text-muted">
-          {items.length} {items.length === 1 ? 'objeto' : 'objetos'}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="quiet" size="sm" onClick={() => inputRef.current?.click()}>
-            <ImageUp className="size-3.5" /> Cambiar foto
-          </Button>
-          <Button
-            variant={confirmRescan ? 'primary' : 'quiet'}
-            size="sm"
-            onClick={rescan}
-            disabled={scanning}
-            title="Vuelve a buscar objetos en la foto. Reemplaza la lista actual."
-          >
-            <RefreshCw className="size-3.5" />
-            {confirmRescan ? '¿Reemplazar la lista?' : 'Volver a detectar'}
-          </Button>
-          <IconButton label="Quitar foto" onClick={commands.clearPhoto} className="size-7!">
-            <Trash2 className="size-3.5" />
-          </IconButton>
-        </div>
-      </header>
-
-      {/* En dos columnas la foto se ajusta al hueco sin perder la proporción de las cajas. */}
+    <section className="flex min-w-0 flex-col gap-2 min-[640px]:min-h-0 min-[640px]:[container-type:size]">
+      {/* En dos columnas la foto se ajusta al hueco (menos el riel) sin perder la proporción de las cajas. */}
       <div
-        className="flex items-center justify-center min-[760px]:min-h-0 min-[760px]:flex-1 min-[760px]:[container-type:size]"
+        className="flex shrink-0 justify-center"
         style={{ '--ratio': ratio } as CSSProperties}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) event.preventDefault()
@@ -76,7 +56,7 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
         }}
       >
         <div
-          className="relative isolate w-full max-w-[calc(56vh*var(--ratio))] min-[760px]:w-[min(100cqw,calc(100cqh*var(--ratio)))] min-[760px]:max-w-none"
+          className="relative isolate w-full max-w-[calc(56vh*var(--ratio))] min-[640px]:w-[min(100cqw,calc((100cqh-112px)*var(--ratio)))] min-[640px]:max-w-none"
           style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
         >
           <img
@@ -87,17 +67,63 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
                 : 'Tu foto del cuarto'
             }
             draggable={false}
-            className="absolute inset-0 size-full select-none rounded-[12px] shadow-panel"
+            className="absolute inset-0 size-full select-none rounded-xl shadow-panel"
           />
           <PhotoBoxes activeId={activeItemId} />
+
+          <div
+            role="toolbar"
+            aria-label="Foto del cuarto"
+            className="absolute right-2 top-2 z-[125] flex items-center gap-0.5 rounded-full bg-black/45 p-0.5 backdrop-blur-md"
+          >
+            <button
+              type="button"
+              aria-label="Ampliar foto"
+              title="Ampliar foto"
+              onClick={() => openViewer(null)}
+              className={TOOL}
+            >
+              <Maximize2 className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Cambiar foto"
+              title="Cambiar foto"
+              onClick={() => inputRef.current?.click()}
+              className={TOOL}
+            >
+              <ImageUp className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label={confirmRescan ? '¿Reemplazar la lista?' : 'Volver a detectar'}
+              title="Vuelve a buscar objetos en la foto. Reemplaza la lista actual."
+              onClick={rescan}
+              disabled={scanning}
+              className={cx(TOOL, 'gap-1.5 text-[11.5px] font-semibold', confirmRescan && 'bg-accent text-accent-ink hover:bg-accent')}
+            >
+              <RefreshCw className="size-3.5" />
+              {confirmRescan ? '¿Reemplazar la lista?' : null}
+            </button>
+            <button
+              type="button"
+              aria-label="Quitar foto"
+              title="Quitar foto"
+              onClick={commands.clearPhoto}
+              className={TOOL}
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </div>
+
           {photo.source === 'demo' ? (
-            <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-[120] rounded-[6px] bg-ink/80 px-1.5 py-0.5 text-[9.5px] font-semibold text-paper">
+            <span className="pointer-events-none absolute bottom-2 left-2 z-[120] rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
               Ilustración de ejemplo
             </span>
           ) : null}
           {scanning ? (
-            <div className="scanning absolute inset-0 z-[130] grid place-items-center rounded-[12px] bg-ink/25">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-paper">
+            <div className="scanning fade absolute inset-0 z-[130] grid place-items-center rounded-xl bg-black/25">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12px] font-semibold text-paper">
                 <Loader2 className="size-3.5 animate-spin" /> Buscando objetos…
               </span>
             </div>
