@@ -536,6 +536,7 @@ describe('Mercado Libre integration', () => {
         condition: 'used',
         listing_type_id: 'gold_special',
         seller_custom_field: 'itm-sillon',
+        family_name: 'Sillón 3 cuerpos de pana verde',
         pictures: [{ id: 'PIC-9001' }],
       })
 
@@ -577,6 +578,77 @@ describe('Mercado Libre integration', () => {
       expect(sanitizeMlTitle('Título muy largo para probar recorte personalizado', 20)).toBe(
         'Título muy largo par',
       )
+    })
+
+    it('retries POST /items without title when ML enforces family_name (User Products)', async () => {
+      seedConnectedMl(store)
+      const item = store.findItem('itm-sillon')!
+      store.updateItem(item.id, { imageUrl: 'https://files.catbox.moe/test-sillon.jpg' })
+
+      const payloads: Array<Record<string, unknown>> = []
+
+      const fetchFn: FetchLike = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+
+        if (method === 'GET' && url.endsWith('/categories/MLA436380/attributes')) {
+          return jsonResponse([
+            { id: 'BRAND', tags: { required: true } },
+            { id: 'ITEM_CONDITION', tags: { required: true } },
+          ])
+        }
+
+        if (method === 'POST' && url === 'https://api.mercadolibre.com/items') {
+          const payload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+          payloads.push(payload)
+          if (payloads.length === 1) {
+            return jsonResponse(
+              {
+                status: 400,
+                error: 'The fields [title] are invalid for requested call.',
+                message: 'body.invalid_fields',
+                cause: [],
+              },
+              400,
+            )
+          }
+          return jsonResponse({
+            id: 'MLA4306707472',
+            status: 'active',
+            permalink:
+              'https://articulo.mercadolibre.com.ar/MLA-4306707472-silla-eames-_JM',
+          })
+        }
+
+        if (
+          method === 'POST' &&
+          url === 'https://api.mercadolibre.com/items/MLA4306707472/description'
+        ) {
+          return jsonResponse({ plain_text: 'ok' })
+        }
+
+        throw new Error(`Unexpected fetch: ${method} ${url}`)
+      }
+
+      const ml = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn,
+        baseRetryDelayMs: 0,
+      })
+
+      const published = await ml.publishItem('itm-sillon', { price: 320000 })
+      expect(published.status).toBe('published')
+      expect(published.mlItemId).toBe('MLA4306707472')
+
+      expect(payloads).toHaveLength(2)
+      expect(payloads[0]).toHaveProperty('title')
+      expect(payloads[0]).toHaveProperty('family_name')
+      expect(payloads[1]).not.toHaveProperty('title')
+      expect(payloads[1]).toMatchObject({
+        family_name: 'Sillón 3 cuerpos de pana verde',
+        pictures: [{ source: 'https://files.catbox.moe/test-sillon.jpg' }],
+      })
     })
 
     it('links an existing ML item and delists (pause + sold emitting item:sold)', async () => {
