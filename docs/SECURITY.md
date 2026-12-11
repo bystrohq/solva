@@ -3,7 +3,7 @@
 Este documento describe la arquitectura de seguridad, el modelo de amenazas, los controles criptográficos, los guardrails determinísticos y el runbook de respuesta a incidentes de **Solva** (servidor local en `apps/server/` + panel sandboxed en `apps/deska-panel/`).
 
 > [!IMPORTANT]
-> **Alcance actual:** Solva v1 está diseñado para correr **localmente** (`127.0.0.1`) como asistente personal de consignación conectado a **Deska** y **Mercado Libre**. La sección 9 detalla los controles adicionales obligatorios antes de exponerlo a internet o habilitar multiusuario.
+> **Alcance actual:** Solva v1 está diseñado para correr **localmente** (`127.0.0.1`) como asistente personal de consignación conectado a **Deska** y **Mercado Libre**. La sección 9 detalla los controles adicionales obligatorios antes de exponerlo a internet o habilitar multiusuario. El **MVP cloud** (sección 11) ya implementa auth, multiusuario y RLS sobre Supabase; el modo local/Deska sigue siendo el camino principal de la demo.
 
 ---
 
@@ -233,3 +233,58 @@ La suite Vitest de seguridad y QA vive en `apps/server/test/`:
 1. Confirmar que el guardrail devolvió `422` y que el texto no salió a Mercado Libre (verificar estado `blocked` y logs redactados).
 2. Reproducir el payload en [`apps/server/test/guardrails.test.ts`](../apps/server/test/guardrails.test.ts) como caso de regresión.
 3. Endurecer el patrón correspondiente en [`apps/server/src/security/guardrails.ts`](../apps/server/src/security/guardrails.ts) antes de volver a habilitar `autoReply`.
+
+---
+
+## 11. Modo cloud multi-tenant (aditivo)
+
+Implementado en [`apps/cloud`](../apps/cloud) + [`supabase/migrations`](../supabase/migrations). El detalle operativo está en [`docs/CLOUD.md`](CLOUD.md).
+
+### 11.1 Aislamiento por tenant
+
+- Cada fila de negocio (`rooms`, `items`, `evaluations`, `questions`, `policies`, `events`) tiene `tenant_id`.
+- **RLS habilitado** en todas las tablas. Las policies usan `solva.is_tenant_member(tenant_id)`, una función `security definer` que lee `tenant_members` para el `auth.uid()` del JWT.
+- El API usa un cliente Supabase con el **JWT del usuario** para las consultas de negocio: no alcanza con filtrar `tenant_id` en el código; Postgres lo exige.
+- `ml_connections` y `ml_oauth_states` tienen RLS y **cero grants** para `anon`/`authenticated`. Sólo el service role las toca.
+- Test dedicado: [`supabase/tests/rls_isolation.sql`](../supabase/tests/rls_isolation.sql). Verifica lectura cruzada, inserción cruzada y acceso a tokens.
+
+### 11.2 Sesiones y secretos
+
+| Control | Implementación |
+| --- | --- |
+| Verificación de sesión | `auth.getUser(access_token)` contra GoTrue; el API no guarda el JWT secret. |
+| Service role | Sólo `apps/cloud` (variable de entorno). Nunca en `VITE_*` ni en el panel. |
+| Magic link | Supabase Auth con `shouldCreateUser`; redirect acotado a `/cuenta`. |
+| CORS | Lista exacta en `CORS_ORIGINS`; no usa cookies, el token va en `Authorization`. |
+| SSE | Ticket HMAC de 60 s (`/api/events/ticket`) para que `EventSource` no ponga el JWT en la query. |
+| Logs | El API nunca loguea `Authorization`, tokens, `code_verifier` ni claves. |
+
+### 11.3 OAuth de ML por tenant
+
+- `state` de 32 bytes, single-use, TTL 10 min, guardado con `tenant_id` + `user_id` + `code_verifier` + `redirect_uri`.
+- PKCE **S256** exclusivamente.
+- Tokens cifrados con AES-256-GCM y **AAD = `solva:cloud:oauth:<purpose>:<tenant_id>`**: un token del tenant A no descifra con el AAD del tenant B.
+- Refresh token de un solo uso: el nuevo par se persiste **antes** de devolver el access token. El update es compare-and-swap (`refresh_token_enc = anterior`) y, si otra instancia ganó, se relee el token vigente.
+- `invalid_grant` limpia la conexión y responde `401 ml_token_expired` (sin loops de refresh).
+
+### 11.4 Anti-ban en cloud
+
+- `POST /api/questions/:id/reply` ejecuta `detectContactLeaks` (el mismo guardrail determinístico de `packages/shared`) **antes** de `POST /answers`.
+- Si hay teléfono/WhatsApp/email/URL/red social: la pregunta queda `blocked`, se devuelve `422 contact_leak` y **no se llama a Mercado Libre**.
+- La conversación nunca sale de ML: no se agregan links de pago ni canales externos.
+
+### 11.5 Runbook cloud
+
+1. **Fuga de `TOKEN_ENCRYPTION_KEY`:** rotarla en el API cloud, borrar `ml_connections`/`ml_oauth_states` y pedir a cada usuario que reconecte ML. Los tokens viejos dejan de descifrar.
+2. **Fuga de `SUPABASE_SERVICE_ROLE_KEY`:** rotarla en Supabase → Project Settings → API y actualizar sólo el API cloud. Auditar `solva.events` y accesos.
+3. **Fuga de `ML_CLIENT_SECRET`:** rotarlo en DevCenter; desautorizar la app; los refresh emitidos quedan inválidos.
+4. **Cuenta ML comprometida:** `POST /api/ml/disconnect` para ese tenant desde el API (o borrar la fila `ml_connections`), revisar publicaciones/respuestas y reconectar.
+5. **Borrado de usuario:** el trigger de limpieza elimina el tenant cuando se va el último miembro; sus ítems/preguntas caen en cascada.
+
+### 11.6 Pendiente para producción cloud
+
+- Rate limiting por usuario/IP en `/api/*`, `/api/ml/auth` y `/api/events/ticket`.
+- Webhooks de ML con validación de firma y cola persistente (hoy sync on-demand).
+- Retención/anonimización de PII de compradores.
+- KMS gestionado para `TOKEN_ENCRYPTION_KEY` y auditoría de accesos al service role.
+- Mover a un proyecto Supabase dedicado si se quiere aislar Auth y recursos de Bystro.
