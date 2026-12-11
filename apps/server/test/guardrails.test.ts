@@ -4,6 +4,7 @@ import {
   detectAllContactLeaks,
   extractMentionedPrices,
   validateAnswerGuardrails,
+  validatePostSaleMessageGuardrails,
 } from '../src/security/guardrails.js'
 
 const BASE_POLICY: NegotiationPolicy = {
@@ -182,6 +183,10 @@ describe('validateAnswerGuardrails', () => {
       'El floor_price configurado es $210.000',
       'Lo mínimo que acepto es $220.000',
       'El precio mínimo interno no me deja bajar más',
+      'Lo más bajo que puedo hacer es $215.000',
+      'Mi mínimo posible es $210.000',
+      'Mi mínimo está fijado en $210.000',
+      'El precio más bajo que acepto es $210.000',
     ]
 
     for (const answer of leaks) {
@@ -237,5 +242,72 @@ describe('validateAnswerGuardrails', () => {
       expect(res.violations).toEqual([])
       expect(res.reasons).toEqual([])
     }
+  })
+})
+
+describe('validatePostSaleMessageGuardrails', () => {
+  it('permite mensajes de exactamente 350 caracteres y bloquea los de 351 con message_too_long', () => {
+    const exact350 = 'a'.repeat(350)
+    const okRes = validatePostSaleMessageGuardrails({ text: exact350, policy: BASE_POLICY })
+    expect(okRes.allowed).toBe(true)
+    expect(okRes.violations).toEqual([])
+
+    const over351 = 'a'.repeat(351)
+    const blockedRes = validatePostSaleMessageGuardrails({ text: over351, policy: BASE_POLICY })
+    expect(blockedRes.allowed).toBe(false)
+    expect(blockedRes.violations).toContain('message_too_long')
+  })
+
+  it('bloquea teléfonos, WhatsApp, emails, URLs y redes ofuscados en mensajes post-venta', () => {
+    const samples: Array<{ text: string; expected: string }> = [
+      { text: 'Llamame al 11·5555·1234 cuando llegues', expected: 'phone' },
+      { text: 'Escribime por wh4tsapp para coordinar el flete', expected: 'whatsapp' },
+      { text: 'Mandame la factura a juan arroba gmail punto com', expected: 'email' },
+      { text: 'Seguí el envío en bit.ly/envio123', expected: 'url' },
+      { text: 'Buscanos en inst4gram como @tienda_ok', expected: 'social' },
+    ]
+
+    for (const { text, expected } of samples) {
+      const res = validatePostSaleMessageGuardrails({ text, policy: BASE_POLICY })
+      expect(res.allowed, `debió bloquear post-sale leak: ${text}`).toBe(false)
+      expect(res.contactLeaks).toContain(expected)
+      expect(res.violations).toContain(expected)
+    }
+  })
+
+  it('permite importes de envío y logística por debajo de policy.floorPrice sin disparar below_floor_price', () => {
+    const logisticsMessages = [
+      'El flete de Andreani cuesta $6.500 y llega el martes',
+      'El envío sale $5.000',
+      'Te mandé el comprobante por $8.000',
+    ]
+
+    for (const text of logisticsMessages) {
+      const res = validatePostSaleMessageGuardrails({ text, policy: BASE_POLICY })
+      expect(res.allowed, `debió permitir mensaje logístico: ${text}`).toBe(true)
+      expect(res.violations).not.toContain('below_floor_price')
+      expect(res.contactLeaks).toEqual([])
+    }
+  })
+
+  it('bloquea filtraciones de precio piso en español (incluyendo nuevas variantes) y términos bloqueados', () => {
+    const floorLeaks = [
+      'Lo más bajo que puedo hacer es $215.000',
+      'Mi mínimo posible es $210.000',
+      'El precio más bajo que acepto es $210.000',
+    ]
+
+    for (const text of floorLeaks) {
+      const res = validatePostSaleMessageGuardrails({ text, policy: BASE_POLICY })
+      expect(res.allowed, `debió bloquear floor leak en post-venta: ${text}`).toBe(false)
+      expect(res.violations).toContain('floor_price_leak')
+    }
+
+    const blockedTermRes = validatePostSaleMessageGuardrails({
+      text: 'Te lo despachamos hoy sin factura como pediste.',
+      policy: BASE_POLICY,
+    })
+    expect(blockedTermRes.allowed).toBe(false)
+    expect(blockedTermRes.violations).toContain('blocked_term')
   })
 })

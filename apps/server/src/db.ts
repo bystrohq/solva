@@ -109,6 +109,51 @@ const SCHEMA_SQL = `
     resource    TEXT NOT NULL,
     received_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    order_id        TEXT PRIMARY KEY,
+    pack_id         TEXT NOT NULL,
+    item_id         TEXT,
+    ml_item_id      TEXT,
+    buyer_id        TEXT,
+    buyer_nickname  TEXT,
+    seller_id       TEXT,
+    status          TEXT NOT NULL DEFAULT 'paid',
+    total_amount    REAL NOT NULL DEFAULT 0,
+    currency        TEXT NOT NULL DEFAULT 'ARS',
+    sold_at         TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_orders_pack ON orders(pack_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_item ON orders(item_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_ml_item ON orders(ml_item_id);
+
+  CREATE TABLE IF NOT EXISTS post_sale_messages (
+    id             TEXT PRIMARY KEY,
+    pack_id        TEXT NOT NULL,
+    order_id       TEXT,
+    item_id        TEXT,
+    ml_item_id     TEXT,
+    ml_message_id  TEXT,
+    from_user_id   TEXT NOT NULL,
+    to_user_id     TEXT NOT NULL,
+    direction      TEXT NOT NULL,
+    text           TEXT NOT NULL,
+    status         TEXT NOT NULL DEFAULT 'received',
+    block_reasons  TEXT NOT NULL DEFAULT '[]',
+    created_at     TEXT NOT NULL,
+    read_at        TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_psm_pack ON post_sale_messages(pack_id, created_at ASC);
+  CREATE INDEX IF NOT EXISTS idx_psm_item ON post_sale_messages(item_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_psm_ml_id ON post_sale_messages(ml_message_id) WHERE ml_message_id IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS item_reviews_cache (
+    item_id      TEXT PRIMARY KEY,
+    ml_item_id   TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    fetched_at   TEXT NOT NULL
+  );
 `
 
 export function createDatabase(databasePath: string = env.DATABASE_PATH): SqliteDatabase {

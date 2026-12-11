@@ -10,9 +10,10 @@
  * - Hard guard preventing calls to blocked CloudFront search endpoints.
  * - Mandatory anti-ban `detectContactLeaks` check before `POST /answers`.
  */
-import { detectContactLeaks } from '@solva/shared'
+import { POST_SALE_MAX_LENGTH, detectContactLeaks } from '@solva/shared'
 import type { CountrySite } from '@solva/shared'
 import type { FetchLike, MlCategoryDetail, MlCategorySummary } from '../contracts.js'
+import { detectAllContactLeaks } from '../security/guardrails.js'
 import { MlHttpError, isMlHttpError } from './errors.js'
 import type { MlOAuth } from './oauth.js'
 
@@ -105,6 +106,11 @@ export interface MlQuestionResponse {
   text: string
   status?: string
   date_created?: string
+  answer?: {
+    text?: string
+    status?: string
+    date_created?: string
+  } | null
   from?: {
     id?: number | string
     nickname?: string
@@ -123,12 +129,75 @@ export interface MlOrderItem {
 
 export interface MlOrderResponse {
   id: number | string
+  pack_id?: number | string | null
   status?: string
   total_amount?: number
   currency_id?: string
   date_created?: string
   date_closed?: string
+  buyer?: {
+    id?: number | string
+    nickname?: string
+  }
+  seller?: {
+    id?: number | string
+    nickname?: string
+  }
   order_items?: MlOrderItem[]
+}
+
+export interface MlUnreadMessageEntry {
+  resource: string
+  count?: number
+}
+
+export interface MlUnreadMessagesResponse {
+  user_id?: number | string
+  results?: MlUnreadMessageEntry[]
+}
+
+export interface MlPackMessageEntry {
+  id: string
+  from?: { user_id?: number | string }
+  to?: { user_id?: number | string } | Array<{ user_id?: number | string }>
+  text?: string | { plain?: string }
+  message_date?: {
+    received?: string
+    created?: string
+    available?: string
+    read?: string | null
+  }
+  message_resources?: Array<{ id?: string; name?: string }>
+}
+
+export interface MlPackMessagesResponse {
+  paging?: { limit?: number; offset?: number; total?: number }
+  conversation_status?: { path?: string; status?: string }
+  messages?: MlPackMessageEntry[]
+}
+
+export interface MlReviewEntry {
+  id: number | string
+  rate?: number
+  title?: string
+  content?: string
+  date_created?: string
+  likes?: number
+  dislikes?: number
+  status?: string
+}
+
+export interface MlItemReviewsResponse {
+  paging?: { total?: number; limit?: number; offset?: number }
+  rating_average?: number
+  rating_levels?: {
+    one_star?: number
+    two_star?: number
+    three_star?: number
+    four_star?: number
+    five_star?: number
+  }
+  reviews?: MlReviewEntry[]
 }
 
 interface RequestOptions {
@@ -307,8 +376,8 @@ export class MlApiClient {
   }
 
   async postAnswer(mlQuestionId: string, text: string): Promise<void> {
-    // Anti-ban safeguard: never transmit contact info to Mercado Libre buyers.
-    const leaks = detectContactLeaks(text)
+    // Hardened anti-ban safeguard: never transmit contact info (incl. obfuscated leaks) to ML buyers.
+    const leaks = detectAllContactLeaks(text)
     if (leaks.length > 0) {
       throw new MlHttpError(
         422,
@@ -330,6 +399,82 @@ export class MlApiClient {
       headers: { 'content-type': 'application/json' },
       buildBody: () => JSON.stringify({ question_id: questionIdPayload, text }),
     })
+  }
+
+  async getUnreadMessages(): Promise<MlUnreadMessagesResponse> {
+    return this.requestJson<MlUnreadMessagesResponse>({
+      method: 'GET',
+      path: '/messages/unread?role=seller&tag=post_sale',
+    })
+  }
+
+  async getPackMessages(packId: string, sellerId: string): Promise<MlPackMessagesResponse> {
+    return this.requestJson<MlPackMessagesResponse>({
+      method: 'GET',
+      path: `/messages/packs/${encodeURIComponent(packId)}/sellers/${encodeURIComponent(sellerId)}?tag=post_sale&mark_as_read=false`,
+    })
+  }
+
+  async getMessageById(messageId: string): Promise<MlPackMessageEntry> {
+    return this.requestJson<MlPackMessageEntry>({
+      method: 'GET',
+      path: `/messages/${encodeURIComponent(messageId)}?tag=post_sale`,
+    })
+  }
+
+  async sendPostSaleMessage(
+    packId: string,
+    sellerId: string,
+    toUserId: string,
+    text: string,
+  ): Promise<MlPackMessageEntry> {
+    const trimmed = text.trim()
+    if (!trimmed) {
+      throw new MlHttpError(400, 'invalid_body', 'El mensaje post-venta no puede estar vacío.')
+    }
+    if (trimmed.length > POST_SALE_MAX_LENGTH) {
+      throw new MlHttpError(
+        400,
+        'message_too_long',
+        `El mensaje post-venta supera el límite de ${POST_SALE_MAX_LENGTH} caracteres de Mercado Libre.`,
+      )
+    }
+
+    const leaks = detectAllContactLeaks(trimmed)
+    if (leaks.length > 0) {
+      throw new MlHttpError(
+        422,
+        'contact_leak',
+        'El mensaje incluye datos de contacto: Mercado Libre puede sancionar la cuenta.',
+        { details: { reasons: leaks } },
+      )
+    }
+
+    return this.requestJson<MlPackMessageEntry>({
+      method: 'POST',
+      path: `/messages/packs/${encodeURIComponent(packId)}/sellers/${encodeURIComponent(sellerId)}?tag=post_sale`,
+      headers: { 'content-type': 'application/json' },
+      buildBody: () =>
+        JSON.stringify({
+          from: { user_id: sellerId },
+          to: { user_id: toUserId },
+          text: trimmed,
+        }),
+    })
+  }
+
+  async getItemReviews(mlItemId: string): Promise<MlItemReviewsResponse | null> {
+    try {
+      return await this.requestJson<MlItemReviewsResponse>({
+        method: 'GET',
+        path: `/reviews/item/${encodeURIComponent(mlItemId)}`,
+      })
+    } catch (err) {
+      if (isMlHttpError(err) && err.status === 404) {
+        return null
+      }
+      throw err
+    }
   }
 
   async searchOrders(sellerId: string, fromIso: string): Promise<MlOrderResponse[]> {

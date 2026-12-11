@@ -60,13 +60,17 @@ El panel detecta el modo con un `GET /health` de 1,2 s de timeout y lo muestra e
 | `POST` | `/api/items/:id/evaluate` | ✅ | Tasación con comparables web, neto real, canal recomendado y kit FB/WA. |
 | `GET` | `/api/ml/auth` | ✅ | Inicia OAuth 2.0 + PKCE (S256). |
 | `GET` | `/api/ml/callback` | ✅ | Código → tokens cifrados con AES-256-GCM. |
-| `POST` | `/api/ml/webhook` | ✅ | Webhook ML (`questions`, `orders_v2`) con deduplicación (aditivo). |
+| `POST` | `/api/ml/webhook` | ✅ | Webhook ML (`questions`, `orders_v2`, `messages`) con deduplicación (aditivo). |
 | `POST` | `/api/items/:id/publish` | ✅ | Publica en ML (upload foto, atributos requeridos, `POST /items`). |
 | `POST` | `/api/items/:id/delist` | ✅ | Pausa/cierra la publicación (`PUT /items/{ID}`). |
 | `POST` | `/api/items/:id/link-ml` | ✅ | Vincula un ítem ya publicado. |
+| `GET` | `/api/items/:id/reviews` | ✅ | Reseñas de producto desde ML (`GET /reviews/item/{ITEM_ID}`), **solo lectura** (`readOnly: true`, cache SQLite, aditivo). |
 | `PUT` | `/api/policy` | ✅ | Configura política de negociación (`floorPrice`, `targetPrice`, `autoReply`, tono) (aditivo). |
 | `POST` | `/api/questions/:id/negotiate` | ✅ | Genera borrador o auto-responde con agente negociador + guardrails (aditivo). |
 | `POST` | `/api/questions/:id/reply` | ✅ | Responde con filtro anti-ban y guardrails deterministas. |
+| `GET` | `/api/messages` | ✅ | Lista hilos y mensajes post-venta (`?packId=&itemId=`, aditivo). |
+| `GET` | `/api/messages/:packId` | ✅ | Sincroniza y devuelve un hilo post-venta (`mark_as_read=false`, aditivo). |
+| `POST` | `/api/messages/:packId/reply` | ✅ | Envía respuesta post-venta (`tag=post_sale`, máx. 350 caracteres + filtro anti-ban, aditivo). |
 | `POST` | `/api/dev/simulate-question` | ✅ | Simula pregunta entrante (demo/test). |
 
 ✅ implementado · ⬜ pendiente (Orquestador 2)
@@ -163,6 +167,8 @@ data: {"question":{"id":"q-1","itemId":"itm-sillon","text":"¿Hacés envío a C�
 | `question:answered` | `{ question: BuyerQuestion }` (incluye `blocked`) |
 | `item:sold` | `{ itemId, mlItemId?, price, currency, soldAt, totalFees?, netPerUnit? }` |
 | `ml:status` | `{ status: MlConnectionStatus }` |
+| `message:received` | `{ message: PostSaleMessage }` (mensaje post-venta entrante del comprador, aditivo) |
+| `message:sent` | `{ message: PostSaleMessage }` (respuesta post-venta enviada o `blocked`, aditivo) |
 | `ping` | `{ t: number }` |
 
 ### `POST /api/scan-room` ⬜
@@ -235,6 +241,25 @@ Body `{ "mlItemId": "MLA1234567890" }` → `200` `RoomItem` (`published`). Sirve
 
 Si hay match: `422` `{ error.code: "contact_leak", details: { reasons: ["phone"] } }`, la pregunta queda `blocked`
 y **no se llama a ML**. El panel avisa antes de mandar, pero el servidor **siempre** revalida.
+
+### `GET /api/messages` · `GET /api/messages/:packId` · `POST /api/messages/:packId/reply` ✅
+
+Mensajería post-venta de Mercado Libre (`tag=post_sale`, lectura siempre con `mark_as_read=false`).
+
+- `GET /api/messages?packId=…&itemId=…` → `200` `{ threads: PostSaleThread[], messages: PostSaleMessage[] }` (`cache-control: no-store`).
+- `GET /api/messages/:packId` → `200` `PostSaleThread` (sincroniza desde ML si hay conexión activa).
+- `POST /api/messages/:packId/reply` con `{ "text": "Hola, ya despachamos tu pedido.", "toUserId"?: "12345" }` → `200` `PostSaleMessage` (`status: "sent"`) y emite `message:sent`.
+  - **Límite de 350 caracteres** (`POST_SALE_MAX_LENGTH`): si supera 350 caracteres sin otros bloqueos devuelve `400 message_too_long`.
+  - **Filtro anti-ban y guardrails obligatorios antes de llamar a ML**: si incluye datos de contacto (incluso ofuscados) o términos bloqueados, persiste `status: "blocked"`, emite `message:sent`, devuelve `422 contact_leak` / `422 guardrail_blocked` y **nunca llama a ML**.
+  - Si no se conoce el comprador del pack: `409 missing_buyer`.
+
+### `GET /api/items/:id/reviews` ✅
+
+Reseñas de producto de Mercado Libre (`GET /reviews/item/{ITEM_ID}`). **Estrictamente solo lectura** (`readOnly: true`): Mercado Libre no provee un endpoint público para responder reseñas de producto.
+
+- Query opcional: `?refresh=true` fuerza refresco ignorando la caché SQLite.
+- → `200` `ItemReviewsResponse` (`itemId`, `mlItemId`, `ratingAverage`, `total`, `ratingLevels`, `reviews[]`, `readOnly: true`, `fetchedAt`, `source`).
+- Errores: `404 not_found` si no existe el ítem, `409 not_published` si el ítem todavía no tiene `mlItemId`. Si ML devuelve `404`, responde `200` con `reviews: []`.
 
 ### `POST /api/dev/simulate-question` ✅
 

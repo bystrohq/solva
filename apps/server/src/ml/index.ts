@@ -2,7 +2,7 @@
  * Mercado Libre integration facade (`createMlService`).
  * Composes OAuth 2.0 + PKCE, typed API client, official category tree resolver,
  * live `listing_prices` + `shipping_preferences` pricing service, hardened publisher,
- * webhook processor, and 8s backup poller.
+ * post-sale messaging, read-only product reviews, webhook processor, and backup poller.
  */
 import type { FetchLike, MlFeeQuoteInput, MlIntegrationService } from '../contracts.js'
 import { env } from '../env.js'
@@ -14,6 +14,7 @@ import { MlCategoryResolver, resolveUsedCategoryId } from './categories.js'
 import type { MlCategoryResolverDeps } from './categories.js'
 import { MlApiClient } from './client.js'
 import { MlHttpError, isMlHttpError } from './errors.js'
+import { MlPostSaleService, normalizeMlMessage, parsePackResource } from './messages.js'
 import { MlOAuth } from './oauth.js'
 import { MlPoller } from './poller.js'
 import { MlPricingService } from './pricing.js'
@@ -27,6 +28,7 @@ import {
   sanitizeMlTitle,
 } from './publisher.js'
 import type { ResolveLocalImage } from './publisher.js'
+import { MlReviewsService } from './reviews.js'
 import { MlWebhookHandler, extractResourceId, ingestMlOrder, ingestMlQuestion } from './webhook.js'
 import type { OnNewQuestionHook } from './webhook.js'
 
@@ -41,7 +43,8 @@ export interface MlServiceDeps {
     | 'ML_POLL_INTERVAL_MS'
     | 'ML_ORDERS_POLL_INTERVAL_MS'
     | 'TOKEN_ENCRYPTION_KEY'
-  >
+  > &
+    Partial<Pick<Env, 'ML_MESSAGES_POLL_INTERVAL_MS' | 'ML_REVIEWS_CACHE_TTL_MS'>>
   fetchFn?: FetchLike
   timeoutMs?: number
   maxRetries?: number
@@ -57,6 +60,8 @@ export interface MlServiceBundle extends MlIntegrationService {
   readonly categoryResolver: MlCategoryResolver
   readonly pricing: MlPricingService
   readonly poller: MlPoller
+  readonly postSale: MlPostSaleService
+  readonly reviews: MlReviewsService
   readonly MlHttpError: typeof MlHttpError
 }
 
@@ -104,10 +109,27 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     getRealFeeQuote: (input) => pricing.getRealFeeQuote(input),
   })
 
+  const postSale = new MlPostSaleService({
+    store: deps.store,
+    oauth,
+    client,
+  })
+
+  const reviews = new MlReviewsService({
+    store: deps.store,
+    oauth,
+    client,
+    ...(config.ML_REVIEWS_CACHE_TTL_MS !== undefined
+      ? { cacheTtlMs: config.ML_REVIEWS_CACHE_TTL_MS }
+      : {}),
+    ...(deps.now ? { now: deps.now } : {}),
+  })
+
   const webhook = new MlWebhookHandler({
     store: deps.store,
     client,
     defaultSiteId: config.ML_SITE_ID,
+    postSale,
     ...(deps.onNewQuestion ? { onNewQuestion: deps.onNewQuestion } : {}),
   })
 
@@ -116,6 +138,7 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     oauth,
     client,
     config,
+    postSale,
     ...(deps.onNewQuestion ? { onNewQuestion: deps.onNewQuestion } : {}),
     ...(deps.now ? { now: deps.now } : {}),
   })
@@ -126,8 +149,11 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     categoryResolver,
     pricing,
     poller,
+    postSale,
+    reviews,
     MlHttpError,
 
+    isConnected: () => oauth.isConnected(),
     buildAuthorizationUrl: () => oauth.buildAuthorizationUrl(),
     handleOAuthCallback: (code, state) => oauth.handleOAuthCallback(code, state),
     publishItem: (itemId, input) => publisher.publishItem(itemId, input),
@@ -136,6 +162,11 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     answerMlQuestion: (mlQuestionId, text) => client.postAnswer(mlQuestionId, text),
     handleWebhook: (payload) => webhook.handleWebhook(payload),
     pollQuestionsOnce: () => poller.pollQuestionsOnce(),
+    pollOrdersOnce: () => poller.pollOrdersOnce(),
+    pollMessagesOnce: () => poller.pollMessagesOnce(),
+    fetchPackMessages: (packId) => postSale.fetchPackMessages(packId),
+    sendPackMessage: (packId, text, options) => postSale.sendPackMessage(packId, text, options),
+    getItemReviews: (itemId, options) => reviews.getItemReviews(itemId, options),
     startPolling: () => poller.start(),
     stopPolling: () => poller.stop(),
     getRealFeeQuote: (input: MlFeeQuoteInput) => pricing.getRealFeeQuote(input),
@@ -150,8 +181,10 @@ export {
   MlHttpError,
   MlOAuth,
   MlPoller,
+  MlPostSaleService,
   MlPricingService,
   MlPublisher,
+  MlReviewsService,
   MlWebhookHandler,
   buildItemAttributes,
   extractResourceId,
@@ -159,7 +192,9 @@ export {
   ingestMlQuestion,
   isMlHttpError,
   isPublicHttpUrl,
+  normalizeMlMessage,
   optimizeImageForMl,
+  parsePackResource,
   resolveUsedCategoryId,
   sanitizeMlTitle,
 }
@@ -170,17 +205,29 @@ export type {
   MlCategoryAttributeValue,
   MlFreeShippingConfig,
   MlItemResponse,
+  MlItemReviewsResponse,
   MlListingPrice,
   MlOrderItem,
   MlOrderResponse,
+  MlPackMessageEntry,
+  MlPackMessagesResponse,
   MlQuestionResponse,
+  MlReviewEntry,
   MlSaleFeeDetails,
   MlShippingPreferences,
+  MlUnreadMessageEntry,
+  MlUnreadMessagesResponse,
   MlUploadedPicture,
 } from './client.js'
 export type { MlCategoryResolverDeps, MlItemAttributePayload, MlPricingServiceDeps }
 export type { MlHttpErrorOptions, MlHttpStatus } from './errors.js'
+export type {
+  MlPostSaleServiceDeps,
+  NormalizeMlMessageContext,
+  ParsedPackResource,
+} from './messages.js'
 export type { MlOAuthConfig, MlOAuthDeps } from './oauth.js'
 export type { MlPollerConfig, MlPollerDeps } from './poller.js'
 export type { MlPublisherDeps, ResolveLocalImage } from './publisher.js'
+export type { MlReviewsServiceDeps } from './reviews.js'
 export type { MlWebhookDeps, OnNewQuestionHook } from './webhook.js'

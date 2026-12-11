@@ -361,3 +361,109 @@ export const HealthResponseSchema = z.object({
   now: IsoDateTimeSchema,
 })
 export type HealthResponse = z.infer<typeof HealthResponseSchema>
+
+// ---------------------------------------------------------------------------
+// Órdenes, mensajería post-venta y reseñas solo lectura (aditivo v1)
+// ---------------------------------------------------------------------------
+
+/** Límite oficial de Mercado Libre para mensajes post-venta (caracteres). */
+export const POST_SALE_MAX_LENGTH = 350 as const
+
+export const OrderStatusSchema = z.enum([
+  'paid',
+  'confirmed',
+  'payment_required',
+  'payment_in_process',
+  'partially_paid',
+  'cancelled',
+  'other',
+])
+export type OrderStatus = z.infer<typeof OrderStatusSchema>
+
+export const OrderRecordSchema = z.object({
+  orderId: IdSchema,
+  packId: IdSchema,
+  itemId: IdSchema.optional(),
+  mlItemId: MlItemIdSchema.optional(),
+  buyerId: z.string().max(64).optional(),
+  buyerNickname: z.string().max(80).optional(),
+  sellerId: z.string().max(64).optional(),
+  status: OrderStatusSchema.default('paid'),
+  totalAmount: z.number().nonnegative().default(0),
+  currency: CurrencySchema,
+  soldAt: IsoDateTimeSchema,
+  updatedAt: IsoDateTimeSchema,
+})
+export type OrderRecord = z.infer<typeof OrderRecordSchema>
+
+export const PostSaleMessageDirectionSchema = z.enum(['inbound', 'outbound'])
+export type PostSaleMessageDirection = z.infer<typeof PostSaleMessageDirectionSchema>
+
+export const PostSaleMessageStatusSchema = z.enum(['received', 'sent', 'blocked'])
+export type PostSaleMessageStatus = z.infer<typeof PostSaleMessageStatusSchema>
+
+export const PostSaleMessageSchema = z.object({
+  id: IdSchema,
+  packId: IdSchema,
+  orderId: IdSchema.optional(),
+  itemId: IdSchema.optional(),
+  mlItemId: MlItemIdSchema.optional(),
+  mlMessageId: z.string().max(128).optional(),
+  fromUserId: z.string().max(64),
+  toUserId: z.string().max(64),
+  direction: PostSaleMessageDirectionSchema,
+  text: z.string().min(1).max(2000),
+  status: PostSaleMessageStatusSchema.default('received'),
+  blockReasons: z.array(BlockReasonSchema).max(6).default([]),
+  createdAt: IsoDateTimeSchema,
+  readAt: IsoDateTimeSchema.optional(),
+})
+export type PostSaleMessage = z.infer<typeof PostSaleMessageSchema>
+
+export const PostSaleThreadSchema = z.object({
+  packId: IdSchema,
+  orderId: IdSchema.optional(),
+  itemId: IdSchema.optional(),
+  mlItemId: MlItemIdSchema.optional(),
+  buyerId: z.string().max(64).optional(),
+  buyerNickname: z.string().max(80).optional(),
+  sellerId: z.string().max(64).optional(),
+  unreadCount: z.number().int().nonnegative().default(0),
+  lastMessageAt: IsoDateTimeSchema.optional(),
+  messages: z.array(PostSaleMessageSchema).max(200),
+})
+export type PostSaleThread = z.infer<typeof PostSaleThreadSchema>
+
+export const ProductRatingLevelsSchema = z.object({
+  oneStar: z.number().int().nonnegative().default(0),
+  twoStar: z.number().int().nonnegative().default(0),
+  threeStar: z.number().int().nonnegative().default(0),
+  fourStar: z.number().int().nonnegative().default(0),
+  fiveStar: z.number().int().nonnegative().default(0),
+})
+export type ProductRatingLevels = z.infer<typeof ProductRatingLevelsSchema>
+
+export const ProductReviewItemSchema = z.object({
+  id: z.string().max(64),
+  rate: z.number().min(0).max(5),
+  title: z.string().max(240).optional(),
+  content: z.string().max(4000).default(''),
+  dateCreated: IsoDateTimeSchema,
+  likes: z.number().int().nonnegative().default(0),
+  dislikes: z.number().int().nonnegative().default(0),
+  status: z.string().max(40).optional(),
+})
+export type ProductReviewItem = z.infer<typeof ProductReviewItemSchema>
+
+export const ItemReviewsResponseSchema = z.object({
+  itemId: IdSchema,
+  mlItemId: MlItemIdSchema,
+  ratingAverage: z.number().min(0).max(5).default(0),
+  total: z.number().int().nonnegative().default(0),
+  ratingLevels: ProductRatingLevelsSchema,
+  reviews: z.array(ProductReviewItemSchema).max(100),
+  readOnly: z.literal(true),
+  fetchedAt: IsoDateTimeSchema,
+  source: z.enum(['ml', 'cache', 'disconnected']).optional(),
+})
+export type ItemReviewsResponse = z.infer<typeof ItemReviewsResponseSchema>
