@@ -50,6 +50,11 @@ El panel detecta el modo con un `GET /health` de 1,2 s de timeout y lo muestra e
 
 ## 4. Endpoints
 
+> **Cloud (aditivo):** `apps/cloud` expone `/health`, `/api/state`, `/api/items`,
+> `/api/questions`, `/api/ml/auth`, `/api/ml/callback` y `/api/events` con
+> Supabase Auth + RLS por tenant. Reusa los mismos tipos de este contrato y no
+> cambia ningún endpoint local. Ver [`docs/CLOUD.md`](CLOUD.md).
+
 | Método | Ruta | Estado | Descripción |
 | --- | --- | --- | --- |
 | `GET` | `/health` | ✅ | Salud + versión de contrato + estado ML. |

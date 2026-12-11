@@ -1,5 +1,6 @@
-import { Info, Plug } from 'lucide-react'
+import { Cloud, Info, Plug } from 'lucide-react'
 import type { MlTokenHealth } from '@solva/shared'
+import { isCloudConfigured } from '../lib/cloud'
 import { SITE_OPTIONS } from '../lib/constants'
 import type { AppState, PanelCommands } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
@@ -102,6 +103,29 @@ export function SettingsConnection({
               ? 'El país lo define el servidor. Los tokens nunca llegan al panel.'
               : 'Cambiar de país reinicia el ejemplo.'}
           </p>
+        </SettingsPanel>
+      </SettingsBlock>
+
+      <SettingsBlock title="Cuenta cloud">
+        <SettingsPanel className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper-2 text-ink">
+            <Cloud className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-semibold">Supabase + tu Mercado Libre</div>
+            <div className="text-[13px] leading-snug text-muted">
+              {isCloudConfigured()
+                ? 'Entrá con un link mágico y mirá tus publicaciones desde cualquier dispositivo.'
+                : 'Falta configurar VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY y VITE_CLOUD_API_BASE.'}
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant={isCloudConfigured() ? 'primary' : 'secondary'}
+            onClick={() => window.location.assign('/cuenta')}
+          >
+            Abrir
+          </Button>
         </SettingsPanel>
       </SettingsBlock>
     </>

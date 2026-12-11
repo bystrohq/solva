@@ -1,0 +1,263 @@
+# Solva cloud multi-tenant
+
+Este documento cubre el **MVP cloud**: Supabase Auth + Postgres con RLS + OAuth de
+Mercado Libre por usuario. El modo local/Deska (`apps/server` + SQLite) sigue
+igual y no depende de nada de esto.
+
+- Web App: <https://app-solva.vercel.app> → `/cuenta`
+- API cloud: `apps/cloud` (Hono + Supabase)
+- Migraciones: `supabase/migrations/`
+- Proyecto Supabase: **Bystro** (`zculmnextunpdepjezfl`, `sa-east-1`), schema
+  dedicado **`solva`**.
+
+> [!IMPORTANT]
+> El plan free de Supabase no permitía crear un proyecto nuevo (`solva`): la org
+> Bystro está en el límite de 2 proyectos activos. La decisión del MVP fue usar
+> el proyecto Bystro existente con un **schema `solva` aislado** (sin borrar
+> ningún proyecto ni dato). Las tablas de Bystro viven en `app`; Solva nunca las
+> toca. Si más adelante se pasa a un proyecto dedicado, las migraciones se
+> aplican igual y sólo cambian `SUPABASE_URL` y las claves.
+
+## 1. Arquitectura
+
+```
+  Navegador (app-solva.vercel.app/cuenta)
+    │  Supabase Auth (magic link) → JWT
+    │  Authorization: Bearer <JWT>
+    ▼
+  API cloud (apps/cloud, Hono)
+    │  auth.getUser(JWT)          ← valida la sesión contra GoTrue
+    │  cliente Supabase con JWT   ← RLS por tenant
+    │  service role (sólo server) ← tokens ML, OAuth states, eventos
+    ▼
+  Postgres (schema solva)
+    profiles · tenants · tenant_members · rooms · items · evaluations
+    questions · policies · ml_connections · ml_oauth_states · events
+```
+
+Reglas:
+
+- **Un tenant por persona** en el MVP (`tenant_members.role = owner`), pero el
+  modelo ya acepta varios miembros.
+- **RLS en todas las tablas de negocio.** El API no confía en el filtro
+  `tenant_id`: usa el cliente con JWT del usuario para que Postgres lo aplique.
+- **`ml_connections` y `ml_oauth_states` no tienen grants** para `anon` ni
+  `authenticated`. Sólo el service role las toca.
+- **Tokens ML cifrados** con AES-256-GCM y AAD que incluye tenant + propósito
+  (`access` / `refresh`).
+- **Refresh token rotado y persistido antes de responder.** El update es
+  compare-and-swap por el ciphertext anterior para tolerar dos instancias.
+
+## 2. Migraciones
+
+Orden (todas en `supabase/migrations/`):
+
+| Archivo | Qué hace |
+| --- | --- |
+| `20261211000000_solva_exposure.sql` | Agrega `solva` a `pgrst.db_schemas` y recarga PostgREST. |
+| `20261211000100_solva_schema.sql` | Tablas, constraints, índices y triggers `updated_at`. |
+| `20261211000200_solva_rls.sql` | Helpers `current_tenant_ids` / `is_tenant_member`, policies y grants. |
+| `20261211000300_solva_auth_trigger.sql` | Al crear un usuario de Auth: profile + tenant + membership + cuarto. |
+| `20261211000400_solva_ensure_tenant.sql` | Bootstrap idempotente para usuarios existentes (RPC `ensure_tenant`). |
+| `20261211000500_solva_tenant_cleanup.sql` | Borra el tenant cuando se va el último miembro. |
+
+Estas migraciones se aplicaron al proyecto compartido con el **MCP de Supabase**
+(`apply_migration`), que registra la versión con la hora de aplicación
+(`2026121116…`). Por eso **no corras `supabase db push` contra este proyecto**:
+el historial remoto no coincide con los timestamps de los archivos y el CLI
+puede pedir reparar historial. Para cambios futuros, aplicá el SQL por MCP o en
+el SQL Editor.
+
+En un proyecto **dedicado nuevo** (historias limpias) sí funciona el flujo CLI:
+
+```bash
+supabase link --project-ref <nuevo-ref>
+supabase db push
+supabase gen types typescript --project-id <nuevo-ref> --schema solva \
+  > apps/cloud/src/supabase-types.gen.ts
+```
+
+Alternativa sin CLI: pegar cada archivo en el SQL Editor del dashboard, en orden
+(los archivos son idempotentes). El schema `solva` tiene que estar en
+**Settings → API → Exposed schemas** (la migración de exposure lo hace por SQL;
+si el dashboard lo pisa, agregalo a mano).
+
+### Verificar RLS
+
+```bash
+psql "$DATABASE_URL" -f supabase/tests/rls_isolation.sql
+```
+
+El script crea dos usuarios/tenants de prueba dentro de una transacción, cambia
+al rol `authenticated` con los claims de cada uno y verifica que:
+
+1. cada usuario ve sólo su tenant;
+2. no puede insertar en el tenant del otro;
+3. `ml_connections` es inaccesible para `authenticated`.
+
+Termina con `ROLLBACK`: no deja datos. En el proyecto actual se corrió y devolvió
+`RLS isolation OK`.
+
+## 3. Variables de entorno
+
+### API cloud (`apps/cloud`, Vercel/Railway/Render)
+
+| Variable | Obligatoria | Qué es |
+| --- | --- | --- |
+| `SUPABASE_URL` | sí | `https://zculmnextunpdepjezfl.supabase.co` |
+| `SUPABASE_ANON_KEY` | sí | publishable/anon key (pública) |
+| `SUPABASE_SERVICE_ROLE_KEY` | sí | **secreto**, sólo server |
+| `ML_CLIENT_ID` | sí | `8136415021963615` (app Solva) |
+| `ML_CLIENT_SECRET` | sí | **secreto** |
+| `ML_REDIRECT_URI` | sí | exactamente el redirect de DevCenter |
+| `TOKEN_ENCRYPTION_KEY` | sí | 32 bytes base64/hex |
+| `APP_BASE_URL` | sí | `https://app-solva.vercel.app` |
+| `CORS_ORIGINS` | sí | `https://app-solva.vercel.app` (+ localhost en dev) |
+| `PORT` / `HOST` | no | `3457` / `127.0.0.1` local, `0.0.0.0` en contenedor |
+
+### Web App (`apps/web`, Vercel)
+
+| Variable | Qué es |
+| --- | --- |
+| `VITE_SUPABASE_URL` | igual que la del API |
+| `VITE_SUPABASE_ANON_KEY` | publishable/anon key (pública) |
+| `VITE_CLOUD_API_BASE` | URL pública del API cloud, sin `/` final |
+
+Nunca pongas `SUPABASE_SERVICE_ROLE_KEY`, `ML_CLIENT_SECRET` ni
+`TOKEN_ENCRYPTION_KEY` en Vercel con prefijo `VITE_`: todo lo `VITE_*` se
+empaqueta en el navegador.
+
+## 4. Supabase Auth (magic link)
+
+1. **Authentication → URL Configuration**:
+   - Site URL: `https://app-solva.vercel.app`
+   - Redirect URLs:
+     - `https://app-solva.vercel.app/cuenta`
+     - `http://localhost:5180/cuenta`
+2. **Authentication → Providers → Email**: habilitado. El magic link usa
+   `signInWithOtp` con `shouldCreateUser: true`.
+3. El trigger `solva.handle_new_user` crea el tenant y el cuarto en el primer
+   login. Si un usuario ya existía, el API llama `ensure_tenant()`.
+
+## 5. Mercado Libre por usuario
+
+1. En [DevCenter](https://developers.mercadolibre.com.ar/devcenter), app **Solva**
+   (Client ID `8136415021963615`):
+   - Agregar el redirect **exacto**:
+     `https://api-solva.vercel.app/api/ml/callback`
+   - Para desarrollo local se puede usar un túnel HTTPS y registrar esa URL, o
+     probar el callback con `format=json` y un mock.
+2. `GET /api/ml/auth?format=json` (con JWT) genera `state` + `code_verifier`
+   (PKCE S256) y devuelve la URL de autorización. Sin `format=json` redirige 302.
+3. `GET /api/ml/callback` (sin JWT, lo llama ML) valida `state` (single-use, TTL
+   10 min), canjea el código con el `code_verifier` guardado, pide `/users/me`,
+   cifra los tokens con AAD del tenant y redirige a
+   `APP_BASE_URL/cuenta?ml=connected`.
+4. `POST /api/ml/sync` trae las publicaciones (`/users/{id}/items/search` +
+   `/items?ids=…`) y las preguntas sin responder (`/questions/search`) del
+   usuario. El MVP no corre un worker 24/7: sincroniza on-demand.
+5. `POST /api/ml/disconnect` borra los tokens cifrados del tenant.
+
+Cada persona conecta **su** cuenta: `ml_connections.tenant_id` es único y el
+callback usa el `tenant_id` guardado en el `state`, no un header del navegador.
+
+## 6. Endpoints del API cloud
+
+| Método | Ruta | Auth | Descripción |
+| --- | --- | --- | --- |
+| `GET` | `/health` | opcional | Salud + `ml.connected` del tenant si hay JWT. |
+| `GET` | `/api/me` | sí | Usuario, tenant y estado ML. |
+| `GET` | `/api/state` | sí | `PanelSnapshot` del tenant. |
+| `GET` | `/api/items` | sí | `{ items, rooms }`. |
+| `POST` | `/api/items` | sí | Crea un ítem. |
+| `PATCH` | `/api/items/:id` | sí | Edita un ítem. |
+| `POST` | `/api/items/:id/evaluate` | sí | Tasación base con fees reales del contrato. |
+| `POST` | `/api/items/:id/publish` | sí | Publica en ML (requiere foto pública https). |
+| `GET` | `/api/questions` | sí | Preguntas del tenant. |
+| `POST` | `/api/questions/:id/reply` | sí | Anti-ban + `POST /answers` en ML. |
+| `GET` | `/api/policy` | sí | Política global o por ítem. |
+| `PUT` | `/api/policy` | sí | Guarda política de negociación. |
+| `GET` | `/api/ml/auth` | sí | `302` a ML o `{ url }` con `format=json`. |
+| `GET` | `/api/ml/callback` | no | Callback OAuth (state + code). |
+| `POST` | `/api/ml/sync` | sí | Sincroniza publicaciones y preguntas. |
+| `POST` | `/api/ml/disconnect` | sí | Borra tokens del tenant. |
+| `POST` | `/api/events/ticket` | sí | Ticket HMAC de 60 s para SSE. |
+| `GET` | `/api/events?ticket=…` | ticket | SSE con `hello`, `ml:status`, eventos y `ping`. |
+
+Errores: `{ error: { code, message, details? } }`, igual que el contrato v1.
+
+## 7. Deploy
+
+### API cloud
+
+```bash
+pnpm --filter @solva/cloud build
+node apps/cloud/dist/index.js      # local, con apps/cloud/.env
+```
+
+Docker (desde la raíz del monorepo):
+
+```bash
+docker build -f apps/cloud/Dockerfile -t solva-cloud .
+docker run --rm -p 3457:3457 --env-file apps/cloud/.env solva-cloud
+```
+
+En Railway/Render: nuevo servicio con Dockerfile `apps/cloud/Dockerfile`, health
+check `/health`, y las variables de la sección 3. La URL pública debe coincidir
+con `ML_REDIRECT_URI` y con `VITE_CLOUD_API_BASE`.
+
+### Web App
+
+En Vercel (proyecto `app-solva`, Root Directory `apps/web`): cargar las tres
+`VITE_*` y redeploy.
+
+```bash
+pnpm --filter @solva/web build
+```
+
+## 8. Pruebas
+
+```bash
+pnpm --filter @solva/cloud test        # crypto, OAuth/PKCE, refresh rotation, health
+pnpm typecheck
+pnpm test                              # todos los workspaces
+pnpm --filter @solva/web build         # incluye check-build de la PWA
+```
+
+Los tests de OAuth usan un store y un `fetch` falsos: no tocan Mercado Libre.
+El test de RLS es SQL (`supabase/tests/rls_isolation.sql`) y se corre contra la
+base real.
+
+## 9. Demo (2 minutos)
+
+1. Abrir `https://app-solva.vercel.app/cuenta`.
+2. Escribir el email → abrir el magic link en el mismo navegador.
+3. Tocar **Conectar Mercado Libre** → autorizar en ML → volver a `/cuenta`.
+4. La página sincroniza sola: se ven publicaciones, precios, estado y preguntas.
+5. Responder una pregunta: si el texto tiene teléfono/email/link, el API lo
+   bloquea con `contact_leak` y no llama a ML.
+6. Cerrar sesión y entrar con otro email: ese usuario ve **otro** tenant, sin
+   datos del primero.
+
+## 10. Límites conocidos del MVP
+
+- Sync on-demand (no hay worker/webhook 24/7 en cloud). Para producción: cola +
+  webhook con validación de origen.
+- Publicar desde cloud exige una foto pública `https`; el flujo de escaneo y
+  recortes sigue en el modo local/Deska.
+- Sin rate limiting por usuario todavía; ML ya impone sus límites y el cliente
+  mapea `429`.
+- El proyecto Supabase es compartido con Bystro (schema `solva`). Aislamiento de
+  datos por schema + RLS; para aislar también Auth/recursos, migrar a un
+  proyecto dedicado.
+
+## 11. Troubleshooting
+
+| Síntoma | Causa probable |
+| --- | --- |
+| `PGRST106: The schema must be one of the following` | Falta `solva` en Exposed schemas; correr la migración de exposure o agregarlo en el dashboard. |
+| `permission denied for table ml_connections` con service role | `SUPABASE_SERVICE_ROLE_KEY` es en realidad la anon key. |
+| `invalid_state` al volver de ML | El redirect no coincide exacto o pasaron más de 10 min. |
+| `ml_token_expired` al sincronizar | Refresh revocado/vencido; Reconectar. |
+| Magic link vuelve a `/` | Falta `/cuenta` en Redirect URLs de Supabase Auth. |
+| `relation "solva..." does not exist` | No se aplicaron las migraciones. |

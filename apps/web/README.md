@@ -27,6 +27,27 @@ pnpm --filter @solva/web build      # incluye scripts/check-build.mjs
 pnpm --filter @solva/web icons      # regenera los PNG desde ../../deska-panel/icon.svg
 ```
 
+## Cuenta cloud (`/cuenta`)
+
+La Web App incluye una cuenta real con Supabase Auth (magic link) y el API cloud
+de `apps/cloud`. Se abre en `/cuenta` y no comparte estado con el modo demo/local.
+
+Variables de build (Vercel):
+
+| Variable | Qué es |
+| --- | --- |
+| `VITE_SUPABASE_URL` | URL del proyecto Supabase |
+| `VITE_SUPABASE_ANON_KEY` | publishable/anon key (pública) |
+| `VITE_CLOUD_API_BASE` | URL pública del API cloud, sin `/` final |
+
+Sin esas variables, `/cuenta` muestra el setup y la app sigue en demo/local. Nunca
+poner `SUPABASE_SERVICE_ROLE_KEY`, `ML_CLIENT_SECRET` ni `TOKEN_ENCRYPTION_KEY` en
+variables `VITE_*`. Setup completo en [`docs/CLOUD.md`](../../docs/CLOUD.md).
+
+`callback.html` sigue siendo el puente del OAuth local (`localhost:3456`). El
+callback cloud es `https://api-solva.vercel.app/api/ml/callback` (lo sirve
+`apps/cloud`, no este archivo).
+
 ## PWA y deploy
 
 - `public/manifest.webmanifest`: `display: standalone`, `start_url`/`scope` en `/`.

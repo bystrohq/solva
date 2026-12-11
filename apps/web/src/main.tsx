@@ -3,15 +3,24 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { StoreProvider } from './lib/store'
+import AccountPage from './views/AccountPage'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('falta #root en index.html')
 
+const isAccountRoute =
+  window.location.pathname.replace(/\/+$/, '') === '/cuenta' ||
+  new URLSearchParams(window.location.search).get('cuenta') === '1'
+
 createRoot(root).render(
   <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
+    {isAccountRoute ? (
+      <AccountPage />
+    ) : (
+      <StoreProvider>
+        <App />
+      </StoreProvider>
+    )}
   </StrictMode>,
 )
 
