@@ -297,7 +297,7 @@ export function filterPriceOutliers(comps: PriceComp[]): PriceComp[] {
 
   let filtered = valid
 
-  if (filtered.length >= 4) {
+  if (filtered.length >= 3) {
     const sorted = filtered.map((c) => c.price).sort((a, b) => a - b)
     const median = computeMedian(sorted)
     if (median > 0) {
@@ -522,6 +522,8 @@ export function isRelevantComparable(comp: PriceComp, query: SearchCompsQuery): 
   if (leadsWithAccessory(comp.title, query.name)) return false
 
   const haystack = normalizeForMatch(`${comp.title} ${url}`)
+  // "X50 Bolsos Materos Por Mayor" no es un comparable de un bolso: es un lote.
+  if (/\b(?:por mayor|mayorista|x\d{2,}|pack\s*x\s*\d+|lote de \d+)\b/i.test(haystack)) return false
   const modelTokens = significantTokens({ name: '', brand: '', model: query.model ?? '', site: query.site })
   if (modelTokens.length > 0) return modelTokens.some((token) => hasWordPrefix(haystack, token))
 
@@ -646,6 +648,13 @@ interface SerpApiResponse {
   }>
 }
 
+/** Piso de cordura: ningún producto real de estos marketplaces cuesta menos. */
+const MIN_PRICE_BY_CURRENCY: Record<Currency, number> = {
+  ARS: 500,
+  MXN: 20,
+  CLP: 500,
+}
+
 function toComp(
   title: string,
   price: number,
@@ -654,6 +663,7 @@ function toComp(
   retrievedAt: string,
   used: boolean,
 ): PriceComp | null {
+  if (price < MIN_PRICE_BY_CURRENCY[currency]) return null
   const parsed = PriceCompSchema.safeParse({
     title: (title.trim() || 'Comparable Mercado Libre').slice(0, 200),
     price,
