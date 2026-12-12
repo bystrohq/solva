@@ -326,6 +326,18 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       ])
     })
 
+    it('ignores installment amounts, which are not the listing price', () => {
+      // Real MLA listado snippet: the "$245.300" there is 6 cuotas, not the price.
+      expect(
+        extractPricesFromText(
+          'Acer Nitro 5 Gtx 1050. 6 cuotas de $245.300 sin interés. Precio $ 1.200.000',
+          'ARS',
+        ),
+      ).toEqual([1200000])
+      expect(extractPricesFromText('12x $ 89.000', 'ARS')).toEqual([])
+      expect(extractPricesFromText('18 cuotas de $ 12.500,00', 'ARS')).toEqual([])
+    })
+
     it('filters statistical and extreme ratio outliers from comparables', () => {
       const comps = [
         makeComp(0, 'Zero'),
@@ -383,7 +395,9 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       expect(capturedBody).toContain('site:mercadolibre.com.ar')
       expect(capturedBody).not.toContain('api.mercadolibre.com')
       expect(tavilyComps).toHaveLength(3)
-      expect(tavilyComps.map((c) => c.price)).toEqual([250000, 280000, 265000])
+      expect(tavilyComps.map((c) => c.price).sort((a, b) => a - b)).toEqual([250000, 265000, 280000])
+      // Same-brand comps pad the sample first.
+      expect(tavilyComps[0]?.price).toBe(280000)
 
       let serpUrl = ''
       const serpComps = await searchUsedComparables(
@@ -477,9 +491,18 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
             return new Response(
               JSON.stringify({
                 results: [
-                  { title: 'Cafetera usada $ 180.000', url: 'https://ml.com/1' },
-                  { title: 'Cafetera usada $ 190.000', url: 'https://ml.com/2' },
-                  { title: 'Cafetera usada $ 200.000', url: 'https://ml.com/3' },
+                  {
+                    title: 'Cafetera Nespresso Essenza usada $ 180.000',
+                    url: 'https://www.mercadolibre.com.ar/cafetera-nespresso-essenza-usada/up/MLAU901',
+                  },
+                  {
+                    title: 'Cafetera Nespresso Essenza usada $ 190.000',
+                    url: 'https://www.mercadolibre.com.ar/cafetera-nespresso-essenza-usada-2/up/MLAU902',
+                  },
+                  {
+                    title: 'Cafetera Nespresso Essenza usada $ 200.000',
+                    url: 'https://www.mercadolibre.com.ar/cafetera-nespresso-essenza-usada-3/up/MLAU903',
+                  },
                 ],
               }),
               { status: 200, headers: { 'content-type': 'application/json' } },
@@ -585,6 +608,50 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       expect(queries[0]).toContain('"Notebook Gamer Acer Nitro 5" usado')
       expect(comps.map((c) => c.price).sort((a, b) => a - b)).toEqual([1200000, 1300000])
       expect(comps.every((c) => /nitro/i.test(`${c.title} ${c.url ?? ''}`))).toBe(true)
+    })
+
+    it('rejects accessories and other brands that share the product noun', async () => {
+      const comps = await searchUsedComparables(
+        { name: 'Notebook Acer Nitro con teclado retroiluminado', brand: 'Acer', site: 'MLA' },
+        {
+          provider: 'tavily',
+          apiKey: 'tvly-test-key',
+          fetchFn: (async () => {
+            return new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    title: 'Teclado Acer Nitro 5 An515-57 Completo Con Palmrest (Usado)',
+                    url: 'https://www.mercadolibre.com.ar/teclado-acer-nitro-5-an515-57/up/MLAU1',
+                    content: '$ 366.129',
+                  },
+                  {
+                    title: 'Notebook Panacom I5 En Cordoba (Usado)',
+                    url: 'https://www.mercadolibre.com.ar/notebook-panacom-i5/up/MLAU2',
+                    content: '$ 2.234.759',
+                  },
+                  {
+                    title: 'Acer Nitro 5 An-515-55-54as Usada 1tb Hdd Gtx 1650',
+                    url: 'https://articulo.mercadolibre.com.ar/MLA-1679473668-acer-nitro-5-an-515-55-usada-_JM',
+                    content: '$ 1.200.000',
+                  },
+                  {
+                    title: 'Acer Nitro 5 (Usado)',
+                    url: 'https://www.mercadolibre.com.ar/acer-nitro-5/up/MLAU3',
+                    content: '$ 1.300.000',
+                  },
+                ],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }) as typeof fetch,
+        },
+      )
+
+      const prices = comps.map((c) => c.price)
+      expect(prices).not.toContain(366129)
+      expect(prices.slice(0, 2).sort((a, b) => a - b)).toEqual([1200000, 1300000])
+      expect(comps[0]?.title).toContain('Acer Nitro 5 An-515')
     })
   })
 

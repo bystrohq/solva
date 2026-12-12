@@ -39,6 +39,57 @@ export interface SearchCompsOptions {
   fetchFn?: FetchLike
 }
 
+/** Enough comparables for a stable median; the loop stops padding here. */
+const RECOMMENDED_SEARCH_COMPARABLES = 3
+
+/** Accessories and spare parts that must not price the whole product. */
+const ACCESSORY_TOKENS = new Set([
+  'teclado',
+  'teclados',
+  'funda',
+  'fundas',
+  'carcasa',
+  'carcasas',
+  'cargador',
+  'cargadores',
+  'bateria',
+  'baterias',
+  'repuesto',
+  'repuestos',
+  'bisagra',
+  'bisagras',
+  'pantalla',
+  'pantallas',
+  'display',
+  'motherboard',
+  'placa',
+  'placas',
+  'cooler',
+  'coolers',
+  'ventilador',
+  'ventiladores',
+  'adaptador',
+  'adaptadores',
+  'cable',
+  'cables',
+  'mouse',
+  'pad',
+  'soporte',
+  'soportes',
+  'mochila',
+  'mochilas',
+  'maletin',
+  'maletines',
+  'estuche',
+  'estuches',
+  'tapa',
+  'tapas',
+  'skin',
+  'skins',
+  'sticker',
+  'stickers',
+])
+
 export type SearchCompsFn = (query: SearchCompsQuery) => Promise<PriceComp[]>
 
 /**
@@ -85,8 +136,21 @@ function parseLocalizedAmount(rawNumber: string, currency: Currency): number | n
 }
 
 /**
+ * Real MLA snippets are full of payment plans: "6 cuotas de $245.300", "12x $89.000".
+ * Those are installments, not prices, and a listado page exposes the first one as if
+ * it were the listing price (a used Nitro 5 showing "$245.300" instead of $1.2M).
+ */
+function isInstallmentPayment(text: string, matchIndex: number): boolean {
+  const before = text.slice(Math.max(0, matchIndex - 40), matchIndex)
+  return /(?:\d+\s*(?:cuotas?|x|veces)\s*(?:de|por)?\s*|cuotas?\s*(?:de|por)\s*|mensuales?\s*(?:de|por)?\s*)$/i.test(
+    before,
+  )
+}
+
+/**
  * Extracts real currency-marked prices from search titles and snippets.
  * Handles `$ 250.000`, `ARS 185.000`, `AR$ 120.500`, `CLP 95.000`, `$2,450.50`, `250.000 ARS`.
+ * Installment amounts ("6 cuotas de $...") are skipped: they are not what the item costs.
  */
 export function extractPricesFromText(text: string, currency: Currency): number[] {
   if (!text) return []
@@ -100,6 +164,7 @@ export function extractPricesFromText(text: string, currency: Currency): number[
   for (const match of text.matchAll(prefixRe)) {
     // Skip USD prices when searching local currency marketplaces.
     if (match[0].toUpperCase().startsWith('US$')) continue
+    if (isInstallmentPayment(text, match.index ?? 0)) continue
     const token = match[1]
     if (!token) continue
     const parsed = parseLocalizedAmount(token, currency)
@@ -107,6 +172,7 @@ export function extractPricesFromText(text: string, currency: Currency): number[
   }
 
   for (const match of text.matchAll(suffixRe)) {
+    if (isInstallmentPayment(text, match.index ?? 0)) continue
     const token = match[1]
     if (!token) continue
     const parsed = parseLocalizedAmount(token, currency)
@@ -337,22 +403,62 @@ function hasWordPrefix(haystack: string, token: string): boolean {
 }
 
 /**
+ * Accessories and spare parts share the product name with the whole device:
+ * "Teclado Acer Nitro 5" is not a Nitro 5 laptop, and pricing a laptop with a
+ * keyboard quotes $366.129 instead of $1.200.000. Detect them by the *leading*
+ * noun of the comparable, so a laptop described as "con teclado retroiluminado"
+ * is still a laptop while a keyboard listing is not.
+ */
+function leadsWithAccessory(title: string, itemName: string): boolean {
+  const compWords = tokenize(title).slice(0, 2)
+  if (!compWords.some((word) => ACCESSORY_TOKENS.has(word))) return false
+  const itemWords = tokenize(itemName)
+  const itemLead = itemWords[0]
+  if (!itemLead) return false
+  return !ACCESSORY_TOKENS.has(itemLead)
+}
+
+/**
  * A comparable is usable only when it talks about the same product:
  * - never blog/help/storefront pages (they carry unrelated prices in snippets)
+ * - never an accessory or spare part the item is not
  * - when the item has a model (`Nitro 5`), the model token must appear
- * - otherwise a *product name* token must prefix-match; the brand alone (an
- *   official storefront, a generic listado) is not a product match
+ * - otherwise a *product name* token must prefix-match
  */
 export function isRelevantComparable(comp: PriceComp, query: SearchCompsQuery): boolean {
   const url = comp.url ?? ''
   if (/\/(blog|ayuda|help|shorts|inmuebles|autos|tienda|pagina)\//i.test(url)) return false
+  if (leadsWithAccessory(comp.title, query.name)) return false
+
   const haystack = normalizeForMatch(`${comp.title} ${url}`)
   const modelTokens = significantTokens({ name: '', brand: '', model: query.model ?? '', site: query.site })
   if (modelTokens.length > 0) return modelTokens.some((token) => hasWordPrefix(haystack, token))
+
   const nameTokens = significantTokens({ name: query.name, site: query.site })
   if (nameTokens.length > 0) return nameTokens.some((token) => hasWordPrefix(haystack, token))
   const brandTokens = significantTokens({ name: '', brand: query.brand ?? '', site: query.site })
   return brandTokens.some((token) => hasWordPrefix(haystack, token))
+}
+
+/** Brand-matching comps are preferred when padding the sample, never required. */
+function matchesBrand(comp: PriceComp, query: SearchCompsQuery): boolean {
+  const brandTokens = significantTokens({ name: '', brand: query.brand ?? '', site: query.site })
+  if (brandTokens.length === 0) return false
+  const haystack = normalizeForMatch(`${comp.title} ${comp.url ?? ''}`)
+  return brandTokens.some((token) => hasWordPrefix(haystack, token))
+}
+
+/**
+ * Single-item pages (`articulo.mercadolibre.com.ar/MLA-...`, `/p/MLA...`,
+ * `/up/MLAU...`) carry exactly one price, so the snippet price is trustworthy.
+ * A `listado` page is a search result list: its snippet price can belong to any
+ * product on the page (a real "Acer Nitro 5 Gtx 1050" listado reported $245.300
+ * from a different, cheaper laptop).
+ */
+export function isSingleItemUrl(url: string | undefined): boolean {
+  if (!url) return false
+  if (/\/listado\//i.test(url)) return false
+  return /\/(?:MLA|MLM|MLC|MLB|MCO|MLU)-\d|_(?:JM|pdp)|\/p\/ML|\/up\/ML|\/ML[A-Z]-?\d{6,}/i.test(url)
 }
 
 /**
@@ -579,8 +685,10 @@ export async function searchUsedComparables(
   }
 
   const queries = buildComparableQueries(query)
-  const usedCollected: PriceComp[] = []
-  const otherCollected: PriceComp[] = []
+  const usedSolid: PriceComp[] = []
+  const usedLoose: PriceComp[] = []
+  const otherSolid: PriceComp[] = []
+  const otherLoose: PriceComp[] = []
 
   for (let pass = 0; pass < queries.length; pass += 1) {
     const searchQuery = queries[pass]!
@@ -589,19 +697,45 @@ export async function searchUsedComparables(
       results = await runSearch(searchQuery)
     } catch (error) {
       // A failed broadening pass must not discard comparables the exact query found.
-      if (usedCollected.length === 0 && otherCollected.length === 0 && pass === 0) throw error
+      if (usedSolid.length === 0 && usedLoose.length === 0 && pass === 0) throw error
       continue
     }
     for (const comp of results) {
       if (!isRelevantComparable(comp, query)) continue
-      if (comp.condition === 'used') usedCollected.push(comp)
-      else otherCollected.push(comp)
+      const solid = isSingleItemUrl(comp.url)
+      if (comp.condition === 'used') (solid ? usedSolid : usedLoose).push(comp)
+      else (solid ? otherSolid : otherLoose).push(comp)
     }
-    if (filterPriceOutliers(dedupeComps(usedCollected)).length >= 3) break
+    if (filterPriceOutliers(dedupeComps(usedSolid)).length >= 3) break
   }
 
-  // Used listings are the honest anchor for a used item. New prices are only a
-  // last resort when the web has no used listing for this product at all.
-  const pool = usedCollected.length > 0 ? usedCollected : otherCollected
-  return filterPriceOutliers(dedupeComps(pool)).slice(0, 20)
+  // Used listings are the honest anchor for a used item, and single-item pages are
+  // the only ones whose snippet price provably belongs to the product. Listado pages
+  // pad the sample only up to the recommended three, so their noisier prices can
+  // never outvote the solid ones. Brand-new prices are the last resort.
+  const usedSolidPool = filterPriceOutliers(dedupeComps(usedSolid))
+  const usedLoosePool = filterPriceOutliers(dedupeComps(usedLoose))
+  const newSolidPool = filterPriceOutliers(dedupeComps(otherSolid))
+  const newLoosePool = filterPriceOutliers(dedupeComps(otherLoose))
+
+  const candidates =
+    usedSolidPool.length > 0
+      ? [...usedSolidPool, ...usedLoosePool]
+      : newSolidPool.length > 0
+        ? [...newSolidPool, ...newLoosePool]
+        : [...usedLoosePool, ...newLoosePool]
+
+  // Same-brand comparables first, so an off-brand listing can only pad the sample.
+  const ordered = [
+    ...candidates.filter((comp) => matchesBrand(comp, query)),
+    ...candidates.filter((comp) => !matchesBrand(comp, query)),
+  ]
+
+  const padded: PriceComp[] = []
+  for (const comp of ordered) {
+    if (padded.length >= RECOMMENDED_SEARCH_COMPARABLES) break
+    if (padded.some((entry) => entry.url && entry.url === comp.url)) continue
+    padded.push(comp)
+  }
+  return filterPriceOutliers(padded).slice(0, 20)
 }

@@ -28,6 +28,8 @@ export {
   extractPricesFromText,
   filterPriceOutliers,
   isRelevantComparable,
+  isSingleItemUrl,
+  isUsedResult,
   searchUsedComparables,
   significantTokens,
   type FetchLike,
