@@ -222,6 +222,7 @@ export interface MlIntegrationService {
   linkMlItem(itemId: string, input: LinkMlRequest): Promise<RoomItem>
   delistItem(itemId: string, input: DelistItemRequest): Promise<RoomItem>
   answerMlQuestion(mlQuestionId: string, text: string): Promise<void>
+  isWebhookDuplicate?(eventId: string): boolean
   handleWebhook(payload: MlWebhookPayload): Promise<{ accepted: boolean; duplicate: boolean }>
   pollQuestionsOnce(): Promise<number>
   pollOrdersOnce(): Promise<number>

@@ -10,7 +10,7 @@
  */
 import {
   computeNetBreakdown,
-  detectContactLeaks,
+  detectAllContactLeaks,
   roundPrice,
   type BuyerQuestion,
   type CountrySite,
@@ -21,6 +21,7 @@ import {
   type PanelSnapshot,
   type RoomItem,
 } from '@solva/shared'
+import { scaleFallbackPrice } from './camera'
 import {
   DEMO_SELLER,
   ITEM_TEMPLATES,
@@ -357,8 +358,49 @@ function currencyForItem(item: RoomItem, site: CountrySite): 'ARS' | 'MXN' | 'CL
   return site === 'MLM' ? 'MXN' : site === 'MLC' ? 'CLP' : 'ARS'
 }
 
+const FALLBACK_PRICE_BY_SIZE_ARS: Record<ItemSize, number> = {
+  small: 35_000,
+  medium: 85_000,
+  large: 180_000,
+}
+
+const KEYWORD_FALLBACK_ARS: ReadonlyArray<readonly [RegExp, number]> = [
+  [/\b(heladera|refrigerador|freezer)\b/, 520_000],
+  [/\b(notebook|laptop|macbook|computadora|pc)\b/, 420_000],
+  [/\b(sillon|sofa)\b/, 320_000],
+  [/\b(bicicleta|bici)\b/, 290_000],
+  [/\b(cama|colchon|sommier)\b/, 280_000],
+  [/\b(celular|iphone|samsung|smartphone|telefono)\b/, 260_000],
+  [/\b(monitor|televisor|smart\s*tv|\btv\b|pantalla)\b/, 240_000],
+  [/\b(mesa|escritorio)\b/, 190_000],
+  [/\b(horno|cocina)\b/, 185_000],
+  [/\b(microondas)\b/, 165_000],
+  [/\b(valija|maleta)\b/, 120_000],
+  [/\b(cafetera|expresso|nespresso|raqueta|banco)\b/, 95_000],
+  [/\b(silla|skate)\b/, 85_000],
+  [/\b(lampara|velador|bolso|cartera|mochila)\b/, 60_000],
+  [/\b(teclado|secador|tostadora)\b/, 45_000],
+  [/\b(reloj|termo|botella)\b/, 35_000],
+  [/\b(mouse|taza|florero|maceta|planta|pelota|peluche)\b/, 24_000],
+  [/\b(libro|paraguas|copa|bowl|tijera|control)\b/, 18_000],
+]
+
+/** Precio de referencia usado cuando se tasa sin comparables web ni precio manual. */
+export function estimateFallbackPrice(name: string, size: ItemSize, site: CountrySite): number {
+  const normalized = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+  for (const [pattern, baseArs] of KEYWORD_FALLBACK_ARS) {
+    if (pattern.test(normalized)) {
+      return scaleFallbackPrice(baseArs, site)
+    }
+  }
+  return scaleFallbackPrice(FALLBACK_PRICE_BY_SIZE_ARS[size], site)
+}
+
 export function safeAnswer(text: string): { safe: boolean; reasons: string[] } {
-  const reasons = detectContactLeaks(text)
+  const reasons = detectAllContactLeaks(text)
   return { safe: reasons.length === 0, reasons }
 }
 

@@ -89,6 +89,7 @@ export interface MlServiceBundle extends MlIntegrationService {
   readonly poller: MlPoller
   readonly postSale: MlPostSaleService
   readonly reviews: MlReviewsService
+  readonly webhook: MlWebhookHandler
   readonly MlHttpError: typeof MlHttpError
 }
 
@@ -183,6 +184,7 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     poller,
     postSale,
     reviews,
+    webhook,
     MlHttpError,
 
     isConnected: () => oauth.isConnected(),
@@ -192,6 +194,7 @@ export function createMlService(deps: MlServiceDeps): MlServiceBundle {
     linkMlItem: (itemId, input) => publisher.linkMlItem(itemId, input),
     delistItem: (itemId, input) => publisher.delistItem(itemId, input),
     answerMlQuestion: (mlQuestionId, text) => client.postAnswer(mlQuestionId, text),
+    isWebhookDuplicate: (eventId) => webhook.isDuplicate(eventId),
     handleWebhook: (payload) => webhook.handleWebhook(payload),
     pollQuestionsOnce: () => poller.pollQuestionsOnce(),
     pollOrdersOnce: () => poller.pollOrdersOnce(),

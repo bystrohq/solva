@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { randomBytes } from 'node:crypto'
+import type { CountrySite, Currency } from '@solva/shared'
 import type { AuthContext } from '../src/auth.js'
 import { CloudHttpError } from '../src/lib/errors.js'
 import type {
@@ -17,23 +18,46 @@ import {
 
 const KEY = randomBytes(32).toString('base64')
 const TENANT = '11111111-1111-4111-8111-111111111111'
+const OTHER_TENANT = '33333333-3333-4333-8333-333333333333'
 const USER = '22222222-2222-4222-8222-222222222222'
 
 class FakeStore implements CloudStorePort {
-  connection: MlConnectionRow | null = null
+  connections = new Map<string, MlConnectionRow>()
   states = new Map<string, OAuthStateRow>()
   savedConnections: SaveConnectionInput[] = []
   rotations: RotatedConnectionInput[] = []
+  tenantSiteUpdates: Array<{ tenantId: string; siteId: CountrySite; currency: Currency }> = []
   syncedAt: string | null = null
 
-  getConnection(): Promise<MlConnectionRow | null> {
-    return Promise.resolve(this.connection)
+  get connection(): MlConnectionRow | null {
+    return this.connections.get(TENANT) ?? null
+  }
+
+  set connection(value: MlConnectionRow | null) {
+    if (value) {
+      this.connections.set(value.tenant_id, value)
+    } else {
+      this.connections.delete(TENANT)
+    }
+  }
+
+  getConnection(tenantId: string): Promise<MlConnectionRow | null> {
+    return Promise.resolve(this.connections.get(tenantId) ?? null)
+  }
+
+  findActiveConnectionByMlUserId(mlUserId: string): Promise<MlConnectionRow | null> {
+    for (const conn of this.connections.values()) {
+      if (conn.ml_user_id === mlUserId && conn.access_token_enc !== null) {
+        return Promise.resolve(conn)
+      }
+    }
+    return Promise.resolve(null)
   }
 
   saveConnection(input: SaveConnectionInput): Promise<void> {
     this.savedConnections.push(input)
-    this.connection = {
-      id: 'conn-1',
+    this.connections.set(input.tenantId, {
+      id: `conn-${input.tenantId}`,
       tenant_id: input.tenantId,
       user_id: input.userId,
       site_id: input.siteId,
@@ -45,26 +69,32 @@ class FakeStore implements CloudStorePort {
       scopes: input.scopes,
       last_sync_at: input.lastSyncAt ?? null,
       updated_at: new Date().toISOString(),
-    }
+    })
     return Promise.resolve()
   }
 
   persistRotatedConnection(input: RotatedConnectionInput): Promise<boolean> {
     this.rotations.push(input)
-    if (this.connection) {
-      this.connection = {
-        ...this.connection,
+    const current = this.connections.get(input.tenantId)
+    if (current) {
+      this.connections.set(input.tenantId, {
+        ...current,
         access_token_enc: input.accessTokenEnc,
         refresh_token_enc: input.refreshTokenEnc,
         expires_at: input.expiresAt,
         scopes: input.scopes,
-      }
+      })
     }
     return Promise.resolve(true)
   }
 
-  clearConnection(): Promise<void> {
-    this.connection = null
+  clearConnection(tenantId: string): Promise<void> {
+    this.connections.delete(tenantId)
+    return Promise.resolve()
+  }
+
+  setTenantSite(tenantId: string, siteId: CountrySite, currency: Currency): Promise<void> {
+    this.tenantSiteUpdates.push({ tenantId, siteId, currency })
     return Promise.resolve()
   }
 
@@ -287,5 +317,101 @@ describe('OAuth ML por tenant', () => {
     })
     expect(store.connection).toBeNull()
     expect(store.rotations).toHaveLength(0)
+  })
+
+  it('actualiza site y moneda del tenant (MLM -> MXN) al completar OAuth', async () => {
+    const store = new FakeStore()
+    const fetchFn = async (input: string) => {
+      if (input.endsWith('/oauth/token')) {
+        return jsonResponse({
+          access_token: 'APP_USR-mx-1',
+          refresh_token: 'TG-mx-1',
+          expires_in: 21_600,
+          scope: 'offline_access read write',
+          user_id: 55501,
+        })
+      }
+      if (input.endsWith('/users/me')) {
+        return jsonResponse({ id: 55501, nickname: 'SOLVA.MX', site_id: 'MLM' })
+      }
+      throw new Error(`fetch inesperado: ${input}`)
+    }
+
+    const oauth = new CloudMlOAuth({ store, config: config(), fetchFn })
+    const { state } = await oauth.buildAuthorizationUrl(authContext())
+    const result = await oauth.handleCallback('code-mx', state)
+
+    expect(result.siteId).toBe('MLM')
+    expect(store.tenantSiteUpdates).toEqual([
+      { tenantId: TENANT, siteId: 'MLM', currency: 'MXN' },
+    ])
+  })
+
+  it('rechaza con 422 unsupported_ml_site un site_id fuera de MLA/MLM/MLC', async () => {
+    const store = new FakeStore()
+    const fetchFn = async (input: string) => {
+      if (input.endsWith('/oauth/token')) {
+        return jsonResponse({
+          access_token: 'APP_USR-br-1',
+          refresh_token: 'TG-br-1',
+          expires_in: 21_600,
+          user_id: 99901,
+        })
+      }
+      if (input.endsWith('/users/me')) {
+        return jsonResponse({ id: 99901, nickname: 'SOLVA.BR', site_id: 'MLB' })
+      }
+      throw new Error(`fetch inesperado: ${input}`)
+    }
+
+    const oauth = new CloudMlOAuth({ store, config: config(), fetchFn })
+    const { state } = await oauth.buildAuthorizationUrl(authContext())
+    await expect(oauth.handleCallback('code-br', state)).rejects.toMatchObject({
+      status: 422,
+      code: 'unsupported_ml_site',
+    })
+    expect(store.savedConnections).toHaveLength(0)
+  })
+
+  it('rechaza con 409 ml_account_in_use si la cuenta ML ya pertenece a otro tenant activo', async () => {
+    const store = new FakeStore()
+    store.connections.set(OTHER_TENANT, {
+      id: 'conn-other',
+      tenant_id: OTHER_TENANT,
+      user_id: '99999999-9999-4999-8999-999999999999',
+      site_id: 'MLA',
+      ml_user_id: '77777',
+      nickname: 'OTRA.CUENTA',
+      access_token_enc: 'v1.iv.tag.cipher',
+      refresh_token_enc: 'v1.iv.tag.refresh',
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      scopes: ['read'],
+      last_sync_at: null,
+      updated_at: new Date().toISOString(),
+    })
+
+    const fetchFn = async (input: string) => {
+      if (input.endsWith('/oauth/token')) {
+        return jsonResponse({
+          access_token: 'APP_USR-conflict',
+          refresh_token: 'TG-conflict',
+          expires_in: 21_600,
+          user_id: 77777,
+        })
+      }
+      if (input.endsWith('/users/me')) {
+        return jsonResponse({ id: 77777, nickname: 'OTRA.CUENTA', site_id: 'MLA' })
+      }
+      throw new Error(`fetch inesperado: ${input}`)
+    }
+
+    const oauth = new CloudMlOAuth({ store, config: config(), fetchFn })
+    const { state } = await oauth.buildAuthorizationUrl(authContext())
+    await expect(oauth.handleCallback('code-dup', state)).rejects.toMatchObject({
+      status: 409,
+      code: 'ml_account_in_use',
+    })
+    expect(store.savedConnections).toHaveLength(0)
+    expect(store.tenantSiteUpdates).toHaveLength(0)
   })
 })

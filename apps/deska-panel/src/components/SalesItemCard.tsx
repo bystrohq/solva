@@ -155,7 +155,7 @@ export const SalesItemCard = memo(function SalesItemCard({
                 {publishLabel ? (
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant="secondary"
                     className="h-8!"
                     disabled={busy || price <= 0}
                     title={price <= 0 ? 'Poné un precio en el Cuarto primero' : undefined}

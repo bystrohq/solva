@@ -6,6 +6,7 @@
  */
 import { z } from 'zod'
 import { CountrySiteSchema } from '@solva/shared'
+import { decodeKey } from './lib/crypto.js'
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -63,4 +64,31 @@ export function allowedOrigins(config: Env): string[] {
   return config.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)
+}
+
+/**
+ * Validates security-sensitive runtime configuration without failing when
+ * secrets are intentionally omitted (e.g. unconfigured `/health` boot).
+ */
+export function assertCloudEnv(config: Env): void {
+  if (config.TOKEN_ENCRYPTION_KEY.trim()) {
+    decodeKey(config.TOKEN_ENCRYPTION_KEY)
+  }
+
+  if (config.NODE_ENV === 'production' && isMlConfigured(config)) {
+    assertHttpsUrl('APP_BASE_URL', config.APP_BASE_URL)
+    assertHttpsUrl('ML_REDIRECT_URI', config.ML_REDIRECT_URI)
+  }
+}
+
+function assertHttpsUrl(name: string, raw: string): void {
+  let parsed: URL
+  try {
+    parsed = new URL(raw.trim())
+  } catch {
+    throw new Error(`${name} must be a valid https:// URL in production`)
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`${name} must use https:// in production`)
+  }
 }

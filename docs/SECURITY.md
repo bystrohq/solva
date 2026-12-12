@@ -240,13 +240,15 @@ La suite Vitest de seguridad y QA vive en `apps/server/test/`:
 
 Implementado en [`apps/cloud`](../apps/cloud) + [`supabase/migrations`](../supabase/migrations). El detalle operativo está en [`docs/CLOUD.md`](CLOUD.md).
 
-### 11.1 Aislamiento por tenant
+### 11.1 Aislamiento por tenant, RBAC y riesgo aceptado A5
 
 - Cada fila de negocio (`rooms`, `items`, `evaluations`, `questions`, `policies`, `events`) tiene `tenant_id`.
-- **RLS habilitado** en todas las tablas. Las policies usan `solva.is_tenant_member(tenant_id)`, una función `security definer` que lee `tenant_members` para el `auth.uid()` del JWT.
+- **RLS habilitado** en todas las tablas. Las policies usan `solva.is_tenant_member(tenant_id)` y `solva.is_tenant_owner(tenant_id)`, funciones `security definer` que leen `tenant_members` para el `auth.uid()` del JWT.
 - El API usa un cliente Supabase con el **JWT del usuario** para las consultas de negocio: no alcanza con filtrar `tenant_id` en el código; Postgres lo exige.
+- **RBAC `owner` en acciones sensibles:** `apps/cloud` resuelve el rol del usuario en `tenant_members` (`owner`, `admin`, `member`) y exige rol `owner` (`403 forbidden` en caso contrario) para acciones sensibles del espacio —como iniciar OAuth de Mercado Libre (`GET /api/ml/auth`), desconectar credenciales (`POST /api/ml/disconnect`), publicar ítems o modificar configuración crítica—. En `/cuenta`, los controles de conectar y desconectar se deshabilitan para miembros (`role === 'member'`).
 - `ml_connections` y `ml_oauth_states` tienen RLS y **cero grants** para `anon`/`authenticated`. Sólo el service role las toca.
 - Test dedicado: [`supabase/tests/rls_isolation.sql`](../supabase/tests/rls_isolation.sql). Verifica lectura cruzada, inserción cruzada y acceso a tokens.
+- **Riesgo aceptado A5 (escrituras directas PostgREST acotadas al propio tenant):** dado que `VITE_SUPABASE_ANON_KEY` es pública en el navegador y el usuario autenticado posee un JWT válido con rol `authenticated`, ese usuario podría llamar directamente a PostgREST sobre las tablas de negocio del schema expuesto `solva` (`rooms`, `items`, `evaluations`, `questions`, `policies`) sin pasar por `apps/cloud` (`tenant_members` tiene revocados `INSERT/UPDATE/DELETE` para `authenticated` en `20261211000600_solva_hardening.sql`). Este riesgo se acepta en el MVP porque su alcance está **estrictamente confinado al propio tenant del usuario** mediante RLS (`USING` + `WITH CHECK` con `solva.is_tenant_member(tenant_id)`): no permite escalar rol ni alterar membresías, no permite leer ni alterar datos de otros tenants, no otorga acceso alguno a `ml_connections` ni `ml_oauth_states` (sin grants para `authenticated`), y ninguna escritura directa en Postgres ejecuta llamadas hacia Mercado Libre (los tokens OAuth y `POST /answers` residen exclusivamente en `apps/cloud`). Para cerrarlo a futuro, basta revocar `INSERT/UPDATE/DELETE` a `authenticated` en las tablas de negocio o retirar `solva` de `pgrst.db_schemas` dejando todo el tráfico detrás de `apps/cloud`.
 
 ### 11.2 Sesiones y secretos
 
@@ -256,21 +258,23 @@ Implementado en [`apps/cloud`](../apps/cloud) + [`supabase/migrations`](../supab
 | Service role | Sólo `apps/cloud` (variable de entorno). Nunca en `VITE_*` ni en el panel. |
 | Magic link | Supabase Auth con `shouldCreateUser`; redirect acotado a `/cuenta`. |
 | CORS | Lista exacta en `CORS_ORIGINS`; no usa cookies, el token va en `Authorization`. |
-| SSE | Ticket HMAC de 60 s (`/api/events/ticket`) para que `EventSource` no ponga el JWT en la query. |
+| Ticket SSE | Ticket HMAC-SHA256 **sin estado (stateless)** de 60 s (`/api/events/ticket`) atado a `userId` (`sub`) y `tenantId` (`tid`), evitando enviar el JWT en la query. **No es single-use persistido en base de datos**: puede reutilizarse dentro de su ventana de 60 s sólo para leer eventos de ese tenant. Además, `/cuenta` en `apps/web` usa polling HTTP autenticado cada 30 s con pestaña visible en lugar de `EventSource`. |
 | Logs | El API nunca loguea `Authorization`, tokens, `code_verifier` ni claves. |
 
 ### 11.3 OAuth de ML por tenant
 
-- `state` de 32 bytes, single-use, TTL 10 min, guardado con `tenant_id` + `user_id` + `code_verifier` + `redirect_uri`.
+- `state` de 32 bytes, single-use persistido en `ml_oauth_states`, TTL 10 min, guardado con `tenant_id` + `user_id` + `code_verifier` + `redirect_uri`.
 - PKCE **S256** exclusivamente.
+- **Índice único parcial de `ml_user_id`:** impide que una misma cuenta de vendedor de Mercado Libre con conexión activa (`ml_user_id IS NOT NULL AND access_token_enc IS NOT NULL`) se vincule a dos tenants distintos al mismo tiempo. Se valida en aplicación devolviendo `409 ml_account_in_use` y se refuerza en base de datos con el índice único parcial `ml_connections_ml_user_unique_idx` de [`20261211000600_solva_hardening.sql`](../supabase/migrations/20261211000600_solva_hardening.sql) (el código funciona antes y después de aplicar la migración).
 - Tokens cifrados con AES-256-GCM y **AAD = `solva:cloud:oauth:<purpose>:<tenant_id>`**: un token del tenant A no descifra con el AAD del tenant B.
-- Refresh token de un solo uso: el nuevo par se persiste **antes** de devolver el access token. El update es compare-and-swap (`refresh_token_enc = anterior`) y, si otra instancia ganó, se relee el token vigente.
+- Refresh token de un solo uso: el nuevo par se persiste **antes** de devolver el access token. El update es compare-and-swap (`refresh_token_enc = anterior`); si otra instancia ganó la carrera, se relee el token vigente o se informa `ml_refresh_conflict` para reintento limpio.
 - `invalid_grant` limpia la conexión y responde `401 ml_token_expired` (sin loops de refresh).
 
-### 11.4 Anti-ban en cloud
+### 11.4 Anti-ban en cloud (`detectAllContactLeaks` + defensa en profundidad)
 
-- `POST /api/questions/:id/reply` ejecuta `detectContactLeaks` (el mismo guardrail determinístico de `packages/shared`) **antes** de `POST /answers`.
-- Si hay teléfono/WhatsApp/email/URL/red social: la pregunta queda `blocked`, se devuelve `422 contact_leak` y **no se llama a Mercado Libre**.
+- `apps/cloud` utiliza **`detectAllContactLeaks` unificado desde `@solva/shared`** (con normalización Unicode `NFKC`, limpieza de caracteres invisibles/zero-width y detección conservadora de teléfonos con separadores o palabras, WhatsApp y variantes leet, emails ofuscados, URLs/dominios deletreados y redes sociales/handles).
+- **Primera barrera (`POST /api/questions/:id/reply`):** ejecuta `detectAllContactLeaks` antes de contactar a Mercado Libre. Si detecta cualquier fuga, marca la pregunta como `blocked` con `blockReasons`, responde `422 contact_leak` y **no llama a Mercado Libre**.
+- **Defensa en profundidad (`apps/cloud/src/ml/client.ts`):** `MlApiClient.postAnswer` vuelve a ejecutar `detectAllContactLeaks` inmediatamente antes de emitir el `fetch` hacia `POST /answers` de `api.mercadolibre.com`, asegurando que ningún caller interno futuro pueda enviar datos de contacto por omisión.
 - La conversación nunca sale de ML: no se agregan links de pago ni canales externos.
 
 ### 11.5 Runbook cloud

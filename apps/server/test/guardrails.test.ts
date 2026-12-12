@@ -3,6 +3,8 @@ import type { NegotiationPolicy } from '@solva/shared'
 import {
   detectAllContactLeaks,
   extractMentionedPrices,
+  isAnswerSafeStrict,
+  normalizeForInspection,
   validateAnswerGuardrails,
   validatePostSaleMessageGuardrails,
 } from '../src/security/guardrails.js'
@@ -140,6 +142,33 @@ describe('detectAllContactLeaks (anti-ban + evasiones)', () => {
   it('deduplica motivos repetidos', () => {
     const leaks = detectAllContactLeaks('Escribime por whatsapp o wsp o wasap')
     expect(leaks.filter((r) => r === 'whatsapp')).toHaveLength(1)
+  })
+
+  it('no genera falsos positivos en precios grandes formateados ni en IDs de ML, pero bloquea teléfonos pegados a $', () => {
+    const safeSamples = [
+      'El precio del vehículo es $12.500.000 negociable.',
+      'Sale $ 12.500.000 en cuotas por Mercado Libre.',
+      'Valor publicado: USD 10.000.000 con escritura.',
+      'Cuesta ARS 15.000.000 en excelente estado.',
+      'Lo vendo a 12.500.000 pesos por la plataforma.',
+      'Precio final $12,500,000.00 con envío incluido.',
+      'La publicación es MLA1234567890, podés ofertar ahí.',
+    ]
+
+    for (const sample of safeSamples) {
+      expect(detectAllContactLeaks(sample), `falso positivo en: ${sample}`).toEqual([])
+      expect(isAnswerSafeStrict(sample), `isAnswerSafeStrict debió ser true en: ${sample}`).toBe(
+        true,
+      )
+    }
+
+    expect(detectAllContactLeaks('Llamame al $1155551234 hoy')).toContain('phone')
+    expect(isAnswerSafeStrict('Llamame al $1155551234 hoy')).toBe(false)
+  })
+
+  it('re-exporta normalizeForInspection y detecta evasiones con homóglifos cirílicos', () => {
+    expect(normalizeForInspection('wh\u0430ts\u0430pp')).toBe('whatsapp')
+    expect(detectAllContactLeaks('Escribime por wh\u0430ts\u0430pp')).toContain('whatsapp')
   })
 })
 

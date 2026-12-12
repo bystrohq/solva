@@ -10,7 +10,7 @@
  *   degrada limpiamente y permite sacar/subir foto con el selector del sistema.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type { BoundingBox, CountrySite, ItemSize } from '@solva/shared'
+import type { BoundingBox, CountrySite, ItemSize, RoomItem } from '@solva/shared'
 import { clamp01, round2, uid } from './format'
 
 export type CameraStatus =
@@ -177,7 +177,7 @@ export function mapVideoBoxToViewport(
   }
 }
 
-function boxIoU(a: BoundingBox, b: BoundingBox): number {
+export function boxIoU(a: BoundingBox, b: BoundingBox): number {
   const x1 = Math.max(a.x, b.x)
   const y1 = Math.max(a.y, b.y)
   const x2 = Math.min(a.x + a.w, b.x + b.w)
@@ -190,7 +190,28 @@ function boxIoU(a: BoundingBox, b: BoundingBox): number {
   return union > 0 ? inter / union : 0
 }
 
-interface RawBox {
+/**
+ * Redondea a 2 decimales garantizando que `x + w <= 1` y `y + h <= 1`
+ * incluso en bordes donde `round2(x) + round2(w)` podría superar `1`.
+ */
+function clampBoxBounds(
+  rawX: number,
+  rawY: number,
+  rawW: number,
+  rawH: number,
+): { x: number; y: number; w: number; h: number } {
+  const x = round2(Math.min(0.96, clamp01(rawX)))
+  const y = round2(Math.min(0.96, clamp01(rawY)))
+  const maxW = Math.floor(Math.max(0, 1 - x) * 100 + 1e-9) / 100
+  const maxH = Math.floor(Math.max(0, 1 - y) * 100 + 1e-9) / 100
+  let w = Math.min(maxW, Math.max(0.04, round2(Math.min(1 - x, rawW))))
+  let h = Math.min(maxH, Math.max(0.04, round2(Math.min(1 - y, rawH))))
+  if (x + w > 1) w = Math.floor((1 - x) * 100) / 100
+  if (y + h > 1) h = Math.floor((1 - y) * 100) / 100
+  return { x, y, w, h }
+}
+
+export interface RawBox {
   rawClass: string
   label: string
   score: number
@@ -210,7 +231,7 @@ const GRACE_MS = 450
 const LOCK_MS = 450
 const MAX_VISIBLE_DETECTIONS = 4
 
-class DetectionTracker {
+export class DetectionTracker {
   private tracks: ActiveTrack[] = []
 
   reset() {
@@ -235,15 +256,11 @@ class DetectionTracker {
 
       if (best) {
         usedTrackIds.add(best.id)
-        const x = clamp01(best.bbox.x * (1 - SMOOTH_ALPHA) + det.bbox.x * SMOOTH_ALPHA)
-        const y = clamp01(best.bbox.y * (1 - SMOOTH_ALPHA) + det.bbox.y * SMOOTH_ALPHA)
-        const w = Math.max(
-          0.04,
-          Math.min(1 - x, best.bbox.w * (1 - SMOOTH_ALPHA) + det.bbox.w * SMOOTH_ALPHA),
-        )
-        const h = Math.max(
-          0.04,
-          Math.min(1 - y, best.bbox.h * (1 - SMOOTH_ALPHA) + det.bbox.h * SMOOTH_ALPHA),
+        const bounds = clampBoxBounds(
+          best.bbox.x * (1 - SMOOTH_ALPHA) + det.bbox.x * SMOOTH_ALPHA,
+          best.bbox.y * (1 - SMOOTH_ALPHA) + det.bbox.y * SMOOTH_ALPHA,
+          best.bbox.w * (1 - SMOOTH_ALPHA) + det.bbox.w * SMOOTH_ALPHA,
+          best.bbox.h * (1 - SMOOTH_ALPHA) + det.bbox.h * SMOOTH_ALPHA,
         )
         const score = best.score * (1 - SMOOTH_ALPHA) + det.score * SMOOTH_ALPHA
         nextTracks.push({
@@ -251,17 +268,19 @@ class DetectionTracker {
           score,
           lastSeenAt: now,
           bbox: {
-            x: round2(x),
-            y: round2(y),
-            w: round2(w),
-            h: round2(h),
+            ...bounds,
             label: det.label.toLowerCase(),
             confidence: round2(score),
           },
         })
       } else {
+        const bounds = clampBoxBounds(det.bbox.x, det.bbox.y, det.bbox.w, det.bbox.h)
         nextTracks.push({
           ...det,
+          bbox: {
+            ...det.bbox,
+            ...bounds,
+          },
           id: uid('trk'),
           firstSeenAt: now,
           lastSeenAt: now,
@@ -296,7 +315,7 @@ class DetectionTracker {
 
 interface CocoDetectorLike {
   detect(
-    img: HTMLVideoElement,
+    img: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
     maxNumBoxes?: number,
     minScore?: number,
   ): Promise<Array<{ bbox: [number, number, number, number]; class: string; score: number }>>
@@ -325,6 +344,123 @@ async function loadCocoModel(): Promise<CocoDetectorLike> {
   return cachedModelPromise
 }
 
+function loadImageElement(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('image_load_failed'))
+    img.src = dataUrl
+  })
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
+
+/**
+ * Corre COCO-SSD en el navegador sobre una foto subida (`dataUrl`) para devolver
+ * objetos reales con sus cajas normalizadas. Devuelve `null` ante error o timeout.
+ */
+export async function detectObjectsInImage(
+  dataUrl: string,
+  options: {
+    site: CountrySite
+    roomId: string
+    maxItems?: number
+    minScore?: number
+    timeoutMs?: number
+  },
+): Promise<{ items: RoomItem[]; sizes: Record<string, ItemSize> } | null> {
+  if (typeof Image === 'undefined') return null
+  const timeoutMs = options.timeoutMs ?? 12_000
+  const minScore = options.minScore ?? 0.35
+  const maxItems = options.maxItems ?? 6
+
+  try {
+    const img = await withTimeout(loadImageElement(dataUrl), timeoutMs)
+    const iw = img.naturalWidth || img.width
+    const ih = img.naturalHeight || img.height
+    if (iw <= 0 || ih <= 0) return null
+
+    const model = await withTimeout(loadCocoModel(), timeoutMs)
+    const predictions = await withTimeout(model.detect(img, 10, minScore), timeoutMs)
+
+    const candidates: Array<{
+      rawClass: string
+      entry: CatalogEntry
+      score: number
+      bbox: BoundingBox
+    }> = []
+
+    for (const pred of predictions) {
+      const entry = COCO_CATALOG[pred.class]
+      if (!entry) continue
+      const [px, py, pw, ph] = pred.bbox
+      const bounds = clampBoxBounds(px / iw, py / ih, pw / iw, ph / ih)
+      const area = bounds.w * bounds.h
+      if (area < 0.006 || area > 0.94) continue
+      candidates.push({
+        rawClass: pred.class,
+        entry,
+        score: pred.score,
+        bbox: {
+          ...bounds,
+          label: entry.label.toLowerCase(),
+          confidence: round2(pred.score),
+        },
+      })
+    }
+
+    candidates.sort((a, b) => b.score - a.score)
+
+    const kept: typeof candidates = []
+    for (const candidate of candidates) {
+      const duplicate = kept.some(
+        (existing) =>
+          existing.rawClass === candidate.rawClass && boxIoU(existing.bbox, candidate.bbox) > 0.55,
+      )
+      if (duplicate) continue
+      kept.push(candidate)
+      if (kept.length >= maxItems) break
+    }
+
+    const now = new Date().toISOString()
+    const sizes: Record<string, ItemSize> = {}
+    const items: RoomItem[] = kept.map((det) => {
+      const id = uid('itm')
+      sizes[id] = det.entry.size
+      return {
+        id,
+        roomId: options.roomId,
+        name: det.entry.label,
+        condition: 'used',
+        quantity: 1,
+        status: 'draft',
+        price: scaleFallbackPrice(det.entry.priceArs, options.site),
+        bbox: det.bbox,
+        createdAt: now,
+        updatedAt: now,
+      }
+    })
+
+    return { items, sizes }
+  } catch {
+    return null
+  }
+}
+
 export function isCameraSupported(): boolean {
   return (
     typeof navigator !== 'undefined' &&
@@ -333,35 +469,47 @@ export function isCameraSupported(): boolean {
 }
 
 function isFrontCameraLabel(label: string): boolean {
-  return /\b(front|user|facetime|integrated|webcam|hd camera|usb video|truevision)\b/i.test(label)
+  return /\b(front|user|facetime|integrated)\b/i.test(label)
 }
 
-function mapCameraError(error: unknown): { status: CameraStatus; message: string } {
-  if (error instanceof DOMException) {
-    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-      return {
-        status: 'denied',
-        message: 'Sin permiso para usar la cámara. Habilitala en el navegador o subí una foto.',
-      }
+export function mapCameraError(error: unknown): { status: CameraStatus; message: string } {
+  const name = error instanceof DOMException || error instanceof Error ? error.name : ''
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return {
+      status: 'denied',
+      message: 'Sin permiso para usar la cámara. Habilitala en el navegador o subí una foto.',
     }
-    if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-      return {
-        status: 'unavailable',
-        message: 'No encontramos ninguna cámara conectada en este dispositivo.',
-      }
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return {
+      status: 'unavailable',
+      message: 'No encontramos ninguna cámara conectada en este dispositivo.',
     }
-    if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-      return {
-        status: 'error',
-        message: 'La cámara está en uso por otra aplicación. Cerrala y volvé a intentar.',
-      }
+  }
+  if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+    return {
+      status: 'error',
+      message:
+        'La cámara elegida ya no está disponible o no soporta esta resolución. Probá con otra cámara o reintentá.',
     }
-    if (error.name === 'SecurityError') {
-      return {
-        status: 'unavailable',
-        message:
-          'Este contenedor bloquea el acceso a cámara. Abrí Solva en localhost o elegí una foto.',
-      }
+  }
+  if (name === 'AbortError') {
+    return {
+      status: 'error',
+      message: 'Se interrumpió el inicio de la cámara. Volvé a intentar.',
+    }
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return {
+      status: 'error',
+      message: 'La cámara está en uso por otra aplicación. Cerrala y volvé a intentar.',
+    }
+  }
+  if (name === 'SecurityError') {
+    return {
+      status: 'unavailable',
+      message:
+        'Este entorno bloquea la cámara en vivo. Elegí una foto desde tus archivos.',
     }
   }
   return {
@@ -412,6 +560,8 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
   const streamRef = useRef<MediaStream | null>(null)
   const trackerRef = useRef(new DetectionTracker())
   const detectionsRef = useRef<LiveDetection[]>([])
+  const autoCaptureRef = useRef(autoCapture)
+  autoCaptureRef.current = autoCapture
   const autoCallbackRef = useRef(onAutoCapture)
   autoCallbackRef.current = onAutoCapture
 
@@ -420,6 +570,7 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
   const [detectorStatus, setDetectorStatus] = useState<DetectorStatus>('idle')
   const [detections, setDetections] = useState<LiveDetection[]>([])
   const [devices, setDevices] = useState<CameraDevice[]>([])
+  const [requestedDeviceId, setRequestedDeviceId] = useState<string | null>(null)
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null)
   const [mirrored, setMirrored] = useState(false)
   const [videoSize, setVideoSize] = useState({ width: 0, height: 0 })
@@ -453,7 +604,7 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
     if (!isCameraSupported()) {
       setStatus('unavailable')
       setError(
-        'Este entorno no expone cámara en vivo. Abrí Solva en localhost o elegí una foto.',
+        'Este entorno bloquea la cámara en vivo. Elegí una foto desde tus archivos.',
       )
       return
     }
@@ -467,9 +618,9 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
 
     const start = async () => {
       try {
-        const videoConstraints: MediaTrackConstraints = activeDeviceId
+        const videoConstraints: MediaTrackConstraints = requestedDeviceId
           ? {
-              deviceId: { exact: activeDeviceId },
+              deviceId: { exact: requestedDeviceId },
               width: { ideal: 1280 },
               height: { ideal: 720 },
             }
@@ -492,11 +643,12 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
         streamRef.current = stream
         const videoTrack = stream.getVideoTracks()[0]
         const settings = videoTrack?.getSettings?.()
-        const resolvedId = settings?.deviceId ?? activeDeviceId
+        const resolvedId = settings?.deviceId ?? requestedDeviceId
         const facing = settings?.facingMode
         const trackLabel = videoTrack?.label ?? ''
 
         setMirrored(facing === 'user' || (!facing && isFrontCameraLabel(trackLabel)))
+        if (resolvedId) setActiveDeviceId(resolvedId)
 
         const video = videoRef.current
         if (video) {
@@ -530,6 +682,20 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
         if (!cancelled) setStatus('ready')
       } catch (err) {
         if (cancelled) return
+        const errName = err instanceof DOMException || err instanceof Error ? err.name : ''
+        if (
+          requestedDeviceId !== null &&
+          (errName === 'OverconstrainedError' ||
+            errName === 'ConstraintNotSatisfiedError' ||
+            errName === 'NotFoundError' ||
+            errName === 'DevicesNotFoundError')
+        ) {
+          // El dispositivo guardado ya no existe o no soporta las constraints:
+          // limpiamos la selección para reintentar una vez con constraints por defecto.
+          setActiveDeviceId(null)
+          setRequestedDeviceId(null)
+          return
+        }
         const mapped = mapCameraError(err)
         setStatus(mapped.status)
         setError(mapped.message)
@@ -541,7 +707,11 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
       cancelled = true
       stopStream()
     }
-  }, [active, activeDeviceId, attempt, stopStream])
+  }, [active, requestedDeviceId, attempt, stopStream])
+
+  useEffect(() => {
+    if (!autoCapture) setSteadyProgress(0)
+  }, [autoCapture])
 
   // Actualiza dimensiones cuando el video termina de cargar metadata.
   useEffect(() => {
@@ -634,12 +804,9 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
             const entry = COCO_CATALOG[pred.class]
             if (!entry) continue
             const [px, py, pw, ph] = pred.bbox
-            const x = clamp01(px / vw)
-            const y = clamp01(py / vh)
-            const w = Math.max(0.04, Math.min(1 - x, pw / vw))
-            const h = Math.max(0.04, Math.min(1 - y, ph / vh))
+            const bounds = clampBoxBounds(px / vw, py / vh, pw / vw, ph / vh)
             // Ignora cajas diminutas o que tapan casi toda la pantalla (>92%).
-            if (w * h < 0.008 || w * h > 0.92) continue
+            if (bounds.w * bounds.h < 0.008 || bounds.w * bounds.h > 0.92) continue
             rawBoxes.push({
               rawClass: pred.class,
               label: entry.label,
@@ -647,10 +814,7 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
               size: entry.size,
               fallbackPriceArs: entry.priceArs,
               bbox: {
-                x: round2(x),
-                y: round2(y),
-                w: round2(w),
-                h: round2(h),
+                ...bounds,
                 label: entry.label.toLowerCase(),
                 confidence: round2(pred.score),
               },
@@ -661,7 +825,8 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
           detectionsRef.current = tracked
           setDetections(tracked)
 
-          if (autoCapture && !autoFired) {
+          const autoEnabled = autoCaptureRef.current
+          if (autoEnabled && !autoFired) {
             const hasLocked = tracked.some((item) => item.locked)
             if (hasLocked) {
               steadySince = steadySince ?? now
@@ -669,16 +834,31 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
               setSteadyProgress(progress)
               if (progress >= 1) {
                 autoFired = true
-                void capture().then((result) => {
-                  if (result && !cancelled) autoCallbackRef.current?.(result)
-                })
+                void capture()
+                  .then((result) => {
+                    if (cancelled) return
+                    if (result) {
+                      autoCallbackRef.current?.(result)
+                    } else {
+                      autoFired = false
+                      steadySince = null
+                      setSteadyProgress(0)
+                    }
+                  })
+                  .catch(() => {
+                    if (cancelled) return
+                    autoFired = false
+                    steadySince = null
+                    setSteadyProgress(0)
+                  })
               }
             } else {
               steadySince = null
               setSteadyProgress(0)
             }
-          } else if (!autoCapture && steadySince !== null) {
+          } else if (!autoEnabled && (steadySince !== null || autoFired)) {
             steadySince = null
+            autoFired = false
             setSteadyProgress(0)
           }
         })
@@ -705,18 +885,19 @@ export function useLiveCamera(options: UseLiveCameraOptions): LiveCameraControll
       cancelled = true
       if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [active, status, offlineRuntime, autoCapture, capture])
+  }, [active, status, offlineRuntime, capture])
 
   const selectDevice = useCallback((deviceId: string) => {
-    setActiveDeviceId(deviceId)
+    setRequestedDeviceId(deviceId)
   }, [])
 
   const switchCamera = useCallback(() => {
     if (devices.length < 2) return
-    const currentIndex = devices.findIndex((d) => d.deviceId === activeDeviceId)
+    const currentId = activeDeviceId ?? requestedDeviceId
+    const currentIndex = devices.findIndex((d) => d.deviceId === currentId)
     const next = devices[(currentIndex + 1) % devices.length]
-    if (next) setActiveDeviceId(next.deviceId)
-  }, [devices, activeDeviceId])
+    if (next) setRequestedDeviceId(next.deviceId)
+  }, [devices, activeDeviceId, requestedDeviceId])
 
   const retry = useCallback(() => {
     setAttempt((value) => value + 1)

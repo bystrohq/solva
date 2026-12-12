@@ -6,7 +6,7 @@ import { generateObject } from 'ai'
 import { z } from 'zod'
 import {
   currencyForSite,
-  detectContactLeaks,
+  detectAllContactLeaks,
   formatMoney,
   roundPrice,
 } from '@solva/shared'
@@ -429,7 +429,7 @@ function evaluateBaselineGuardrails(input: {
   const violations = new Set<GuardrailViolationKind>()
   const { draft, decision, policy, questionText, detectedOffer, proposedAmount } = input
 
-  for (const leak of detectContactLeaks(draft)) {
+  for (const leak of detectAllContactLeaks(draft)) {
     violations.add(leak)
   }
 
@@ -606,7 +606,7 @@ export function createNegotiationService(deps: NegotiationServiceDeps): Negotiat
           fallbackReason = 'llm_error'
           if (config.NODE_ENV !== 'test') {
             console.warn(
-              '[vendetodo] negotiator llm fallback:',
+              '[solva] negotiator llm fallback:',
               sanitizeForLog({
                 questionId: question.id,
                 reason: fallbackReason,

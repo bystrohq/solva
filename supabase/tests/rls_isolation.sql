@@ -120,6 +120,61 @@ begin
   exception when insufficient_privilege then
     null;
   end;
+
+  begin
+    perform count(*) from solva.ml_oauth_states;
+    raise exception 'RLS: authenticated pudo leer ml_oauth_states';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  -- Cross-tenant UPDATE and DELETE must affect 0 rows.
+  update solva.items
+  set name = 'Secuestrado'
+  where id = 'bbbbbbbb-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then
+    raise exception 'RLS: A pudo actualizar % items de B', n;
+  end if;
+
+  delete from solva.items
+  where id = 'bbbbbbbb-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then
+    raise exception 'RLS: A pudo borrar % items de B', n;
+  end if;
+
+  -- Direct writes to tenant_members must be rejected for authenticated.
+  begin
+    insert into solva.tenant_members (tenant_id, user_id, role)
+    values (
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '22222222-2222-4222-8222-222222222222',
+      'member'
+    );
+    raise exception 'RLS: authenticated pudo insertar en tenant_members';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    update solva.tenant_members
+    set role = 'admin'
+    where tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '11111111-1111-4111-8111-111111111111';
+    raise exception 'RLS: authenticated pudo actualizar tenant_members';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    delete from solva.tenant_members
+    where tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '11111111-1111-4111-8111-111111111111';
+    raise exception 'RLS: authenticated pudo borrar tenant_members';
+  exception when insufficient_privilege then
+    null;
+  end;
 end;
 $$;
 
@@ -131,6 +186,7 @@ set local role authenticated;
 do $$
 declare
   n integer;
+  item_b_name text;
 begin
   select count(*) into n
   from solva.items
@@ -145,10 +201,65 @@ begin
   if n <> 1 then
     raise exception 'RLS: B debería ver 1 item propio, ve %', n;
   end if;
+
+  select name into item_b_name
+  from solva.items
+  where id = 'bbbbbbbb-0000-4000-8000-000000000002';
+  if item_b_name <> 'Item B' then
+    raise exception 'RLS: Item B fue modificado: %', item_b_name;
+  end if;
 end;
 $$;
 
 reset role;
+
+-- Partial unique index: active ml_user_id is unique across tenants,
+-- while a disconnected connection (access_token_enc is null) releases the lock.
+do $$
+begin
+  insert into solva.ml_connections (
+    tenant_id, user_id, site_id, ml_user_id, access_token_enc
+  ) values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '11111111-1111-4111-8111-111111111111',
+    'MLA',
+    'ml-seller-999',
+    'v1.iv.tag.cipher-a'
+  );
+
+  begin
+    insert into solva.ml_connections (
+      tenant_id, user_id, site_id, ml_user_id, access_token_enc
+    ) values (
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      '22222222-2222-4222-8222-222222222222',
+      'MLA',
+      'ml-seller-999',
+      'v1.iv.tag.cipher-b'
+    );
+    raise exception 'ML uniqueness: dos tenants activos compartieron ml_user_id';
+  exception when unique_violation then
+    null;
+  end;
+
+  -- Disconnect tenant A (null token frees the active unique index).
+  update solva.ml_connections
+  set access_token_enc = null
+  where tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  -- Now tenant B can connect the same ml_user_id.
+  insert into solva.ml_connections (
+    tenant_id, user_id, site_id, ml_user_id, access_token_enc
+  ) values (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    '22222222-2222-4222-8222-222222222222',
+    'MLA',
+    'ml-seller-999',
+    'v1.iv.tag.cipher-b'
+  );
+end;
+$$;
+
 select 'RLS isolation OK' as result;
 
 rollback;

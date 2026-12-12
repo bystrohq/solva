@@ -1,4 +1,4 @@
-import { detectContactLeaks, getFeeTable, roundPrice, type RoomItem } from '@solva/shared'
+import { detectAllContactLeaks, getFeeTable, roundPrice, type RoomItem } from '@solva/shared'
 import { Check, Copy, Download, MessageCircle, Package, ShieldCheck, Store, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, CropImage, Modal, Segmented } from '../components/ui'
@@ -29,7 +29,7 @@ function buildKit(item: RoomItem): Kit {
   const clean = (text: string | undefined, field: string): string => {
     const value = text?.trim() ?? ''
     if (!value) return ''
-    if (detectContactLeaks(value).length === 0) return value
+    if (detectAllContactLeaks(value).length === 0) return value
     omitted.push(field)
     return ''
   }
@@ -69,7 +69,7 @@ function buildKit(item: RoomItem): Kit {
   // Dos campos inocentes pueden formar un teléfono al quedar juntos.
   const combined = Object.values(listings)
     .map((listing) => `${listing.title}\n${listing.description}`)
-    .some((text) => detectContactLeaks(text).length > 0)
+    .some((text) => detectAllContactLeaks(text).length > 0)
   if (combined) {
     omitted.push('algunos datos del objeto')
     name = 'Artículo en venta'

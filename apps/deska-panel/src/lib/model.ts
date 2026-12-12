@@ -9,10 +9,13 @@ import type {
   BuyerQuestion,
   CountrySite,
   Currency,
+  EvaluationResult,
   ItemSize,
   NegotiationTone,
   PanelEvaluationView,
   PanelSnapshot,
+  PriceComp,
+  RecommendedChannel,
   RoomItem,
 } from '@solva/shared'
 import type { CameraCaptureResult } from './camera'
@@ -92,6 +95,26 @@ export interface Settings {
   packingBySite: Record<CountrySite, number>
 }
 
+export type PipelineStepId = 'vision' | 'comps' | 'channels' | 'ready'
+export type PipelineStepState = 'pending' | 'active' | 'done' | 'error'
+
+export interface AgentPipelineState {
+  runId: string
+  active: boolean
+  total: number
+  completed: number
+  failed: number
+  steps: Record<PipelineStepId, PipelineStepState>
+}
+
+export interface EvaluationMeta {
+  source: EvaluationResult['source']
+  comps: PriceComp[]
+  mlFeesConfirmed: boolean
+  recommendedChannel?: RecommendedChannel
+  rationale?: string
+}
+
 export interface Toast {
   id: string
   kind: 'ok' | 'bad' | 'info'
@@ -107,6 +130,10 @@ export interface AppState {
   snapshot: PanelSnapshot
   /** Tasaciones por ítem: la del snapshot sólo cubre el activo. */
   evaluations: Record<string, PanelEvaluationView>
+  /** Metadatos locales de tasación (comparables, fuente y confirmación de costos ML). */
+  evalMeta: Record<string, EvaluationMeta>
+  /** Progreso del pipeline automático post-escaneo. Efímero (no se persiste). */
+  pipeline: AgentPipelineState | null
   photo: PhotoState | null
   decisions: Record<string, Decision>
   sizes: Record<string, ItemSize>
@@ -148,8 +175,10 @@ export interface PanelCommands {
   removeItem(itemId: string): void
   decide(itemId: string, decision: Decision): void
   setSize(itemId: string, size: ItemSize): void
-  evaluate(itemId: string): Promise<void>
+  evaluate(itemId: string, options?: { silent?: boolean; signal?: AbortSignal }): Promise<void>
+  dismissPipeline(): void
   publish(itemId: string): Promise<void>
+  publishRecommended(): Promise<void>
   delist(
     itemId: string,
     reason: 'pause' | 'sold_elsewhere' | 'sold' | 'error',
@@ -166,6 +195,13 @@ export interface PanelCommands {
   closeSettings(): void
   copy(text: string, label?: string): Promise<void>
   setTone(tone: NegotiationTone): void
+  updatePolicy(patch: {
+    floorPrice?: number
+    targetPrice?: number
+    maxAutoDiscountPct?: number
+    tone?: NegotiationTone
+    autoReply?: boolean
+  }): Promise<boolean>
 }
 
 export interface Store {

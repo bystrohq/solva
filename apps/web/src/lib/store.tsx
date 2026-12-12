@@ -22,13 +22,13 @@ import {
   type ReactNode,
 } from 'react'
 import {
-  detectContactLeaks,
-  roundPrice,
+  detectAllContactLeaks,
   type BlockReason,
   type BuyerQuestion,
   type CountrySite,
   type EvaluationResult,
   type ItemSize,
+  type NegotiationPolicy,
   type NegotiationTone,
   type PanelEvaluationView,
   type PanelSnapshot,
@@ -50,7 +50,11 @@ import {
   simulateQuestion as postSimulateQuestion,
   subscribeEvents,
 } from './api'
-import { scaleFallbackPrice, type CameraCaptureResult } from './camera'
+import {
+  detectObjectsInImage,
+  scaleFallbackPrice,
+  type CameraCaptureResult,
+} from './camera'
 import { compareChannels } from './compare'
 import {
   DEFAULT_SETTINGS,
@@ -61,22 +65,25 @@ import {
   siteLabel,
 } from './constants'
 import { getHost, type HostBridge } from './host'
-import { clamp01, money, round2, sanitizeName, uid } from './format'
+import { clamp01, money, sanitizeName, uid } from './format'
 import { dataUrlToBase64, fileToDataUrl, imageSize, isImageFile, MAX_IMAGE_BYTES } from './media'
 import {
   createSeedSnapshot,
   delistMock,
   detectObjects,
   draftAnswer,
+  estimateFallbackPrice,
   evaluationFor,
   nextQuestion,
   publishMock,
 } from './mock'
 import type {
   ActivityEvent,
+  AgentPipelineState,
   AppState,
   DataMode,
   Decision,
+  EvaluationMeta,
   PanelCommands,
   PhotoState,
   Settings,
@@ -91,6 +98,7 @@ interface Persisted {
   version: 2
   snapshot: PanelSnapshot
   evaluations: Record<string, PanelEvaluationView>
+  evalMeta?: Record<string, EvaluationMeta>
   photo: PhotoState | null
   decisions: Record<string, Decision>
   sizes: Record<string, ItemSize>
@@ -120,6 +128,8 @@ function bootstrap(): AppState {
     connection: 'offline',
     snapshot: createSeedSnapshot('MLA'),
     evaluations: {},
+    evalMeta: {},
+    pipeline: null,
     photo: null,
     decisions: {},
     sizes: {},
@@ -156,7 +166,73 @@ function evaluationView(result: EvaluationResult): PanelEvaluationView {
     comparableCount: result.comparableCount,
     priceRange: result.priceRange,
     fees: result.net.fees,
+    ...(result.recommendedChannel ? { recommendedChannel: result.recommendedChannel } : {}),
+    ...(result.directNet ? { directNet: result.directNet } : {}),
+    ...(result.fbWaKit ? { fbWaKit: result.fbWaKit } : {}),
     updatedAt: result.createdAt,
+  }
+}
+
+function evaluationMetaFrom(result: EvaluationResult): EvaluationMeta {
+  const rationaleLower = result.rationale.toLowerCase()
+  const mlFeesConfirmed =
+    result.source === 'ml-comps' ||
+    rationaleLower.includes('costos reales confirmados con mercado libre')
+  return {
+    source: result.source,
+    comps: result.comps ?? [],
+    mlFeesConfirmed,
+    ...(result.recommendedChannel ? { recommendedChannel: result.recommendedChannel } : {}),
+    ...(result.rationale ? { rationale: result.rationale } : {}),
+  }
+}
+
+/** Traduce avisos técnicos del servidor a español claro para la persona. */
+function humanizeWarning(warning: string | null | undefined): string | null {
+  const trimmed = warning?.trim()
+  if (!trimmed) return null
+  const lower = trimmed.toLowerCase()
+  if (lower.includes('llm_api_key')) {
+    return 'Usamos detección local para marcar tus objetos. Podés editar nombres y precios antes de tasar.'
+  }
+  if (lower.includes('501') || lower.includes('not_implemented')) {
+    return 'Esta función todavía se está ejecutando en modo local.'
+  }
+  if (
+    lower.includes('localhost:3456') ||
+    lower.includes('/api/scan-room') ||
+    lower.includes('/api/items/') ||
+    lower.includes('backend real')
+  ) {
+    return 'Trabajamos con estimación local mientras el servicio remoto no está disponible.'
+  }
+  return trimmed
+}
+
+function manualFallbackItem(roomId: string): {
+  items: RoomItem[]
+  sizes: Record<string, ItemSize>
+  notice: string
+} {
+  const now = new Date().toISOString()
+  const id = uid('itm')
+  return {
+    items: [
+      {
+        id,
+        roomId,
+        name: 'Objeto principal',
+        condition: 'used',
+        quantity: 1,
+        status: 'draft',
+        price: 0,
+        bbox: { x: 0.22, y: 0.18, w: 0.56, h: 0.62, label: 'objeto', confidence: 1 },
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+    sizes: { [id]: 'medium' },
+    notice: 'Foto cargada. Acomodá el recuadro, poné el nombre y tocá Tasar con IA.',
   }
 }
 
@@ -196,6 +272,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const hostRef = useRef<HostBridge>(getHost())
   const bootedRef = useRef(false)
   const processedRef = useRef(new Set<string>())
+  const pipelineRunRef = useRef<string | null>(null)
+  const pipelineAbortRef = useRef<AbortController | null>(null)
 
   const set = useCallback((updater: AppState | ((previous: AppState) => AppState)) => {
     setState((previous) => {
@@ -211,6 +289,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [set],
   )
+
+  const cancelPipeline = useCallback(
+    (clear = true) => {
+      pipelineRunRef.current = null
+      pipelineAbortRef.current?.abort()
+      pipelineAbortRef.current = null
+      if (clear) {
+        set((previous) => (previous.pipeline ? { ...previous, pipeline: null } : previous))
+      }
+    },
+    [set],
+  )
+
+  const dismissPipeline = useCallback(() => {
+    cancelPipeline(true)
+  }, [cancelPipeline])
+
+  const startVisionPipeline = useCallback((): { runId: string; controller: AbortController } => {
+    pipelineAbortRef.current?.abort()
+    const runId = uid('pipe')
+    const controller = new AbortController()
+    pipelineRunRef.current = runId
+    pipelineAbortRef.current = controller
+    const nextPipeline: AgentPipelineState = {
+      runId,
+      active: true,
+      total: 0,
+      completed: 0,
+      failed: 0,
+      steps: {
+        vision: 'active',
+        comps: 'pending',
+        channels: 'pending',
+        ready: 'pending',
+      },
+    }
+    set((previous) => ({ ...previous, pipeline: nextPipeline }))
+    return { runId, controller }
+  }, [set])
+
+  useEffect(() => {
+    return () => {
+      pipelineAbortRef.current?.abort()
+      pipelineRunRef.current = null
+    }
+  }, [])
 
   // --- Tema: `auto` sigue al sistema y reacciona si cambia en vivo --------
   useEffect(() => {
@@ -259,6 +383,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         connection: serverUp ? 'live' : 'offline',
         snapshot,
         evaluations: saved?.evaluations ?? {},
+        evalMeta: saved?.evalMeta ?? {},
+        pipeline: null,
         photo: saved?.photo ?? null,
         decisions: saved?.decisions ?? {},
         sizes:
@@ -289,6 +415,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         version: 2,
         snapshot: state.snapshot,
         evaluations: state.evaluations,
+        evalMeta: state.evalMeta,
         photo: state.photo,
         decisions: state.decisions,
         sizes: state.sizes,
@@ -306,6 +433,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     state.ready,
     state.snapshot,
     state.evaluations,
+    state.evalMeta,
     state.photo,
     state.decisions,
     state.sizes,
@@ -420,33 +548,95 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // --- Comandos -----------------------------------------------------------
   const setTab = useCallback((tab: Tab) => set((previous) => ({ ...previous, tab })), [set])
 
-  const syncPolicyToServer = useCallback(
-    (patch: { autoReply?: boolean; tone?: NegotiationTone }) => {
+  const updatePolicy = useCallback(
+    async (patch: {
+      floorPrice?: number
+      targetPrice?: number
+      maxAutoDiscountPct?: number
+      tone?: NegotiationTone
+      autoReply?: boolean
+    }): Promise<boolean> => {
       const current = stateRef.current
-      if (current.mode !== 'live') return
       const existing = current.snapshot.policy
-      const activeItem =
+      const active =
         current.snapshot.items.find((item) => item.id === current.snapshot.activeItemId) ??
         current.snapshot.items[0]
-      const targetPrice = existing?.targetPrice ?? activeItem?.price ?? 100_000
-      const floorPrice = Math.min(
-        targetPrice,
-        existing?.floorPrice ?? Math.round(targetPrice * 0.85),
-      )
-      void savePolicy({
+      const fallbackTarget = existing?.targetPrice ?? (active?.price && active.price > 0 ? active.price : 100_000)
+      const fallbackFloor = existing?.floorPrice ?? Math.round(fallbackTarget * 0.75)
+
+      const floorPrice = patch.floorPrice ?? fallbackFloor
+      const targetPrice = patch.targetPrice ?? fallbackTarget
+      const maxAutoDiscountPct = patch.maxAutoDiscountPct ?? existing?.maxAutoDiscountPct ?? 15
+      const tone = patch.tone ?? existing?.tone ?? 'friendly'
+      const autoReply = patch.autoReply ?? existing?.autoReply ?? current.settings.autoPilot
+
+      if (!Number.isFinite(floorPrice) || floorPrice < 0) {
+        pushToast('bad', 'El precio mínimo no puede ser negativo.')
+        return false
+      }
+      if (!Number.isFinite(targetPrice) || targetPrice < floorPrice) {
+        pushToast('bad', 'El precio objetivo tiene que ser igual o mayor al mínimo.')
+        return false
+      }
+      if (
+        !Number.isFinite(maxAutoDiscountPct) ||
+        maxAutoDiscountPct < 0 ||
+        maxAutoDiscountPct > 80
+      ) {
+        pushToast('bad', 'El descuento máximo tiene que estar entre 0% y 80%.')
+        return false
+      }
+
+      const nextLocal: NegotiationPolicy = {
         itemId: existing?.itemId ?? null,
         floorPrice,
         targetPrice,
-        maxAutoDiscountPct: existing?.maxAutoDiscountPct ?? 15,
+        maxAutoDiscountPct: Math.round(maxAutoDiscountPct),
         minMarginPct: existing?.minMarginPct ?? 20,
-        autoReply: patch.autoReply ?? current.settings.autoPilot,
-        tone: patch.tone ?? existing?.tone ?? 'friendly',
+        autoReply,
+        tone,
         blockedTerms: existing?.blockedTerms ?? [],
-      }).catch(() => {
-        /* sincronización best-effort */
-      })
+        updatedAt: new Date().toISOString(),
+      }
+
+      let committed = nextLocal
+      if (current.mode === 'live') {
+        try {
+          committed = await savePolicy({
+            itemId: nextLocal.itemId,
+            floorPrice: nextLocal.floorPrice,
+            targetPrice: nextLocal.targetPrice,
+            maxAutoDiscountPct: nextLocal.maxAutoDiscountPct,
+            minMarginPct: nextLocal.minMarginPct,
+            autoReply: nextLocal.autoReply,
+            tone: nextLocal.tone,
+            blockedTerms: nextLocal.blockedTerms,
+          })
+        } catch (error) {
+          if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
+            pushToast(
+              'bad',
+              error instanceof Error ? error.message : 'No pude guardar las reglas de negociación.',
+            )
+            return false
+          }
+        }
+      }
+
+      set((previous) => ({
+        ...previous,
+        snapshot: {
+          ...previous.snapshot,
+          policy: committed,
+        },
+        settings:
+          patch.autoReply !== undefined
+            ? { ...previous.settings, autoPilot: committed.autoReply }
+            : previous.settings,
+      }))
+      return true
     },
-    [],
+    [pushToast, set],
   )
 
   const setSettings = useCallback(
@@ -456,14 +646,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         settings: { ...previous.settings, ...patch },
       }))
       if (patch.autoPilot !== undefined) {
-        syncPolicyToServer({ autoReply: patch.autoPilot })
+        void updatePolicy({ autoReply: patch.autoPilot })
       }
     },
-    [set, syncPolicyToServer],
+    [set, updatePolicy],
   )
 
   const setMode = useCallback(
     async (mode: DataMode) => {
+      cancelPipeline(true)
       if (mode === 'mock') {
         set((previous) => ({
           ...previous,
@@ -476,7 +667,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const up = await isServerUp()
       if (!up) {
-        pushToast('bad', 'No hay servidor en localhost:3456. Seguimos en simulación.')
+        pushToast('bad', 'No pudimos conectar con el servicio. Seguimos en modo simulación.')
         set((previous) => ({ ...previous, mode: 'mock', connection: 'offline' }))
         return
       }
@@ -489,18 +680,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           connection: 'live',
           lastSyncAt: live.updatedAt,
         }))
-        pushToast('ok', 'Conectado al servidor local.')
+        pushToast('ok', 'Conectado en vivo.')
       } catch (error) {
         pushToast('bad', error instanceof Error ? error.message : 'No pude leer el estado.')
       }
     },
-    [pushToast, set],
+    [cancelPipeline, pushToast, set],
   )
 
   const setSite = useCallback(
     async (site: CountrySite) => {
       const current = stateRef.current
       if (current.snapshot.ml.siteId === site) return
+      cancelPipeline(true)
       const option = SITE_OPTIONS.find((candidate) => candidate.site === site)
       const base = current.photo
         ? {
@@ -521,6 +713,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ml: { ...base.ml, siteId: site },
         },
         evaluations: {},
+        evalMeta: {},
         decisions: {},
         sizes: {},
         listings: {},
@@ -533,7 +726,272 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }))
       pushToast('info', `País: ${option?.country ?? site}. Precios de ejemplo recalculados.`)
     },
+    [cancelPipeline, pushToast, set],
+  )
+
+  const evaluateOne = useCallback(
+    async (
+      itemId: string,
+      options?: { silent?: boolean; signal?: AbortSignal },
+    ): Promise<'ok' | 'error' | 'aborted'> => {
+      if (options?.signal?.aborted) return 'aborted'
+      const current = stateRef.current
+      const item = current.snapshot.items.find((candidate) => candidate.id === itemId)
+      if (!item) return 'error'
+      const price = item.price ?? 0
+      const isLive = current.mode === 'live'
+      const site = current.snapshot.ml.siteId
+      const size = current.sizes[itemId] ?? 'medium'
+
+      set((previous) => ({
+        ...previous,
+        busy: previous.busy.includes(`evaluate:${itemId}`)
+          ? previous.busy
+          : [...previous.busy, `evaluate:${itemId}`],
+      }))
+      try {
+        let view: PanelEvaluationView
+        let meta: EvaluationMeta
+        let note: string | null = null
+
+        if (isLive) {
+          try {
+            const result = await evaluateItem(itemId, {
+              ...(price > 0 ? { price } : {}),
+              size,
+              channel: 'ml',
+              condition: item.condition,
+              packagingCost: current.settings.packingBySite[site],
+            })
+            if (options?.signal?.aborted) return 'aborted'
+            view = evaluationView(result)
+            meta = evaluationMetaFrom(result)
+          } catch (error) {
+            if (options?.signal?.aborted) return 'aborted'
+            if (error instanceof ApiError && error.status === 409) {
+              if (!options?.silent) {
+                pushToast(
+                  'bad',
+                  'No encontramos comparables suficientes. Ingresá un precio estimado y volvé a tasar.',
+                )
+                document.getElementById('room-price-input')?.focus()
+              }
+              return 'error'
+            }
+            if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
+              throw error
+            }
+            const effectivePrice =
+              price > 0 ? price : estimateFallbackPrice(item.name, size, site)
+            view = evaluationFor({
+              site,
+              itemId,
+              price: effectivePrice,
+              size,
+            })
+            meta = {
+              source: 'model',
+              comps: [],
+              mlFeesConfirmed: false,
+              rationale: view.rationale,
+            }
+            note = 'Tasación calculada con tabla oficial de Mercado Libre en modo local.'
+          }
+        } else {
+          const effectivePrice =
+            price > 0 ? price : estimateFallbackPrice(item.name, size, site)
+          view = evaluationFor({
+            site,
+            itemId,
+            price: effectivePrice,
+            size,
+          })
+          meta = {
+            source: 'model',
+            comps: [],
+            mlFeesConfirmed: false,
+            rationale: view.rationale,
+          }
+        }
+
+        if (options?.signal?.aborted) return 'aborted'
+
+        set((previous) => {
+          const keepSelection = Boolean(options?.silent)
+          const nextActiveId = keepSelection ? previous.snapshot.activeItemId : itemId
+          const nextSnapshotEval =
+            nextActiveId === itemId ? view : previous.snapshot.evaluation
+          return {
+            ...previous,
+            evaluations: { ...previous.evaluations, [itemId]: view },
+            evalMeta: { ...previous.evalMeta, [itemId]: meta },
+            snapshot: {
+              ...previous.snapshot,
+              evaluation: nextSnapshotEval,
+              activeItemId: nextActiveId,
+              items: previous.snapshot.items.map((candidate) =>
+                candidate.id === itemId
+                  ? {
+                      ...candidate,
+                      status: candidate.status === 'draft' ? 'evaluated' : candidate.status,
+                      price: view.suggestedPrice,
+                      updatedAt: new Date().toISOString(),
+                    }
+                  : candidate,
+              ),
+            },
+            serverNote: note ?? previous.serverNote,
+            activity: [
+              event('evaluate', `Tasado: ${item.name}`, {
+                itemId,
+                detail: `${money(view.suggestedPrice, view.currency)} · neto ML ${money(
+                  view.netPerUnit,
+                  view.currency,
+                )}`,
+              }),
+              ...previous.activity,
+            ].slice(0, 60),
+            ...(options?.silent
+              ? {}
+              : {
+                  toast: {
+                    id: uid('toast'),
+                    kind: note ? 'info' : 'ok',
+                    text:
+                      note ??
+                      `Tasado en ${money(view.suggestedPrice, view.currency)}. Mirá el neto por canal.`,
+                  },
+                }),
+          }
+        })
+        return 'ok'
+      } catch (error) {
+        if (!options?.silent && !options?.signal?.aborted) {
+          pushToast(
+            'bad',
+            error instanceof Error ? error.message : 'No pude tasar ese objeto.',
+          )
+        }
+        return options?.signal?.aborted ? 'aborted' : 'error'
+      } finally {
+        set((previous) => ({
+          ...previous,
+          busy: previous.busy.filter((key) => key !== `evaluate:${itemId}`),
+        }))
+      }
+    },
     [pushToast, set],
+  )
+
+  const evaluate = useCallback(
+    async (itemId: string, options?: { silent?: boolean; signal?: AbortSignal }) => {
+      await evaluateOne(itemId, options)
+    },
+    [evaluateOne],
+  )
+
+  const runPostScanPipeline = useCallback(
+    async (runId: string, controller: AbortController, itemIds: string[]) => {
+      const targets = itemIds.slice(0, 4)
+      if (targets.length === 0) {
+        if (pipelineRunRef.current === runId) cancelPipeline(true)
+        return
+      }
+      if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+
+      set((previous) => ({
+        ...previous,
+        pipeline: {
+          runId,
+          active: true,
+          total: targets.length,
+          completed: 0,
+          failed: 0,
+          steps: {
+            vision: 'done',
+            comps: 'active',
+            channels: 'pending',
+            ready: 'pending',
+          },
+        },
+      }))
+
+      let completed = 0
+      let failed = 0
+      let cursor = 0
+
+      const worker = async () => {
+        while (cursor < targets.length) {
+          if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+          const index = cursor
+          cursor += 1
+          const id = targets[index]
+          if (!id) continue
+          const outcome = await evaluateOne(id, { silent: true, signal: controller.signal })
+          if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+          if (outcome === 'ok') completed += 1
+          else if (outcome === 'error') failed += 1
+
+          set((previous) => {
+            if (!previous.pipeline || previous.pipeline.runId !== runId) return previous
+            return {
+              ...previous,
+              pipeline: {
+                ...previous.pipeline,
+                completed,
+                failed,
+                steps: {
+                  vision: 'done',
+                  comps: completed + failed >= targets.length ? (completed > 0 ? 'done' : 'error') : 'active',
+                  channels: completed > 0 ? 'active' : 'pending',
+                  ready: 'pending',
+                },
+              },
+            }
+          })
+        }
+      }
+
+      const concurrency = Math.min(2, targets.length)
+      await Promise.all(Array.from({ length: concurrency }, () => worker()))
+
+      if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+
+      const allFailed = completed === 0 && failed > 0
+      set((previous) => {
+        if (!previous.pipeline || previous.pipeline.runId !== runId) return previous
+        return {
+          ...previous,
+          pipeline: {
+            ...previous.pipeline,
+            active: false,
+            completed,
+            failed,
+            steps: {
+              vision: 'done',
+              comps: allFailed ? 'error' : 'done',
+              channels: allFailed ? 'error' : 'done',
+              ready: allFailed ? 'error' : 'done',
+            },
+          },
+        }
+      })
+
+      if (completed > 0) {
+        pushToast(
+          'ok',
+          completed === 1
+            ? 'Listo: 1 objeto tasado con comparativa de canales.'
+            : `Listo: ${completed} objetos tasados con comparativa de canales.`,
+        )
+      } else if (failed > 0) {
+        pushToast(
+          'info',
+          'Objetos marcados. Poné un precio estimado y tocá Tasar con IA.',
+        )
+      }
+    },
+    [cancelPipeline, evaluateOne, pushToast, set],
   )
 
   const adoptScan = useCallback(
@@ -546,6 +1004,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sizeOverrides?: Record<string, ItemSize>,
     ) => {
       const now = new Date().toISOString()
+      const cleanNote = humanizeWarning(note)
       const normalized = items.map((item) => ({
         ...item,
         status: 'draft' as const,
@@ -567,15 +1026,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           updatedAt: now,
         },
         evaluations: {},
+        evalMeta: {},
         decisions: {},
         sizes,
         listings: {},
-        serverNote: note,
+        serverNote: cleanNote,
         activity: [
-          event('scan', `${normalized.length} objetos detectados`, {
+          event('scan', `${normalized.length} ${normalized.length === 1 ? 'objeto detectado' : 'objetos detectados'}`, {
             detail:
               mode === 'live'
-                ? 'POST /api/scan-room'
+                ? 'Escaneo con visión IA'
                 : photo.source === 'demo'
                   ? 'Foto de ejemplo (ilustración)'
                   : photo.name,
@@ -584,8 +1044,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ].slice(0, 60),
         toast: {
           id: uid('toast'),
-          kind: note ? 'info' : 'ok',
-          text: note ?? `Detectamos ${normalized.length} objetos. Confirmá los que quieras vender.`,
+          kind: cleanNote ? 'info' : 'ok',
+          text:
+            cleanNote ??
+            `Detectamos ${normalized.length} ${normalized.length === 1 ? 'objeto' : 'objetos'}. Confirmá los que quieras vender.`,
         },
       }))
     },
@@ -602,10 +1064,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         pushToast('bad', 'La foto supera los 8 MB. Achicala un poco y volvé a probar.')
         return
       }
+      const { runId, controller } = startVisionPipeline()
       set((previous) => ({ ...previous, busy: [...previous.busy, 'scan'] }))
       try {
         const dataUrl = await fileToDataUrl(file)
         const size = await imageSize(dataUrl)
+        if (pipelineRunRef.current !== runId || controller.signal.aborted) return
         const photo: PhotoState = {
           src: dataUrl,
           name: file.name,
@@ -623,31 +1087,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               imageBase64: dataUrlToBase64(dataUrl),
               mimeType: file.type,
             })
-            adoptScan(result.items, photo, result.warnings?.[0] ?? null, 'live', result.roomId)
-            return
+            if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+            const isDemoFallback = result.warnings.some((w) =>
+              w.toLowerCase().includes('llm_api_key'),
+            )
+            if (!isDemoFallback) {
+              adoptScan(result.items, photo, result.warnings?.[0] ?? null, 'live', result.roomId)
+              if (result.items.length > 0) {
+                void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              } else {
+                cancelPipeline(true)
+              }
+              return
+            }
           } catch (error) {
             const notReady =
               error instanceof ApiError && (error.notImplemented || error.offline)
             if (!notReady) throw error
-            adoptScan(
-              detectObjects({
-                site: current.snapshot.ml.siteId,
-                roomId: current.snapshot.roomId,
-              }),
-              photo,
-              'El servidor todavía no expone /api/scan-room. Usamos detección simulada.',
-              'mock',
-            )
-            return
           }
         }
-        adoptScan(
-          detectObjects({ site: current.snapshot.ml.siteId, roomId: current.snapshot.roomId }),
-          photo,
-          null,
-          'mock',
-        )
+
+        const detected = await detectObjectsInImage(dataUrl, {
+          site: current.snapshot.ml.siteId,
+          roomId: current.snapshot.roomId,
+        })
+        if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+
+        if (detected && detected.items.length > 0) {
+          adoptScan(detected.items, photo, null, 'mock', undefined, detected.sizes)
+          void runPostScanPipeline(runId, controller, detected.items.map((item) => item.id))
+        } else {
+          const fallback = manualFallbackItem(current.snapshot.roomId)
+          adoptScan(fallback.items, photo, fallback.notice, 'mock', undefined, fallback.sizes)
+          cancelPipeline(true)
+        }
       } catch (error) {
+        cancelPipeline(true)
         pushToast('bad', error instanceof Error ? error.message : 'No pude leer la foto.')
       } finally {
         set((previous) => ({
@@ -656,7 +1131,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }))
       }
     },
-    [adoptScan, pushToast, set],
+    [adoptScan, cancelPipeline, pushToast, runPostScanPipeline, set, startVisionPipeline],
   )
 
   const openCamera = useCallback(
@@ -670,6 +1145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const captureFromCamera = useCallback(
     async (capture: CameraCaptureResult) => {
+      const { runId, controller } = startVisionPipeline()
       set((previous) => ({
         ...previous,
         cameraOpen: false,
@@ -714,21 +1190,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               imageBase64: dataUrlToBase64(capture.dataUrl),
               mimeType: 'image/jpeg',
             })
+            if (pipelineRunRef.current !== runId || controller.signal.aborted) return
             const isDemoFallback = result.warnings.some((w) =>
-              w.toLowerCase().includes('llm_api_key no configurada'),
+              w.toLowerCase().includes('llm_api_key'),
             )
             if (!isDemoFallback || localItems.length === 0) {
               adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
+              if (result.items.length > 0) {
+                void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              } else {
+                cancelPipeline(true)
+              }
               return
             }
             adoptScan(
               localItems,
               photo,
-              'Objetos detectados en cámara. Configurá LLM_API_KEY para identificación completa con IA.',
+              'Objetos detectados en cámara. Podés ajustar nombres y precios antes de publicar.',
               'mock',
               undefined,
               localSizes,
             )
+            void runPostScanPipeline(runId, controller, localItems.map((item) => item.id))
             return
           } catch (error) {
             const notReady =
@@ -739,15 +1222,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         if (localItems.length > 0) {
           adoptScan(localItems, photo, null, 'mock', undefined, localSizes)
+          void runPostScanPipeline(runId, controller, localItems.map((item) => item.id))
         } else {
-          adoptScan(
-            [],
-            photo,
-            'Foto capturada. Agregá un objeto o volvé a apuntar la cámara.',
-            'mock',
-          )
+          const detected = await detectObjectsInImage(capture.dataUrl, {
+            site: current.snapshot.ml.siteId,
+            roomId: current.snapshot.roomId,
+          })
+          if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+          if (detected && detected.items.length > 0) {
+            adoptScan(detected.items, photo, null, 'mock', undefined, detected.sizes)
+            void runPostScanPipeline(runId, controller, detected.items.map((item) => item.id))
+          } else {
+            const fallback = manualFallbackItem(current.snapshot.roomId)
+            adoptScan(fallback.items, photo, fallback.notice, 'mock', undefined, fallback.sizes)
+            cancelPipeline(true)
+          }
         }
       } catch (error) {
+        cancelPipeline(true)
         pushToast('bad', error instanceof Error ? error.message : 'No pude procesar la captura.')
       } finally {
         set((previous) => ({
@@ -756,10 +1248,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }))
       }
     },
-    [adoptScan, pushToast, set],
+    [adoptScan, cancelPipeline, pushToast, runPostScanPipeline, set, startVisionPipeline],
   )
 
   const loadDemoPhoto = useCallback(async () => {
+    cancelPipeline(true)
     try {
       const size = await imageSize(DEMO_PHOTO_URL)
       const photo: PhotoState = {
@@ -804,6 +1297,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           evaluation,
         },
         evaluations: evaluation ? { [evaluation.itemId]: evaluation } : {},
+        evalMeta: {},
         decisions: {},
         sizes: Object.fromEntries(items.map((item) => [item.id, templateSize(item.name)])),
         listings: {},
@@ -822,12 +1316,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch {
       pushToast('bad', 'No pude cargar la foto de ejemplo.')
     }
-  }, [pushToast, set])
+  }, [cancelPipeline, pushToast, set])
 
   const clearPhoto = useCallback(() => {
+    cancelPipeline(true)
     set((previous) => ({ ...previous, photo: null }))
     pushToast('info', 'Foto quitada. Podés subir otra cuando quieras.')
-  }, [pushToast, set])
+  }, [cancelPipeline, pushToast, set])
 
   const rescan = useCallback(async () => {
     const current = stateRef.current
@@ -835,12 +1330,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       pushToast('info', 'Primero subí una foto del cuarto.')
       return
     }
+    const { runId, controller } = startVisionPipeline()
     set((previous) => ({ ...previous, busy: [...previous.busy, 'scan'] }))
     try {
-      if (
-        current.mode === 'live' &&
-        current.photo.source === 'upload'
-      ) {
+      if (current.photo.source === 'demo') {
+        adoptScan(
+          detectObjects({
+            site: current.snapshot.ml.siteId,
+            roomId: current.snapshot.roomId,
+          }),
+          current.photo,
+          null,
+          'mock',
+        )
+        cancelPipeline(true)
+        return
+      }
+
+      if (current.mode === 'live') {
         try {
           const result = await scanRoom({
             roomId: current.snapshot.roomId,
@@ -848,22 +1355,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             imageBase64: dataUrlToBase64(current.photo.src),
             mimeType: 'image/jpeg',
           })
-          adoptScan(result.items, current.photo, result.warnings?.[0] ?? null, 'live', result.roomId)
-          return
+          if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+          const isDemoFallback = result.warnings.some((w) =>
+            w.toLowerCase().includes('llm_api_key'),
+          )
+          if (!isDemoFallback) {
+            adoptScan(result.items, current.photo, result.warnings?.[0] ?? null, 'live', result.roomId)
+            if (result.items.length > 0) {
+              void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+            } else {
+              cancelPipeline(true)
+            }
+            return
+          }
         } catch (error) {
           if (!(error instanceof ApiError && (error.notImplemented || error.offline))) throw error
         }
       }
-      adoptScan(
-        detectObjects({
-          site: current.snapshot.ml.siteId,
-          roomId: current.snapshot.roomId,
-        }),
-        current.photo,
-        null,
-        'mock',
-      )
+
+      const detected = await detectObjectsInImage(current.photo.src, {
+        site: current.snapshot.ml.siteId,
+        roomId: current.snapshot.roomId,
+      })
+      if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+      if (detected && detected.items.length > 0) {
+        adoptScan(detected.items, current.photo, null, 'mock', undefined, detected.sizes)
+        void runPostScanPipeline(runId, controller, detected.items.map((item) => item.id))
+      } else {
+        const fallback = manualFallbackItem(current.snapshot.roomId)
+        adoptScan(fallback.items, current.photo, fallback.notice, 'mock', undefined, fallback.sizes)
+        cancelPipeline(true)
+      }
     } catch (error) {
+      cancelPipeline(true)
       pushToast('bad', error instanceof Error ? error.message : 'No pude volver a detectar.')
     } finally {
       set((previous) => ({
@@ -871,7 +1395,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         busy: previous.busy.filter((key) => key !== 'scan'),
       }))
     }
-  }, [adoptScan, pushToast, set])
+  }, [adoptScan, cancelPipeline, pushToast, runPostScanPipeline, set, startVisionPipeline])
 
   const selectItem = useCallback(
     (itemId: string | null) =>
@@ -891,7 +1415,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       set((previous) => {
         const priceChanged = patch.price !== undefined
         const evaluations = { ...previous.evaluations }
-        if (priceChanged) delete evaluations[itemId]
+        const evalMeta = { ...previous.evalMeta }
+        if (priceChanged) {
+          delete evaluations[itemId]
+          delete evalMeta[itemId]
+        }
         return {
           ...previous,
           snapshot: {
@@ -911,6 +1439,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             }),
           },
           evaluations,
+          evalMeta,
         }
       })
     },
@@ -978,6 +1507,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const items = previous.snapshot.items.filter((item) => item.id !== itemId)
         const evaluations = { ...previous.evaluations }
         delete evaluations[itemId]
+        const evalMeta = { ...previous.evalMeta }
+        delete evalMeta[itemId]
         const decisions = { ...previous.decisions }
         delete decisions[itemId]
         const sizes = { ...previous.sizes }
@@ -997,6 +1528,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 : previous.snapshot.evaluation,
           },
           evaluations,
+          evalMeta,
           decisions,
           sizes,
           kitItemId: previous.kitItemId === itemId ? null : previous.kitItemId,
@@ -1025,124 +1557,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [set],
   )
 
-  const evaluate = useCallback(
-    async (itemId: string) => {
+  const publishOne = useCallback(
+    async (itemId: string, options?: { silent?: boolean }): Promise<boolean> => {
       const current = stateRef.current
       const item = current.snapshot.items.find((candidate) => candidate.id === itemId)
-      if (!item) return
-      const price = item.price ?? 0
-      const isLive = current.mode === 'live'
-      if (!isLive && price <= 0) {
-        pushToast('bad', 'Poné un precio estimado antes de tasar.')
-        return
-      }
-      set((previous) => ({ ...previous, busy: [...previous.busy, `evaluate:${itemId}`] }))
-      try {
-        let view: PanelEvaluationView
-        let note: string | null = null
-        if (isLive) {
-          try {
-            const result = await evaluateItem(itemId, {
-              ...(price > 0 ? { price } : {}),
-              size: current.sizes[itemId] ?? 'medium',
-              channel: 'ml',
-              condition: item.condition,
-              packagingCost: current.settings.packingBySite[current.snapshot.ml.siteId],
-            })
-            view = evaluationView(result)
-          } catch (error) {
-            if (error instanceof ApiError && error.status === 409) {
-              pushToast(
-                'bad',
-                'No encontramos comparables suficientes. Ingresá un precio estimado y volvé a tasar.',
-              )
-              return
-            }
-            if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
-              throw error
-            }
-            if (price <= 0) {
-              pushToast('bad', 'El servidor no respondió. Poné un precio estimado para tasar local.')
-              return
-            }
-            view = evaluationFor({
-              site: current.snapshot.ml.siteId,
-              itemId,
-              price,
-              size: current.sizes[itemId] ?? 'medium',
-            })
-            note = 'El servidor todavía no expone /api/items/:id/evaluate. Tasamos local.'
-          }
-        } else {
-          view = evaluationFor({
-            site: current.snapshot.ml.siteId,
-            itemId,
-            price,
-            size: current.sizes[itemId] ?? 'medium',
-          })
-        }
-        set((previous) => ({
-          ...previous,
-          evaluations: { ...previous.evaluations, [itemId]: view },
-          snapshot: {
-            ...previous.snapshot,
-            evaluation: view,
-            activeItemId: itemId,
-            items: previous.snapshot.items.map((candidate) =>
-              candidate.id === itemId
-                ? {
-                    ...candidate,
-                    status: candidate.status === 'draft' ? 'evaluated' : candidate.status,
-                    price: view.suggestedPrice,
-                    updatedAt: new Date().toISOString(),
-                  }
-                : candidate,
-            ),
-          },
-          serverNote: note ?? previous.serverNote,
-          activity: [
-            event('evaluate', `Tasado: ${item.name}`, {
-              itemId,
-              detail: `${money(view.suggestedPrice, view.currency)} · neto ML ${money(
-                view.netPerUnit,
-                view.currency,
-              )}`,
-            }),
-            ...previous.activity,
-          ].slice(0, 60),
-          toast: {
-            id: uid('toast'),
-            kind: note ? 'info' : 'ok',
-            text:
-              note ?? `Tasado en ${money(view.suggestedPrice, view.currency)}. Mirá el neto por canal.`,
-          },
-        }))
-      } catch (error) {
-        pushToast(
-          'bad',
-          error instanceof Error ? error.message : 'No pude tasar ese objeto.',
-        )
-      } finally {
-        set((previous) => ({
-          ...previous,
-          busy: previous.busy.filter((key) => key !== `evaluate:${itemId}`),
-        }))
-      }
-    },
-    [pushToast, set],
-  )
-
-  const publish = useCallback(
-    async (itemId: string) => {
-      const current = stateRef.current
-      const item = current.snapshot.items.find((candidate) => candidate.id === itemId)
-      if (!item) return
+      if (!item) return false
       const price = priceOf(item, current.evaluations)
       if (price <= 0) {
-        pushToast('bad', 'Primero poné un precio y tasá el objeto.')
-        return
+        if (!options?.silent) pushToast('bad', 'Primero poné un precio y tasá el objeto.')
+        return false
       }
-      set((previous) => ({ ...previous, busy: [...previous.busy, `publish:${itemId}`] }))
+      set((previous) => ({
+        ...previous,
+        busy: previous.busy.includes(`publish:${itemId}`)
+          ? previous.busy
+          : [...previous.busy, `publish:${itemId}`],
+      }))
       try {
         let published: { item: RoomItem; url: string; mlItemId: string } | null = null
         let note: string | null = null
@@ -1166,18 +1596,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               throw error
             }
             published = publishMock(item, current.snapshot.ml.siteId)
-            note = 'El servidor todavía no publica (501). Publicación simulada para la demo.'
+            note = 'Publicación guardada en modo simulación local.'
           }
         } else {
           published = publishMock(item, current.snapshot.ml.siteId)
         }
-        if (!published) return
+        if (!published) return false
 
         set((previous) => ({
           ...previous,
           snapshot: {
             ...previous.snapshot,
-            activeItemId: itemId,
+            activeItemId: options?.silent ? previous.snapshot.activeItemId : itemId,
             items: previous.snapshot.items.map((candidate) =>
               candidate.id === itemId ? published.item : candidate,
             ),
@@ -1188,28 +1618,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             [itemId]: { url: published.url, publishedAt: new Date().toISOString() },
           },
           serverNote: note ?? previous.serverNote,
-          activity: [
-            event('publish', `${item.name} publicado en Mercado Libre`, {
-              itemId,
-              detail: published.mlItemId,
-            }),
-            ...previous.activity,
-          ].slice(0, 60),
-          toast: {
-            id: uid('toast'),
-            kind: note ? 'info' : 'ok',
-            text: note ?? 'Publicado en Mercado Libre. Ya está en la mesa de ventas.',
-          },
+          ...(options?.silent
+            ? {}
+            : {
+                activity: [
+                  event('publish', `${item.name} publicado en Mercado Libre`, {
+                    itemId,
+                    detail: published.mlItemId,
+                  }),
+                  ...previous.activity,
+                ].slice(0, 60),
+                toast: {
+                  id: uid('toast'),
+                  kind: note ? 'info' : 'ok',
+                  text: note ?? 'Publicado en Mercado Libre. Ya está en la mesa de ventas.',
+                },
+              }),
         }))
 
-        void hostRef.current
-          .notify({ title: 'Solva', body: `${item.name} está en Mercado Libre.` })
-          .catch(() => {})
+        if (!options?.silent) {
+          void hostRef.current
+            .notify({ title: 'Solva', body: `${item.name} está en Mercado Libre.` })
+            .catch(() => {})
+        }
+        return true
       } catch (error) {
-        pushToast(
-          'bad',
-          error instanceof Error ? error.message : 'No pude publicar en Mercado Libre.',
-        )
+        if (!options?.silent) {
+          pushToast(
+            'bad',
+            error instanceof Error ? error.message : 'No pude publicar en Mercado Libre.',
+          )
+        }
+        return false
       } finally {
         set((previous) => ({
           ...previous,
@@ -1219,6 +1659,73 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [pushToast, set],
   )
+
+  const publish = useCallback(
+    async (itemId: string) => {
+      await publishOne(itemId)
+    },
+    [publishOne],
+  )
+
+  const publishRecommended = useCallback(async () => {
+    const targets = recommendedMlItems(stateRef.current)
+    if (targets.length === 0) {
+      pushToast('info', 'No quedan objetos recomendados pendientes para publicar en ML.')
+      return
+    }
+    set((previous) => ({
+      ...previous,
+      busy: previous.busy.includes('publish:batch')
+        ? previous.busy
+        : [...previous.busy, 'publish:batch'],
+    }))
+    let publishedCount = 0
+    let failedCount = 0
+    try {
+      for (const item of targets) {
+        const ok = await publishOne(item.id, { silent: true })
+        if (ok) publishedCount += 1
+        else failedCount += 1
+      }
+      if (publishedCount > 0) {
+        set((previous) => ({
+          ...previous,
+          activity: [
+            event(
+              'publish',
+              publishedCount === 1
+                ? '1 objeto recomendado publicado en ML'
+                : `${publishedCount} objetos recomendados publicados en ML`,
+              {
+                detail: failedCount > 0 ? `${failedCount} con error` : 'Publicación por lote',
+              },
+            ),
+            ...previous.activity,
+          ].slice(0, 60),
+        }))
+      }
+      if (publishedCount > 0 && failedCount === 0) {
+        pushToast(
+          'ok',
+          publishedCount === 1
+            ? 'Publicamos 1 objeto en Mercado Libre.'
+            : `Publicamos ${publishedCount} objetos en Mercado Libre.`,
+        )
+      } else if (publishedCount > 0) {
+        pushToast(
+          'info',
+          `Publicamos ${publishedCount} en ML. ${failedCount} no se pudieron publicar.`,
+        )
+      } else {
+        pushToast('bad', 'No pudimos publicar los objetos recomendados.')
+      }
+    } finally {
+      set((previous) => ({
+        ...previous,
+        busy: previous.busy.filter((key) => key !== 'publish:batch'),
+      }))
+    }
+  }, [publishOne, pushToast, set])
 
   const delist = useCallback(
     async (itemId: string, reason: 'pause' | 'sold_elsewhere' | 'sold' | 'error') => {
@@ -1237,7 +1744,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               throw error
             }
             updated = delistMock(item, reason)
-            note = 'El servidor todavía no despublica (501). Cambio simulado.'
+            note = 'Cambio aplicado en modo simulación local.'
           }
         } else {
           updated = delistMock(item, reason)
@@ -1439,7 +1946,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         policy,
         site: current.snapshot.ml.siteId,
       })
-      if (detectContactLeaks(text).length > 0) {
+      if (detectAllContactLeaks(text).length > 0) {
         text = 'Sí, sigue disponible. Contame qué necesitás y lo coordinamos por acá.'
       }
       set((previous) => ({
@@ -1473,7 +1980,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const answer = text.trim().slice(0, 2000)
       if (!answer) return false
 
-      const leaks = detectContactLeaks(answer)
+      const leaks = detectAllContactLeaks(answer)
       if (leaks.length > 0) {
         set((previous) => ({
           ...previous,
@@ -1654,18 +2161,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setTone = useCallback(
     (tone: NegotiationTone) => {
-      set((previous) => ({
-        ...previous,
-        snapshot: previous.snapshot.policy
-          ? {
-              ...previous.snapshot,
-              policy: { ...previous.snapshot.policy, tone, updatedAt: new Date().toISOString() },
-            }
-          : previous.snapshot,
-      }))
-      syncPolicyToServer({ tone })
+      void updatePolicy({ tone })
     },
-    [set, syncPolicyToServer],
+    [updatePolicy],
   )
 
   const commands = useMemo<PanelCommands>(
@@ -1690,7 +2188,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       decide,
       setSize,
       evaluate,
+      dismissPipeline,
       publish,
+      publishRecommended,
       delist,
       markSold,
       connectMl,
@@ -1702,6 +2202,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       closeKit,
       copy,
       setTone,
+      updatePolicy,
     }),
     [
       addItem,
@@ -1714,6 +2215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       copy,
       decide,
       delist,
+      dismissPipeline,
       evaluate,
       generateDraft,
       loadDemoPhoto,
@@ -1722,6 +2224,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openCamera,
       openKit,
       publish,
+      publishRecommended,
       pushToast,
       removeItem,
       rescan,
@@ -1735,12 +2238,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setTab,
       simulateQuestion,
       updateItem,
+      updatePolicy,
       uploadPhoto,
     ],
   )
 
   const store = useMemo<Store>(() => ({ state, commands }), [state, commands])
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
+}
+
+/** Ítems pendientes de publicar cuyo canal recomendado o elegido es Mercado Libre. */
+export function recommendedMlItems(state: AppState): RoomItem[] {
+  return state.snapshot.items.filter((item) => {
+    if (state.decisions[item.id] === 'discarded') return false
+    if (
+      item.status === 'published' ||
+      item.status === 'publishing' ||
+      item.status === 'sold' ||
+      item.status === 'delisted'
+    ) {
+      return false
+    }
+    const price = priceOf(item, state.evaluations)
+    if (price <= 0) return false
+    const decision = state.decisions[item.id]
+    if (decision === 'sell_ml') return true
+    if (decision === 'sell_direct') return false
+    const rec =
+      state.evalMeta[item.id]?.recommendedChannel ?? state.evaluations[item.id]?.recommendedChannel
+    if (rec === 'mercadolibre') return true
+    if (rec === 'fb_whatsapp') return false
+    return comparisonFor(state, item).winner === 'ml'
+  })
 }
 
 /** Comparador para la UI: precio del ítem + ajustes de la persona. */

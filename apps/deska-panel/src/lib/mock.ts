@@ -10,7 +10,7 @@
  */
 import {
   computeNetBreakdown,
-  detectContactLeaks,
+  detectAllContactLeaks,
   roundPrice,
   type BuyerQuestion,
   type CountrySite,
@@ -21,6 +21,7 @@ import {
   type PanelSnapshot,
   type RoomItem,
 } from '@solva/shared'
+import { scaleFallbackPrice } from './camera'
 import {
   DEMO_SELLER,
   ITEM_TEMPLATES,
@@ -39,11 +40,44 @@ export function mlUrl(mlItemId: string, site: CountrySite): string {
       : site === 'MLC'
         ? 'https://articulo.mercadolibre.cl'
         : 'https://articulo.mercadolibre.com.ar'
-  return `${host}/${mlItemId.replace(/^ML[A-Z]/, 'ML-')}`
+  const formatted = /^(ML[A-Z])(\d+)$/i.test(mlItemId)
+    ? mlItemId.replace(/^(ML[A-Z])(\d+)$/i, '$1-$2')
+    : mlItemId
+  return `${host}/${formatted}`
 }
 
 function iso(now: number, offsetMs = 0): string {
   return new Date(now + offsetMs).toISOString()
+}
+
+const FALLBACK_BY_SIZE_ARS: Record<ItemSize, number> = {
+  small: 35_000,
+  medium: 85_000,
+  large: 180_000,
+}
+
+const FALLBACK_KEYWORDS_ARS: Array<{ pattern: RegExp; ars: number }> = [
+  { pattern: /\b(heladera|refrigerador|lavarropas|aire\s+acondicionado)\b/, ars: 480_000 },
+  { pattern: /\b(notebook|laptop|macbook|computadora|pc\s+gamer)\b/, ars: 420_000 },
+  { pattern: /\b(sillon|sofa|cama|colchon|sommier|placard|ropero)\b/, ars: 310_000 },
+  { pattern: /\b(bici|bicicleta|monopatin|consola|playstation|ps5|xbox|nintendo)\b/, ars: 260_000 },
+  { pattern: /\b(celular|iphone|samsung|smartphone|tablet|ipad|tele|televisor|smart\s+tv)\b/, ars: 250_000 },
+  { pattern: /\b(monitor|pantalla|horno|microondas|escritorio|mesa)\b/, ars: 185_000 },
+  { pattern: /\b(cafetera|espresso|expresso|impresora|valija|guitarra|parlante|speaker)\b/, ars: 105_000 },
+  { pattern: /\b(silla|banqueta|estante|biblioteca|lampara|auricular|auriculares|raqueta)\b/, ars: 75_000 },
+  { pattern: /\b(mochila|bolso|cartera|teclado|tostadora|licuadora|reloj|camara)\b/, ars: 55_000 },
+  { pattern: /\b(mouse|termo|botella|libro|florero|maceta|control|taza|copa|bowl)\b/, ars: 25_000 },
+]
+
+/** Estimación de respaldo en la moneda del sitio cuando un objeto aún no tiene precio. */
+export function estimateFallbackPrice(name: string, size: ItemSize, site: CountrySite): number {
+  const normalized = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  const matched = FALLBACK_KEYWORDS_ARS.find((entry) => entry.pattern.test(normalized))
+  const baseArs = matched?.ars ?? FALLBACK_BY_SIZE_ARS[size]
+  return scaleFallbackPrice(baseArs, site)
 }
 
 export function evaluationFor(input: {
@@ -208,21 +242,24 @@ export function createSeedSnapshot(site: CountrySite, now = Date.now()): PanelSn
 export interface MockPublish {
   item: RoomItem
   url: string
-  mlItemId: string
+  mlItemId?: string
 }
 
+/**
+ * Publicación simulada (sin red / sin cuenta ML real): marca el ítem como
+ * `published` sin inventar un `mlItemId` falso ni generar un link roto.
+ */
 export function publishMock(item: RoomItem, site: CountrySite, now = Date.now()): MockPublish {
-  const digits = String(Math.abs(hash(item.id + item.name)) % 1_000_000_000).padStart(9, '0')
-  const mlItemId = `${site}${digits}`
+  void site
+  const { mlItemId: _removed, ...rest } = item
+  void _removed
   return {
     item: {
-      ...item,
+      ...rest,
       status: 'published',
-      mlItemId,
       updatedAt: iso(now),
     },
-    url: mlUrl(mlItemId, site),
-    mlItemId,
+    url: '',
   }
 }
 
@@ -358,15 +395,6 @@ function currencyForItem(item: RoomItem, site: CountrySite): 'ARS' | 'MXN' | 'CL
 }
 
 export function safeAnswer(text: string): { safe: boolean; reasons: string[] } {
-  const reasons = detectContactLeaks(text)
+  const reasons = detectAllContactLeaks(text)
   return { safe: reasons.length === 0, reasons }
-}
-
-function hash(input: string): number {
-  let value = 2_166_136_261
-  for (let index = 0; index < input.length; index += 1) {
-    value ^= input.charCodeAt(index)
-    value = Math.imul(value, 16_777_619)
-  }
-  return value | 0
 }

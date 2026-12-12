@@ -1,14 +1,14 @@
-import { Camera, PackageCheck } from 'lucide-react'
+import { Camera, Loader2, PackageCheck, Store } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { currencyForSite } from '@solva/shared'
 import { SalesActivityFeed } from '../components/SalesActivityFeed'
 import type { SalesGroup, SalesRow } from '../components/SalesItemCard'
 import { SalesPipeline, type SalesFilter } from '../components/SalesPipeline'
-import { Button, EmptyState, cx } from '../components/ui'
+import { Button, Chip, EmptyState, cx } from '../components/ui'
 import { money } from '../lib/format'
 import { priceOf, type Stage } from '../lib/model'
 import { stageFor } from '../lib/stage'
-import { comparisonFor, useStore } from '../lib/store'
+import { comparisonFor, recommendedMlItems, useStore } from '../lib/store'
 
 /** Orden de las etapas dentro de cada grupo: lo que pide atención va primero. */
 const STAGE_PLACE: Record<Exclude<Stage, 'descartado'>, { group: SalesGroup; order: number }> = {
@@ -62,6 +62,26 @@ export default function SalesView() {
   const drafted = unanswered.filter((question) => question.status === 'drafted').length
   const sold = rows.filter((row) => row.stage === 'vendido')
   const soldNet = sold.reduce((sum, row) => sum + row.comparison.ml.pocket, 0)
+  const recommended = useMemo(() => recommendedMlItems(state), [state])
+  const recommendedNet = useMemo(
+    () => recommended.reduce((sum, item) => sum + comparisonFor(state, item).ml.pocket, 0),
+    [recommended, state],
+  )
+  const activeEstimatedNet = useMemo(
+    () =>
+      rows
+        .filter((row) => row.group !== 'closed')
+        .reduce(
+          (sum, row) =>
+            sum +
+            (row.comparison.winner === 'ml'
+              ? row.comparison.ml.pocket
+              : row.comparison.direct.pocket),
+          0,
+        ),
+    [rows],
+  )
+  const publishingBatch = state.busy.includes('publish:batch')
 
   if (items.length === 0) {
     return (
@@ -82,7 +102,61 @@ export default function SalesView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 px-3 pb-3">
-      <div className="grid shrink-0 grid-cols-4 gap-2">
+      <section
+        aria-label="Resumen de tienda armada"
+        className="flex shrink-0 flex-wrap items-center gap-3 rounded-[20px] bg-card px-3.5 py-3 shadow-panel"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="display m-0 text-[16px] leading-tight">Tienda armada</h2>
+            <span className="num text-[13px] text-muted">
+              {rows.length === 1 ? '1 objeto' : `${rows.length} objetos`}
+            </span>
+          </div>
+          <p className="num mt-0.5 truncate text-[13px] text-muted">
+            {recommended.length > 0 ? (
+              <>
+                {recommended.length === 1
+                  ? '1 recomendado para ML'
+                  : `${recommended.length} recomendados para ML`}{' '}
+                · neto estimado{' '}
+                <strong className="font-semibold text-ink">
+                  {money(recommendedNet, currency)}
+                </strong>
+              </>
+            ) : (
+              <>
+                Neto estimado en cartera{' '}
+                <strong className="font-semibold text-ink">
+                  {money(activeEstimatedNet, currency)}
+                </strong>
+              </>
+            )}
+          </p>
+        </div>
+
+        {recommended.length > 0 ? (
+          <Button
+            variant="primary"
+            size="md"
+            disabled={publishingBatch}
+            onClick={() => void commands.publishRecommended()}
+          >
+            {publishingBatch ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Store className="size-4" />
+            )}
+            {publishingBatch
+              ? 'Publicando…'
+              : `Publicar recomendados en ML (${recommended.length})`}
+          </Button>
+        ) : (
+          <Chip tone="good">Recomendados al día</Chip>
+        )}
+      </section>
+
+      <div className="grid shrink-0 grid-cols-2 gap-2 min-[520px]:grid-cols-4">
         <Figure
           label="Preparando"
           value={String(preparing)}

@@ -24,10 +24,19 @@ pnpm install
 pnpm dev:server          # http://127.0.0.1:3456
 ```
 
-`HOST` queda en `127.0.0.1`: sólo escucha en tu máquina. El flujo OAuth actual usa el callback
-de Vercel (`https://app-solva.vercel.app/callback.html`), que reenvía `code` + `state` a
-`http://localhost:3456/api/ml/callback`. Requiere que el server corra en la máquina del
-presentador; no funciona con el server deployado.
+`HOST` queda en `127.0.0.1`: sólo escucha en tu máquina. El puerto canónico del servidor es **`3456`**. El flujo OAuth actual usa el callback de Vercel (`https://app-solva.vercel.app/callback.html`), que reenvía `code` + `state` a `http://localhost:3456/api/ml/callback`. Requiere que el server corra en la máquina del presentador; no funciona con el server deployado.
+
+### Excepción de puerto en Windows / Hyper-V (`3999`)
+
+En algunas máquinas Windows con Hyper-V o WSL2 activo, el rango de puertos reservados por Windows puede bloquear el puerto canónico `3456` (`EACCES`). Para trabajar localmente en ese caso, podés levantar el backend en el puerto alternativo `3999`:
+
+```powershell
+$env:PORT = '3999'
+$env:PUBLIC_BASE_URL = 'http://127.0.0.1:3999'
+pnpm dev:server
+```
+
+> **Importante sobre OAuth local:** el puente `callback.html` en Vercel permanece **fijo en `http://localhost:3456/api/ml/callback`**. Si corrés en `3999`, ese callback no llegará al servidor local salvo que liberes el puerto `3456` (o uses una Redirect URI deployada con `ML_REDIRECT_URI`).
 
 ## Opción 2 — Docker
 
@@ -62,7 +71,10 @@ docker run --rm -p 3456:3456 \
    | `ML_REDIRECT_URI` | ver “OAuth en deploy” |
    | `TOKEN_ENCRYPTION_KEY` | 32 bytes base64 (no rotar sin reconectar ML) |
    | `LLM_PROVIDER` / `LLM_MODEL` / `LLM_API_KEY` | Gemini (`gemini-3.5-flash-lite`) |
+   | `LLM_FALLBACK_MODEL` | Opcional; modelo de respaldo ante 404 de Google (cadena: `LLM_MODEL` → `LLM_FALLBACK_MODEL` → `gemini-3.5-flash-lite` → `gemini-3.5-flash`) |
    | `SEARCH_PROVIDER` / `SEARCH_API_KEY` | Tavily |
+   | `SEED_DEMO` | Booleano explícito (`true`/`1`/`false`/`0`). Por defecto `true` en `development`/`test` y `false` en `production` |
+   | `ALLOW_DEV_SIMULATE` | Booleano explícito (`true`/`1`/`false`/`0`). Por defecto `true` en `development`/`test` y `false` en `production`; habilita `POST /api/dev/simulate-question` |
    | `CORS_ORIGIN` | dominio del panel/web, no `*` |
 
 4. Agregá un **Volume** montado en `/data` (SQLite + recortes).
@@ -112,3 +124,11 @@ camino OAuth elegido) y autorizá la cuenta.
 - `TOKEN_ENCRYPTION_KEY`: si cambia, los tokens guardados quedan ilegibles y hay que
   reconectar ML.
 - `DATABASE_PATH` / `CROPS_DIR`: apuntalos al volumen (`/data`).
+- `SEED_DEMO`: en `NODE_ENV=production` arranca con base vacía (`false` por defecto) para no
+  mezclar datos ficticios con publicaciones reales; si querés el catálogo demo en un entorno
+  deployado, configurá explícitamente `SEED_DEMO=true` (o `1`).
+- `ALLOW_DEV_SIMULATE`: en `NODE_ENV=production` deshabilita `POST /api/dev/simulate-question`
+  (`403`) salvo opt-in explícito (`ALLOW_DEV_SIMULATE=true` o `1`) para demos guiadas.
+- `LLM_FALLBACK_MODEL`: opcional; permite fijar un modelo Gemini de respaldo prioritario antes
+  del fallback integrado (`gemini-3.5-flash-lite` → `gemini-3.5-flash`) si Google retira el
+  modelo principal.

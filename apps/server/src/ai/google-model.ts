@@ -10,7 +10,8 @@ import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
 import type { Env } from '../env.js'
 
-export const GOOGLE_FALLBACK_MODEL = 'gemini-3.5-flash-lite'
+export const GOOGLE_FALLBACK_MODEL = 'gemini-3.5-flash'
+export const GOOGLE_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'] as const
 
 export function isRetiredGoogleModelError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
@@ -27,23 +28,42 @@ export function createChatModel(config: Env, apiKey: string, modelName: string):
 }
 
 /**
- * Runs `call` with the configured model and, if Google retired it, retries once with
- * `GOOGLE_FALLBACK_MODEL`. OpenAI errors are never masked by a model swap.
+ * Runs `call` with the configured model and, if Google retired it, walks a deduplicated
+ * fallback chain (`LLM_MODEL`, optional `LLM_FALLBACK_MODEL`, `GOOGLE_FALLBACK_MODELS`).
+ * Non-404 errors (e.g. 429/500) and OpenAI errors are rethrown immediately.
  */
 export async function withRetiredModelFallback<T>(
   config: Env,
   call: (modelName: string) => Promise<T>,
 ): Promise<T> {
-  try {
+  if (config.LLM_PROVIDER !== 'google') {
     return await call(config.LLM_MODEL)
-  } catch (error) {
-    if (
-      config.LLM_PROVIDER === 'google' &&
-      config.LLM_MODEL !== GOOGLE_FALLBACK_MODEL &&
-      isRetiredGoogleModelError(error)
-    ) {
-      return await call(GOOGLE_FALLBACK_MODEL)
-    }
-    throw error
   }
+
+  const customFallback = config.LLM_FALLBACK_MODEL.trim()
+  const candidates = Array.from(
+    new Set(
+      [
+        config.LLM_MODEL.trim(),
+        ...(customFallback ? [customFallback] : []),
+        ...GOOGLE_FALLBACK_MODELS,
+      ].filter((model) => model.length > 0),
+    ),
+  )
+
+  let lastError: unknown
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidate = candidates[i]!
+    try {
+      return await call(candidate)
+    } catch (error) {
+      lastError = error
+      const hasNext = i + 1 < candidates.length
+      if (!hasNext || !isRetiredGoogleModelError(error)) {
+        throw error
+      }
+    }
+  }
+
+  throw lastError
 }

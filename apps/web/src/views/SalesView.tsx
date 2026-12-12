@@ -1,4 +1,4 @@
-import { Camera, PackageCheck } from 'lucide-react'
+import { Camera, Loader2, PackageCheck, Store } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { currencyForSite } from '@solva/shared'
 import { SalesActivityFeed } from '../components/SalesActivityFeed'
@@ -8,7 +8,7 @@ import { Button, EmptyState, cx } from '../components/ui'
 import { money } from '../lib/format'
 import { priceOf, type Stage } from '../lib/model'
 import { stageFor } from '../lib/stage'
-import { comparisonFor, useStore } from '../lib/store'
+import { comparisonFor, recommendedMlItems, useStore } from '../lib/store'
 
 /** Orden de las etapas dentro de cada grupo: lo que pide atención va primero. */
 const STAGE_PLACE: Record<Exclude<Stage, 'descartado'>, { group: SalesGroup; order: number }> = {
@@ -62,6 +62,28 @@ export default function SalesView() {
   const drafted = unanswered.filter((question) => question.status === 'drafted').length
   const sold = rows.filter((row) => row.stage === 'vendido')
   const soldNet = sold.reduce((sum, row) => sum + row.comparison.ml.pocket, 0)
+  const recommended = useMemo(
+    () => recommendedMlItems(state),
+    // `recommendedMlItems` lee los campos de ítems, tasaciones, decisiones, tamaños y ajustes.
+    [
+      state.snapshot.items,
+      state.snapshot.ml.siteId,
+      state.evaluations,
+      state.evalMeta,
+      state.decisions,
+      state.sizes,
+      state.settings,
+    ],
+  )
+  const recommendedNet = useMemo(
+    () =>
+      recommended.reduce(
+        (sum, item) => sum + comparisonFor(state, item).ml.pocket,
+        0,
+      ),
+    [recommended, state.evaluations, state.sizes, state.settings, ml.siteId],
+  )
+  const publishingBatch = state.busy.includes('publish:batch')
 
   if (items.length === 0) {
     return (
@@ -113,6 +135,50 @@ export default function SalesView() {
           onClick={() => toggle('closed')}
         />
       </div>
+
+      <section
+        aria-label="Resumen de tienda armada"
+        className="flex shrink-0 flex-wrap items-center gap-3 rounded-[20px] bg-card px-4 py-3 shadow-panel"
+      >
+        <div className="min-w-0 flex-1">
+          <h2 className="display text-[16px] leading-tight">Tienda armada</h2>
+          <p className="num mt-0.5 text-[13px] leading-snug text-muted">
+            {recommended.length > 0 ? (
+              <>
+                {recommended.length}{' '}
+                {recommended.length === 1
+                  ? 'objeto recomendado para ML'
+                  : 'objetos recomendados para ML'}{' '}
+                · Neto estimado{' '}
+                <strong className="font-semibold text-ink">
+                  {money(recommendedNet, currency)}
+                </strong>
+              </>
+            ) : (
+              <>
+                {onMl} {onMl === 1 ? 'publicación activa' : 'publicaciones activas'} en ML ·{' '}
+                {preparing} preparando
+              </>
+            )}
+          </p>
+        </div>
+        <Button
+          variant="primary"
+          size="md"
+          disabled={publishingBatch || recommended.length === 0}
+          onClick={() => void commands.publishRecommended()}
+          className="shrink-0"
+        >
+          {publishingBatch ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Store className="size-4" />
+          )}
+          {publishingBatch
+            ? 'Publicando…'
+            : `Publicar recomendados en ML (${recommended.length})`}
+        </Button>
+      </section>
 
       {/* La actividad sólo entra con lugar: en la ventana chica de Deska manda la lista. */}
       <div className="grid min-h-0 flex-1 gap-2 min-[860px]:grid-cols-[minmax(0,1fr)_240px]">

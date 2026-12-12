@@ -48,7 +48,7 @@ import type {
   ScanRoomService,
   ValuationService,
 } from './contracts.js'
-import { env } from './env.js'
+import { env, isDevSimulateEnabled, shouldSeedDemo } from './env.js'
 import type { Env } from './env.js'
 import { publish, subscribe } from './lib/bus.js'
 import { renderMlCallbackPage } from './ml/callback-page.js'
@@ -207,6 +207,7 @@ export interface AppRuntime {
   app: Hono
   store: ServerStore
   mlService: MlIntegrationService
+  flushWebhooks: () => Promise<void>
   stop: () => void
 }
 
@@ -215,7 +216,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
   const store =
     options.store ??
     new ServerStore(undefined, {
-      seedDemo: options.seedDemo ?? true,
+      seedDemo: options.seedDemo ?? shouldSeedDemo(config),
     })
 
   const isMlConfigured = Boolean(config.ML_CLIENT_ID && config.ML_CLIENT_SECRET)
@@ -237,6 +238,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
   // Late-bound reference so incoming ML questions can trigger auto-reply via ML client
   let mlServiceRef: MlIntegrationService | null = options.mlService ?? null
   const inFlightNegotiations = new Set<string>()
+  const pendingWebhookTasks = new Set<Promise<void>>()
 
   const processQuestionNegotiation = async (
     item: RoomItem,
@@ -280,7 +282,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
           } catch (err) {
             const safeErr = sanitizeForLog(err)
             if (config.NODE_ENV !== 'test') {
-              console.error('[vendetodo] fallo al auto-responder en ML:', safeErr)
+              console.error('[solva] fallo al auto-responder en ML:', safeErr)
             }
             const drafted =
               store.updateQuestion(question.id, {
@@ -678,8 +680,43 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
       })
     }
 
-    const result = await mlService.handleWebhook(parsed.data)
-    return c.json({ ok: true, ...result }, 200)
+    const payload = parsed.data
+    const duplicate = mlService.isWebhookDuplicate
+      ? mlService.isWebhookDuplicate(payload._id)
+      : store.hasWebhookEvent(payload._id)
+
+    if (duplicate) {
+      return c.json({ ok: true, accepted: true, duplicate: true }, 200)
+    }
+
+    let processingPromise: Promise<unknown>
+    try {
+      processingPromise = mlService.handleWebhook(payload)
+    } catch (err) {
+      processingPromise = Promise.reject(err)
+    }
+
+    const task = processingPromise
+      .then(() => undefined)
+      .catch((err) => {
+        if (config.NODE_ENV !== 'test') {
+          console.error(
+            '[solva] error al procesar webhook de ML:',
+            sanitizeForLog({
+              eventId: payload._id,
+              topic: payload.topic,
+              error:
+                err instanceof Error ? { name: err.name, message: err.message } : String(err),
+            }),
+          )
+        }
+      })
+      .finally(() => {
+        pendingWebhookTasks.delete(task)
+      })
+    pendingWebhookTasks.add(task)
+
+    return c.json({ ok: true, accepted: true, duplicate: false }, 200)
   })
 
   // --- Negotiation Policy --------------------------------------------------
@@ -876,7 +913,7 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
 
   // --- Dev/Test only: simulate incoming buyer question ---------------------
   app.post('/api/dev/simulate-question', async (c) => {
-    if (config.NODE_ENV === 'production') {
+    if (!isDevSimulateEnabled(config)) {
       return apiError(c, 403, 'forbidden', 'Endpoint sólo disponible fuera de producción.')
     }
 
@@ -940,6 +977,11 @@ export function createAppRuntime(options: CreateAppOptions = {}): AppRuntime {
     app,
     store,
     mlService,
+    flushWebhooks: async () => {
+      while (pendingWebhookTasks.size > 0) {
+        await Promise.allSettled([...pendingWebhookTasks])
+      }
+    },
     stop: () => {
       mlService.stopPolling()
     },

@@ -58,6 +58,9 @@ Orden (todas en `supabase/migrations/`):
 | `20261211000300_solva_auth_trigger.sql` | Al crear un usuario de Auth: profile + tenant + membership + cuarto. |
 | `20261211000400_solva_ensure_tenant.sql` | Bootstrap idempotente para usuarios existentes (RPC `ensure_tenant`). |
 | `20261211000500_solva_tenant_cleanup.sql` | Borra el tenant cuando se va el último miembro. |
+| `20261211000600_solva_hardening.sql` | Endurecimiento: índice único parcial de `ml_user_id` activo en `ml_connections`, `search_path = ''` en `set_updated_at()`, índice `events(created_at)` y revocación de escrituras directas en `tenant_members` para `authenticated`. |
+
+**Compatibilidad antes y después de `20261211000600_solva_hardening.sql`:** el código de `apps/cloud` funciona sin romperse tanto antes como después de aplicar esta migración. Las invariantes nuevas (como rechazar con `409 ml_account_in_use` una cuenta activa de Mercado Libre ya vinculada a otro tenant y exigir rol `owner` en acciones sensibles) se verifican primero en la capa de aplicación, mientras que la migración cierra carreras concurrentes y endurece privilegios en Postgres sin requerir corte de servicio.
 
 Las migraciones se aplicaron al proyecto dedicado con la **Management API**
 (`POST /v1/projects/{ref}/database/query`) usando un PAT con acceso a la org
@@ -146,16 +149,22 @@ empaqueta en el navegador.
      `https://api-solva.vercel.app/api/ml/callback`
    - Para desarrollo local se puede usar un túnel HTTPS y registrar esa URL, o
      probar el callback con `format=json` y un mock.
-2. `GET /api/ml/auth?format=json` (con JWT) genera `state` + `code_verifier`
-   (PKCE S256) y devuelve la URL de autorización. Sin `format=json` redirige 302.
+2. `GET /api/ml/auth?format=json` (con JWT y rol `owner` en el tenant) genera
+   `state` + `code_verifier` (PKCE S256) y devuelve la URL de autorización. Sin
+   `format=json` redirige 302.
 3. `GET /api/ml/callback` (sin JWT, lo llama ML) valida `state` (single-use, TTL
    10 min), canjea el código con el `code_verifier` guardado, pide `/users/me`,
-   cifra los tokens con AAD del tenant y redirige a
-   `APP_BASE_URL/cuenta?ml=connected`.
+   verifica que ese `ml_user_id` no esté vinculado a otro tenant
+   (`ml_account_in_use`) y que el sitio sea soportado (`MLA`/`MLM`/`MLC`), cifra
+   los tokens con AAD del tenant y redirige a `APP_BASE_URL/cuenta?ml=connected`.
 4. `POST /api/ml/sync` trae las publicaciones (`/users/{id}/items/search` +
-   `/items?ids=…`) y las preguntas sin responder (`/questions/search`) del
-   usuario. El MVP no corre un worker 24/7: sincroniza on-demand.
-5. `POST /api/ml/disconnect` borra los tokens cifrados del tenant.
+   `/items/{id}`) y las preguntas sin responder (`/questions/search`) del
+   usuario. Devuelve `{ items, questions, syncedAt, partial?, errors? }`: si
+   Mercado Libre falla en ítems o preguntas puntuales durante el lote, conserva
+   lo sincronizado e informa `partial: true` y `errors: <cantidad>` para que
+   `/cuenta` muestre un aviso de sincronización parcial. El MVP no corre un
+   worker 24/7: sincroniza on-demand.
+5. `POST /api/ml/disconnect` (sólo `owner`) borra los tokens cifrados del tenant.
 6. **Permisos funcionales**: ML sólo incluye los permisos de publicación y
    comunicación si el `scope` se omite (se piden todos los de la app) o se
    nombran sus URN. Pedir sólo `read write` devuelve un token sin
@@ -164,7 +173,8 @@ empaqueta en el navegador.
    `502 ml_forbidden`. Si cambiás permisos en DevCenter, reconectá ML para
    renovar el token.
 
-Cada persona conecta **su** cuenta: `ml_connections.tenant_id` es único y el
+Cada persona conecta **su** cuenta: `ml_connections.tenant_id` es único, una
+misma cuenta `ml_user_id` no puede compartirse entre dos tenants distintos y el
 callback usa el `tenant_id` guardado en el `state`, no un header del navegador.
 
 ## 6. Endpoints del API cloud
@@ -180,17 +190,32 @@ callback usa el `tenant_id` guardado en el `state`, no un header del navegador.
 | `POST` | `/api/items/:id/evaluate` | sí | Tasación base con fees reales del contrato. |
 | `POST` | `/api/items/:id/publish` | sí | Publica en ML (requiere foto pública https). |
 | `GET` | `/api/questions` | sí | Preguntas del tenant. |
-| `POST` | `/api/questions/:id/reply` | sí | Anti-ban + `POST /answers` en ML. |
+| `POST` | `/api/questions/:id/reply` | sí | Anti-ban (`detectAllContactLeaks`) + `POST /answers` en ML. |
 | `GET` | `/api/policy` | sí | Política global o por ítem. |
 | `PUT` | `/api/policy` | sí | Guarda política de negociación. |
-| `GET` | `/api/ml/auth` | sí | `302` a ML o `{ url }` con `format=json`. |
+| `GET` | `/api/ml/auth` | sí (`owner`) | `302` a ML o `{ url }` con `format=json`. |
 | `GET` | `/api/ml/callback` | no | Callback OAuth (state + code). |
-| `POST` | `/api/ml/sync` | sí | Sincroniza publicaciones y preguntas. |
-| `POST` | `/api/ml/disconnect` | sí | Borra tokens del tenant. |
-| `POST` | `/api/events/ticket` | sí | Ticket HMAC de 60 s para SSE. |
-| `GET` | `/api/events?ticket=…` | ticket | SSE con `hello`, `ml:status`, eventos y `ping`. |
+| `POST` | `/api/ml/sync` | sí | Sincroniza publicaciones y preguntas (`partial?`, `errors?`). |
+| `POST` | `/api/ml/disconnect` | sí (`owner`) | Borra tokens del tenant. |
+| `POST` | `/api/events/ticket` | sí | Ticket HMAC sin estado de 60 s atado al tenant para SSE. |
+| `GET` | `/api/events?ticket=…` | ticket / JWT | SSE con `hello`, `ml:status`, eventos y `ping`. |
 
 Errores: `{ error: { code, message, details? } }`, igual que el contrato v1.
+
+### Actualización en vivo: ticket SSE vs polling en `/cuenta`
+
+- **Ticket SSE (`POST /api/events/ticket`):** emite un token **HMAC-SHA256 sin
+  estado (stateless) válido por 60 s**, atado criptográficamente a `userId`
+  (`sub`) y `tenantId` (`tid`). Evita exponer el JWT de sesión en la URL de
+  `EventSource`, pero **no es single-use en base de datos**: no se persiste ni se
+  marca como consumido en Postgres, por lo que sigue siendo válido para leer el
+  stream de ese mismo tenant hasta que vence su TTL de 60 s.
+- **Cliente web (`/cuenta` en `apps/web`):** no abre `EventSource` contra
+  `/api/events`. En su lugar, refresca `GET /api/state` y `GET /api/questions`
+  mediante **polling HTTP automático cada 30 s únicamente mientras la pestaña
+  está visible** (`document.visibilityState === 'visible'`) y hay sesión +
+  conexión de Mercado Libre activas, pausando el timer al ocultar la pestaña y
+  evitando solapar requests en vuelo.
 
 ## 7. Deploy
 
@@ -233,9 +258,11 @@ El API usa el **framework Hono de Vercel** (`apps/cloud/vercel.json`). El entry
    proyecto está conectado a GitHub.
 4. Verificar `GET https://api-solva.vercel.app/health`.
 
-SSE: en Hobby cada request corta a los 60 s y `EventSource` reconecta solo con
-un ticket nuevo. Para streams más largos hace falta Pro o el Dockerfile en
-Railway/Render.
+Refresco y SSE en Vercel: `/cuenta` usa polling HTTP cada 30 s con la pestaña
+visible, por lo que opera sin fricción sobre Functions en plan Hobby. Si otro
+cliente consume `GET /api/events` (SSE), en Hobby cada request corta a los 60 s
+y debe reconectar pidiendo un ticket HMAC nuevo; para streams largos hace falta
+Pro o el Dockerfile en Railway/Render.
 
 Local o contenedor:
 
@@ -267,10 +294,11 @@ pnpm --filter @solva/web build
 ## 8. Pruebas
 
 ```bash
-pnpm --filter @solva/cloud test        # crypto, OAuth/PKCE, refresh rotation, health
+pnpm --filter @solva/cloud verify      # gate completo: shared build + typecheck + build + vitest
+pnpm --filter @solva/cloud test        # crypto, OAuth/PKCE, refresh rotation, guardrails, sync, health
 pnpm typecheck
 pnpm test                              # todos los workspaces
-pnpm --filter @solva/web build         # incluye check-build de la PWA
+pnpm --filter @solva/web build         # shared build + tsc --noEmit + vite build + check-build PWA
 ```
 
 Los tests de OAuth usan un store y un `fetch` falsos: no tocan Mercado Libre.
@@ -288,12 +316,32 @@ base real.
 6. Cerrar sesión y entrar con otro email: ese usuario ve **otro** tenant, sin
    datos del primero.
 
-## 10. Límites conocidos del MVP
+## 10. Alcance actual (`/` vs `/cuenta`) y límites del MVP
 
-- Sync on-demand (no hay worker/webhook 24/7 en cloud). Para producción: cola +
-  webhook con validación de origen.
-- Publicar desde cloud exige una foto pública `https`; el flujo de escaneo y
-  recortes sigue en el modo local/Deska.
+### Qué hace cada ruta en `apps/web`
+
+- **`/` (pantalla principal de la Web App / PWA):** experiencia local/demo de
+  escaneo de habitación (foto o cámara), detección y recortes de objetos,
+  comparación de neto entre canales y bandeja de ensayo (o conectada al servidor
+  local `apps/server` en `127.0.0.1:3456`). Corre sobre su propio store en el
+  navegador y **no** lee ni escribe datos del tenant en Supabase.
+- **`/cuenta` (cuenta cloud multi-tenant):** experiencia online autenticada con
+  Supabase Auth (magic link) contra `apps/cloud`. Permite que la persona titular
+  (`owner`) conecte o desconecte su cuenta real de Mercado Libre, sincronice
+  publicaciones y preguntas reales (`POST /api/ml/sync`, con avisos claros ante
+  fallos o sincronizaciones parciales `partial`/`errors`), mantenga la vista al
+  día con polling cada 30 s cuando la pestaña está visible y responda preguntas
+  reales pasando por el filtro anti-ban (`detectAllContactLeaks`). No incluye
+  todavía el flujo de cámara, escaneo ni subida de recortes.
+
+### Otros límites conocidos
+
+- Sync on-demand + polling de lectura cada 30 s en `/cuenta` (no hay worker ni
+  webhook 24/7 en cloud). Para producción: cola + webhook de ML con validación
+  de origen.
+- Publicar desde `apps/cloud` (`POST /api/items/:id/publish`) exige una foto
+  pública `https`; el flujo de escaneo y recortes sigue en `/` (modo
+  local/Deska).
 - Sin rate limiting por usuario todavía; ML ya impone sus límites y el cliente
   mapea `429`.
 - El proyecto dedicado **Solva** ya está separado de Bystro. El schema `solva`

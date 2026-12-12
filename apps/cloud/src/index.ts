@@ -2,7 +2,9 @@ import 'dotenv/config'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { createCloudApp } from './create-app.js'
-import { env } from './env.js'
+import { assertCloudEnv, env } from './env.js'
+
+assertCloudEnv(env)
 
 // El import de `hono` es requisito del detector de entrypoints de Vercel.
 const app: Hono = createCloudApp()

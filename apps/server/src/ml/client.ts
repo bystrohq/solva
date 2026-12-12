@@ -8,9 +8,9 @@
  * - Bounded backoff + `Retry-After` parsing on `429` (`MlHttpError(429, 'ml_rate_limited', ...)`).
  * - Up to 3 retries with exponential backoff on `500 | 502 | 503`.
  * - Hard guard preventing calls to blocked CloudFront search endpoints.
- * - Mandatory anti-ban `detectContactLeaks` check before `POST /answers`.
+ * - Mandatory anti-ban `detectAllContactLeaks` check before `POST /answers`.
  */
-import { POST_SALE_MAX_LENGTH, detectContactLeaks } from '@solva/shared'
+import { POST_SALE_MAX_LENGTH } from '@solva/shared'
 import type { CountrySite } from '@solva/shared'
 import type { FetchLike, MlCategoryDetail, MlCategorySummary } from '../contracts.js'
 import { detectAllContactLeaks } from '../security/guardrails.js'

@@ -375,6 +375,7 @@ async function runSmoke(): Promise<void> {
       }),
     })
     assert(webhookRes.status === 200, `POST /api/ml/webhook expected 200, got ${webhookRes.status}`)
+    await runtime.flushWebhooks()
     const draftedQ = store.findQuestionByMlId('777001')
     assert(draftedQ?.status === 'drafted' && Boolean(draftedQ.draft), 'negotiator drafted reply')
 

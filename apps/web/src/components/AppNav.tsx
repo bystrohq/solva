@@ -137,7 +137,7 @@ export function NavRail({ activeRoute, onTab, onNavigate, badge }: NavProps) {
 /** Phone header: brand on the left, Ajustes link on the right. */
 export function MobileHeader({ onNavigate }: Pick<NavProps, 'onNavigate'>) {
   return (
-    <header className="mobile-header flex shrink-0 items-center gap-2.5 sm:hidden">
+    <header className="mobile-header flex shrink-0 items-center gap-2 sm:hidden">
       <BrandMark className="size-8" />
       <span className="wordmark text-[17px]">Solva</span>
       <a

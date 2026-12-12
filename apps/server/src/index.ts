@@ -14,11 +14,11 @@ loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../../.env'
 
 const { createAppRuntime } = await import('./app.js')
 const { getDb } = await import('./db.js')
-const { parseEnv } = await import('./env.js')
+const { parseEnv, shouldSeedDemo } = await import('./env.js')
 const { ServerStore } = await import('./store.js')
 
 const config = parseEnv(process.env)
-const store = new ServerStore(getDb(), { seedDemo: true })
+const store = new ServerStore(getDb(), { seedDemo: shouldSeedDemo(config) })
 const runtime = createAppRuntime({ store, config })
 
 runtime.mlService.startPolling()

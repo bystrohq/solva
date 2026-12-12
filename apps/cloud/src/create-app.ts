@@ -26,16 +26,27 @@ import {
   CloudEvaluateInputSchema,
   CONTRACT_VERSION,
   CloudMeSchema,
-  detectContactLeaks,
+  detectAllContactLeaks,
   SSE_HEARTBEAT_MS,
   SSE_RETRY_MS,
 } from '@solva/shared'
-import type { CloudMe, MlConnectionStatus, NegotiationPolicy } from '@solva/shared'
-import { createAuthResolver, type AuthContext, type AuthResolver } from './auth.js'
+import type {
+  BuyerQuestion,
+  CloudMe,
+  MlConnectionStatus,
+  NegotiationPolicy,
+} from '@solva/shared'
+import {
+  createAuthResolver,
+  parseTenantIdHeader,
+  requireRole,
+  type AuthContext,
+  type AuthResolver,
+} from './auth.js'
 import {
   allowedOrigins,
+  assertCloudEnv,
   env as defaultEnv,
-  isMlConfigured,
   isSupabaseConfigured,
   type Env,
 } from './env.js'
@@ -49,6 +60,7 @@ import {
   CloudStore,
   assertPublishable,
   buildBaseEvaluation,
+  type CloudDataPort,
 } from './store.js'
 import { createAdminClient, type CloudSupabaseClient } from './supabase.js'
 
@@ -58,7 +70,7 @@ const QuestionIdSchema = z.string().uuid()
 export interface CreateCloudAppOptions {
   config?: Env
   admin?: CloudSupabaseClient
-  store?: CloudStore
+  store?: CloudDataPort
   oauth?: MlOAuthPort
   mlClient?: MlApiClient
   authResolver?: AuthResolver
@@ -69,11 +81,13 @@ export interface CreateCloudAppOptions {
 
 export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
   const config = options.config ?? defaultEnv
+  assertCloudEnv(config)
+
   const now = options.now ?? (() => Date.now())
   const startedAt = options.startedAt ?? Date.now()
   const admin =
     options.admin ?? (isSupabaseConfigured(config) ? createAdminClient(config) : null)
-  const store =
+  const store: CloudDataPort | null =
     options.store ?? (admin ? new CloudStore(admin, config, now) : null)
   const oauth =
     options.oauth ??
@@ -103,9 +117,12 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
         })
 
   const app = new Hono()
+  const requestIds = new WeakMap<Request, string>()
 
   app.use('*', async (c, next) => {
-    c.header('x-request-id', randomUUID())
+    const requestId = randomUUID()
+    requestIds.set(c.req.raw, requestId)
+    c.header('x-request-id', requestId)
     c.header('cache-control', 'no-store')
     await next()
   })
@@ -133,10 +150,11 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     if (!auth) {
       throw new CloudHttpError(401, 'unauthorized', 'Falta la sesión de Supabase.')
     }
+    parseTenantIdHeader(c)
     return auth
   }
 
-  function runtime(): { store: CloudStore; oauth: MlOAuthPort } {
+  function runtime(): { store: CloudDataPort; oauth: MlOAuthPort } {
     if (!store || !oauth) {
       throw new CloudHttpError(
         503,
@@ -231,7 +249,7 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     const auth = await requireAuth(c)
     const { store: data } = runtime()
     const itemId = parseId(c, ItemIdSchema, 'id')
-    const input = await parseBody(c, CloudEvaluateInputSchema)
+    const input = await parseBody(c, CloudEvaluateInputSchema, { allowEmpty: true })
     const item = await data.getItem(auth, itemId)
     if (!item) throw new CloudHttpError(404, 'not_found', `No existe el ítem ${itemId}.`)
 
@@ -261,6 +279,7 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     const auth = await requireAuth(c)
     const { store: data, oauth: oauthService } = runtime()
     const itemId = parseId(c, ItemIdSchema, 'id')
+    const input = await parseBody(c, CloudPublishInputSchema, { allowEmpty: true })
     const item = await data.getItem(auth, itemId)
     if (!item) throw new CloudHttpError(404, 'not_found', `No existe el ítem ${itemId}.`)
 
@@ -272,20 +291,18 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
         'El ítem ya está vinculado a Mercado Libre. Actualizalo desde el modo local/Deska.',
       )
     }
+    if (item.status === 'publishing') {
+      throw new CloudHttpError(
+        409,
+        'publish_in_progress',
+        'La publicación de este ítem ya está en curso.',
+      )
+    }
     assertPublishable(item)
 
-    const input = await parseBody(c, CloudPublishInputSchema)
-    const accessToken = await oauthService.getValidAccessToken(auth.tenant.id)
-    const title = item.name.trim().slice(0, 60)
-    const categoryId =
-      input.categoryId ??
-      (await mlClient.predictCategory(accessToken, auth.tenant.siteId, title))
-    if (!categoryId) {
-      throw new CloudHttpError(
-        422,
-        'missing_category',
-        'No se pudo predecir una categoría de Mercado Libre para este ítem.',
-      )
+    const price = input.price ?? item.price
+    if (price === undefined || !Number.isFinite(price) || price <= 0) {
+      throw new CloudHttpError(422, 'missing_price', 'Falta un precio válido para publicar.')
     }
 
     const pictures = (input.pictures ?? (item.imageUrl ? [item.imageUrl] : []))
@@ -306,15 +323,54 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
       )
     }
 
-    const price = input.price ?? item.price
-    if (price === undefined || price <= 0) {
-      throw new CloudHttpError(422, 'missing_price', 'Falta un precio válido para publicar.')
+    const accessToken = await oauthService.getValidAccessToken(auth.tenant.id)
+    const sanitizedTitle = sanitizeMlTitle(item.name, 60)
+    const categoryId =
+      input.categoryId ??
+      (await mlClient.predictCategory(accessToken, auth.tenant.siteId, sanitizedTitle))
+    if (!categoryId) {
+      throw new CloudHttpError(
+        422,
+        'missing_category',
+        'No se pudo predecir una categoría de Mercado Libre para este ítem.',
+      )
+    }
+
+    const claimed = await data.claimForPublish(auth, itemId)
+    if (!claimed) {
+      const current = await data.getItem(auth, itemId)
+      if (current?.status === 'published' && current.mlItemId) {
+        return c.json(current)
+      }
+      if (current?.status === 'publishing') {
+        throw new CloudHttpError(
+          409,
+          'publish_in_progress',
+          'La publicación de este ítem ya está en curso.',
+        )
+      }
+      if (current?.mlItemId) {
+        throw new CloudHttpError(
+          409,
+          'already_linked',
+          'El ítem ya está vinculado a Mercado Libre. Actualizalo desde el modo local/Deska.',
+        )
+      }
+      if (current) {
+        assertPublishable(current)
+      }
+      throw new CloudHttpError(
+        409,
+        'publish_in_progress',
+        'No se pudo reservar el ítem para publicar.',
+      )
     }
 
     let published
     try {
       published = await mlClient.createItem(accessToken, {
-        title,
+        title: sanitizedTitle,
+        family_name: sanitizedTitle,
         category_id: categoryId,
         price,
         currency_id: auth.tenant.currency,
@@ -325,6 +381,9 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
         pictures: pictures.map((source) => ({ source })),
       })
     } catch (error) {
+      await data.updateItem(auth, itemId, { status: claimed.previousStatus }).catch(() => {
+        // Best-effort status rollback so the item does not stay stuck in publishing.
+      })
       throw mapMlError(error)
     }
 
@@ -332,16 +391,34 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     try {
       await mlClient.setDescription(accessToken, published.id, description)
     } catch {
-      // La descripción es best-effort: la publicación ya existe.
+      // Best-effort: publication already exists on Mercado Libre.
     }
 
-    const updated = await data.updateItem(auth, itemId, {
-      status: 'published',
+    const publishedPatch = {
+      status: 'published' as const,
       mlItemId: published.id,
       ...(published.permalink ? { mlPermalink: published.permalink } : {}),
       price,
-    })
-    return c.json(updated)
+    }
+    try {
+      const updated = await data.updateItem(auth, itemId, publishedPatch)
+      return c.json(updated)
+    } catch {
+      try {
+        const updated = await data.updateItem(auth, itemId, publishedPatch)
+        return c.json(updated)
+      } catch {
+        throw new CloudHttpError(
+          500,
+          'publish_sync_failed',
+          'La publicación se creó en Mercado Libre pero no se pudo guardar en Solva.',
+          {
+            mlItemId: published.id,
+            mlPermalink: published.permalink ?? null,
+          },
+        )
+      }
+    }
   })
 
   // --- Preguntas -----------------------------------------------------------
@@ -365,8 +442,15 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     if (question.status === 'answered') {
       throw new CloudHttpError(409, 'already_answered', 'La pregunta ya fue respondida.')
     }
+    if (question.status === 'expired') {
+      throw new CloudHttpError(
+        409,
+        'question_expired',
+        'La pregunta ya fue cerrada o eliminada en Mercado Libre.',
+      )
+    }
 
-    const leaks = detectContactLeaks(input.answer)
+    const leaks = detectAllContactLeaks(input.answer)
     if (leaks.length > 0) {
       await data.updateQuestion(auth, questionId, {
         status: 'blocked',
@@ -385,18 +469,74 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
       try {
         await mlClient.postAnswer(accessToken, question.mlQuestionId, input.answer)
       } catch (error) {
+        if (isMlQuestionStateConflict(error)) {
+          const remote = await mlClient
+            .getQuestion(accessToken, question.mlQuestionId)
+            .catch(() => null)
+          const remoteStatus = remote?.status?.toUpperCase()
+          if (remoteStatus === 'ANSWERED') {
+            await data
+              .updateQuestion(auth, questionId, {
+                status: 'answered',
+                ...(remote?.answer?.text ? { answer: remote.answer.text } : {}),
+                ...(remote?.answer?.date_created
+                  ? { answeredAt: new Date(remote.answer.date_created).toISOString() }
+                  : {}),
+                blockReasons: [],
+              })
+              .catch(() => undefined)
+            throw new CloudHttpError(
+              409,
+              'already_answered',
+              'La pregunta ya fue respondida en Mercado Libre.',
+            )
+          }
+          if (
+            remoteStatus === 'CLOSED_UNANSWERED' ||
+            remoteStatus === 'DELETED' ||
+            remoteStatus === 'BANNED'
+          ) {
+            await data
+              .updateQuestion(auth, questionId, {
+                status: 'expired',
+                blockReasons: [],
+              })
+              .catch(() => undefined)
+            throw new CloudHttpError(
+              409,
+              'question_expired',
+              'La pregunta ya fue cerrada o eliminada en Mercado Libre.',
+            )
+          }
+        }
         throw mapMlError(error)
       }
     }
 
-    const answered = await data.updateQuestion(auth, questionId, {
-      status: 'answered',
+    const answerPatch = {
+      status: 'answered' as const,
       draft: input.answer,
       answer: input.answer,
       answeredAt: new Date(now()).toISOString(),
-      blockReasons: [],
-    })
-    return c.json(answered)
+      blockReasons: [] as BuyerQuestion['blockReasons'],
+    }
+    try {
+      const answered = await data.updateQuestion(auth, questionId, answerPatch)
+      return c.json(answered)
+    } catch (error) {
+      if (!question.mlQuestionId) throw error
+      try {
+        const answered = await data.updateQuestion(auth, questionId, answerPatch)
+        return c.json(answered)
+      } catch {
+        throw new CloudHttpError(
+          500,
+          'reply_sync_failed',
+          'La respuesta se envió a Mercado Libre pero no se pudo guardar en Solva.',
+          { mlAnswered: true },
+        )
+      }
+    }
   })
 
   // --- Política ------------------------------------------------------------
@@ -411,6 +551,7 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
 
   app.put('/api/policy', async (c) => {
     const auth = await requireAuth(c)
+    requireRole(auth, ['owner'])
     const { store: data } = runtime()
     const input = await parseBody(c, CloudPolicyInputSchema)
     const policy: NegotiationPolicy = {
@@ -431,6 +572,7 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
 
   app.get('/api/ml/auth', async (c) => {
     const auth = await requireAuth(c)
+    requireRole(auth, ['owner'])
     const { oauth: oauthService } = runtime()
     oauthService.assertConfigured()
     const result = await oauthService.buildAuthorizationUrl(auth)
@@ -486,6 +628,7 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
 
   app.post('/api/ml/disconnect', async (c) => {
     const auth = await requireAuth(c)
+    requireRole(auth, ['owner'])
     const { oauth: oauthService } = runtime()
     await oauthService.disconnect(auth.tenant.id)
     return c.json({ ok: true })
@@ -511,13 +654,6 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
       })
       return c.json(CloudSyncResultSchema.parse(result))
     } catch (error) {
-      if (error instanceof Error && error.message === 'ml_not_connected') {
-        throw new CloudHttpError(
-          409,
-          'ml_not_connected',
-          'Conectá Mercado Libre antes de sincronizar.',
-        )
-      }
       throw mapMlError(error)
     }
   })
@@ -627,24 +763,36 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
   )
 
   app.onError((error, c) => {
+    const requestId = requestIds.get(c.req.raw) ?? 'unknown'
     if (isCloudHttpError(error)) {
+      if (error.status >= 500) {
+        console.error('[solva-cloud] error 5xx:', {
+          requestId,
+          status: error.status,
+          code: error.code,
+          message: error.message,
+        })
+      }
       return apiError(c, error.status, error.code, error.message, error.details)
     }
     if (error instanceof MlApiError) {
       const mapped = mapMlError(error)
+      if (mapped.status >= 500) {
+        console.error('[solva-cloud] error ML 5xx:', {
+          requestId,
+          status: mapped.status,
+          code: mapped.code,
+          mlStatus: error.status,
+          message: error.message,
+        })
+      }
       return apiError(c, mapped.status, mapped.code, mapped.message, mapped.details)
     }
-    if (error instanceof z.ZodError) {
-      return apiError(c, 422, 'invalid_body', 'La solicitud no cumple el contrato.', {
-        issues: error.issues.slice(0, 8),
-      })
-    }
-    if (config.NODE_ENV !== 'test') {
-      console.error(
-        '[solva-cloud] error no manejado:',
-        error instanceof Error ? error.message : 'desconocido',
-      )
-    }
+    console.error('[solva-cloud] error no manejado:', {
+      requestId,
+      name: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : 'desconocido',
+    })
     return c.json(
       { error: { code: 'internal_error', message: 'Error interno del servidor cloud.' } },
       500,
@@ -654,8 +802,26 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
   return app
 }
 
-async function parseBody<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
-  const raw = await c.req.json().catch(() => null)
+async function parseBody<T>(
+  c: Context,
+  schema: z.ZodType<T>,
+  options: { allowEmpty?: boolean } = {},
+): Promise<T> {
+  const text = await c.req.text()
+  let raw: unknown
+  if (text.trim().length === 0) {
+    if (!options.allowEmpty) {
+      throw new CloudHttpError(400, 'invalid_json', 'El cuerpo de la solicitud está vacío.')
+    }
+    raw = {}
+  } else {
+    try {
+      raw = JSON.parse(text) as unknown
+    } catch {
+      throw new CloudHttpError(400, 'invalid_json', 'El cuerpo de la solicitud no es JSON válido.')
+    }
+  }
+
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {
     throw new CloudHttpError(422, 'invalid_body', 'La solicitud no cumple el contrato.', {
@@ -675,6 +841,37 @@ function parseIdValue(schema: z.ZodType<string>, value: string, name: string): s
     throw new CloudHttpError(400, 'invalid_id', `El parámetro \`${name}\` tiene formato inválido.`)
   }
   return parsed.data
+}
+
+function sanitizeMlTitle(raw: string, maxLength = 60): string {
+  const effectiveMax = Number.isFinite(maxLength) && maxLength > 0 ? Math.floor(maxLength) : 60
+  const cleaned = raw
+    .replace(/\b(?:ars|usd|mxn|clp|u\$s|us\$)\s*\d[\d.,]*/gi, ' ')
+    .replace(/\$\s*\d[\d.,]*/g, ' ')
+    .replace(/\benv[ií]os?\s+gratis\b/gi, ' ')
+    .replace(/\benv[ií]o\s+sin\s+cargo\b/gi, ' ')
+    .replace(/\bcuotas?\s+sin\s+inter[eé]s\b/gi, ' ')
+    .replace(/\bprecio\s+especial\b/gi, ' ')
+    .replace(/\b(?:oferta|promoci[oó]n|descuento|regalo)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const finalTitle = cleaned || raw.trim() || 'Artículo usado'
+  return finalTitle.length <= effectiveMax
+    ? finalTitle
+    : finalTitle.slice(0, effectiveMax).trimEnd()
+}
+
+function isMlQuestionStateConflict(error: unknown): boolean {
+  if (!(error instanceof MlApiError)) return false
+  if (error.status === 409) return true
+  if (error.status !== 400) return false
+  const haystack = JSON.stringify({
+    code: error.code,
+    message: error.message,
+    details: error.details,
+  }).toLowerCase()
+  return /(answered|closed|deleted|banned|unanswered|not_active|status)/i.test(haystack)
 }
 
 function mapMlError(error: unknown): CloudHttpError {
@@ -719,5 +916,3 @@ function mapMlError(error: unknown): CloudHttpError {
     error.details,
   )
 }
-
-export { isMlConfigured }

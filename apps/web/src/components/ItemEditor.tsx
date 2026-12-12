@@ -101,7 +101,7 @@ export function ItemHeader({ item }: { item: RoomItem }) {
             if (!(event.target instanceof HTMLInputElement)) return
             if (event.key === 'Enter') {
               event.target.blur()
-              if (price > 0) void commands.evaluate(item.id)
+              void commands.evaluate(item.id)
             }
             if (event.key === 'Escape') event.target.blur()
           }}
@@ -132,7 +132,23 @@ export function ItemHeader({ item }: { item: RoomItem }) {
 
       <div className="flex min-h-8 items-center gap-2 text-[14px] text-muted" aria-live="polite">
         {price <= 0 ? (
-          <p>Poné un precio para tasarlo.</p>
+          <>
+            <p className="min-w-0 truncate">Sin precio todavía.</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void commands.evaluate(item.id)}
+              disabled={evaluating}
+              className="ml-auto shrink-0"
+            >
+              {evaluating ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Sparkles className="size-4" />
+              )}
+              {evaluating ? 'Tasando…' : 'Tasar con IA'}
+            </Button>
+          </>
         ) : appraisal === 'fresh' && evaluation ? (
           <>
             <p className="num min-w-0 truncate" title={`Tasado ${relativeTime(evaluation.updatedAt)}`}>
@@ -163,7 +179,7 @@ export function ItemHeader({ item }: { item: RoomItem }) {
           <>
             <p>{appraisal === 'stale' ? 'Cambió el precio.' : 'Sin tasar.'}</p>
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               onClick={() => void commands.evaluate(item.id)}
               disabled={evaluating}
@@ -174,7 +190,7 @@ export function ItemHeader({ item }: { item: RoomItem }) {
               ) : (
                 <Sparkles className="size-4" />
               )}
-              {evaluating ? 'Tasando' : 'Tasar'}
+              {evaluating ? 'Tasando…' : 'Tasar con IA'}
             </Button>
           </>
         )}

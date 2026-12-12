@@ -629,6 +629,13 @@ export class ServerStore {
   // Webhook deduplication
   // ---------------------------------------------------------------------------
 
+  hasWebhookEvent(eventId: string): boolean {
+    const row = this.db
+      .prepare('SELECT 1 FROM webhook_events WHERE event_id = ?')
+      .get(eventId)
+    return row !== undefined
+  }
+
   recordWebhookEventIfNew(eventId: string, topic: string, resource: string): boolean {
     const res = this.db
       .prepare(
