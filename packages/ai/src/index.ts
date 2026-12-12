@@ -26,6 +26,7 @@ export {
   buildFallbackComparableQuery,
   buildBroadComparableQuery,
   extractPricesFromText,
+  extractAnchoredPrice,
   filterPriceOutliers,
   isRelevantComparable,
   isSingleItemUrl,

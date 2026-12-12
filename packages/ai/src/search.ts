@@ -147,15 +147,11 @@ function isInstallmentPayment(text: string, matchIndex: number): boolean {
   )
 }
 
-/**
- * Extracts real currency-marked prices from search titles and snippets.
- * Handles `$ 250.000`, `ARS 185.000`, `AR$ 120.500`, `CLP 95.000`, `$2,450.50`, `250.000 ARS`.
- * Installment amounts ("6 cuotas de $...") are skipped: they are not what the item costs.
- */
-export function extractPricesFromText(text: string, currency: Currency): number[] {
+/** Price occurrences with their position, so we can check what they refer to. */
+function findPriceMatches(text: string, currency: Currency): Array<{ price: number; index: number }> {
   if (!text) return []
 
-  const prices: number[] = []
+  const found: Array<{ price: number; index: number }> = []
   const prefixRe =
     /(?:AR\$|MX\$|CL\$|US\$|ARS|MXN|CLP|\$)\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/gi
   const suffixRe =
@@ -164,24 +160,116 @@ export function extractPricesFromText(text: string, currency: Currency): number[
   for (const match of text.matchAll(prefixRe)) {
     // Skip USD prices when searching local currency marketplaces.
     if (match[0].toUpperCase().startsWith('US$')) continue
-    if (isInstallmentPayment(text, match.index ?? 0)) continue
+    const index = match.index ?? 0
+    if (isInstallmentPayment(text, index)) continue
     const token = match[1]
     if (!token) continue
     const parsed = parseLocalizedAmount(token, currency)
-    if (parsed !== null) prices.push(parsed)
+    if (parsed !== null) found.push({ price: parsed, index })
   }
 
   for (const match of text.matchAll(suffixRe)) {
-    if (isInstallmentPayment(text, match.index ?? 0)) continue
+    const index = match.index ?? 0
+    if (isInstallmentPayment(text, index)) continue
     const token = match[1]
     if (!token) continue
     const parsed = parseLocalizedAmount(token, currency)
-    if (parsed !== null && !prices.includes(parsed)) {
-      prices.push(parsed)
+    if (parsed !== null && !found.some((entry) => entry.price === parsed)) {
+      found.push({ price: parsed, index })
     }
   }
 
-  return prices
+  return found
+}
+
+/**
+ * Extracts real currency-marked prices from search titles and snippets.
+ * Handles `$ 250.000`, `ARS 185.000`, `AR$ 120.500`, `CLP 95.000`, `$2,450.50`, `250.000 ARS`.
+ * Installment amounts ("6 cuotas de $...") are skipped: they are not what the item costs.
+ */
+export function extractPricesFromText(text: string, currency: Currency): number[] {
+  return findPriceMatches(text, currency).map((entry) => entry.price)
+}
+
+/**
+ * A `listado` page is a list of products: "…Acer Nitro 5 An515-58…$3.513.000…".
+ * The price belongs to the product name right before it, not to the listado title.
+ * We cut the name at the first word that matches the item, so "Tienda lo Quiero
+ * Aca" or a repeated suffix never ends up in the title we show.
+ */
+export function parseListadoProducts(
+  content: string,
+  currency: Currency,
+  anchorTokens: readonly string[] = [],
+): Array<{ title: string; price: number }> {
+  const matches = findPriceMatches(content, currency)
+  const products: Array<{ title: string; price: number }> = []
+  const lowered = normalizeForMatch(content)
+  let cursor = 0
+
+  for (const match of matches) {
+    const windowStart = Math.max(cursor, match.index - 120)
+    const windowRaw = content.slice(windowStart, match.index)
+    let start = 0
+
+    if (anchorTokens.length > 0) {
+      const windowLower = lowered.slice(windowStart, match.index)
+      let earliest = -1
+      for (const token of anchorTokens) {
+        const at = windowLower.indexOf(token)
+        if (at >= 0 && (earliest < 0 || at < earliest)) earliest = at
+      }
+      if (earliest < 0) {
+        cursor = match.index
+        continue
+      }
+      start = earliest
+    }
+
+    const rawName = windowRaw
+      .slice(start)
+      // "01. " / "1) " numbering used by listados
+      .replace(/^\s*\d{1,2}[.)]\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    cursor = match.index
+    // Un nombre de producto real tiene palabras; los fragmentos vacíos no sirven.
+    if (rawName.replace(/[^a-zA-Z0-9]/g, '').length < 8) continue
+    const title = rawName.slice(0, 140).trim()
+    if (!/[a-zA-Z]{3}/.test(title)) continue
+    products.push({ title, price: match.price })
+  }
+
+  return products
+}
+
+/**
+ * The price a snippet shows must belong to *this* listing. A product page excerpt
+ * often carries prices of "también te puede interesar" items: Solva once quoted
+ * $125.599 for a bag that actually costs $18.000, because it took the first `$`
+ * in the page text.
+ *
+ * So a price from a snippet only counts when at least two of the listing's own
+ * words appear right next to it. Prices inside the title are trusted as-is.
+ */
+export function extractAnchoredPrice(
+  snippet: string,
+  currency: Currency,
+  compTitle: string,
+): number | null {
+  const tokens = significantTokens({ name: compTitle, site: 'MLA' })
+  if (tokens.length === 0) return null
+  const required = tokens.length <= 2 ? 1 : 2
+
+  for (const match of findPriceMatches(snippet, currency)) {
+    const window = normalizeForMatch(
+      snippet.slice(Math.max(0, match.index - 160), Math.min(snippet.length, match.index + 120)),
+    )
+    const hits = tokens.filter((token) => hasWordPrefix(window, token)).length
+    if (hits >= required) return match.price
+  }
+
+  return null
 }
 
 function computeMedian(sortedValues: readonly number[]): number {
@@ -423,7 +511,8 @@ function leadsWithAccessory(title: string, itemName: string): boolean {
  * - never blog/help/storefront pages (they carry unrelated prices in snippets)
  * - never an accessory or spare part the item is not
  * - when the item has a model (`Nitro 5`), the model token must appear
- * - otherwise a *product name* token must prefix-match
+ * - otherwise the product name must match in depth: one shared word is a category
+ *   (a "Bolso Gótico" for a matero bag), two shared words are the same product
  */
 export function isRelevantComparable(comp: PriceComp, query: SearchCompsQuery): boolean {
   const url = comp.url ?? ''
@@ -435,9 +524,21 @@ export function isRelevantComparable(comp: PriceComp, query: SearchCompsQuery): 
   if (modelTokens.length > 0) return modelTokens.some((token) => hasWordPrefix(haystack, token))
 
   const nameTokens = significantTokens({ name: query.name, site: query.site })
-  if (nameTokens.length > 0) return nameTokens.some((token) => hasWordPrefix(haystack, token))
-  const brandTokens = significantTokens({ name: '', brand: query.brand ?? '', site: query.site })
-  return brandTokens.some((token) => hasWordPrefix(haystack, token))
+  if (nameTokens.length === 0) {
+    const brandTokens = significantTokens({ name: '', brand: query.brand ?? '', site: query.site })
+    return brandTokens.some((token) => hasWordPrefix(haystack, token))
+  }
+
+  const hits = nameTokens.filter((token) => hasWordPrefix(haystack, token)).length
+  const required = nameTokens.length <= 2 ? 1 : 2
+  if (hits < required) return false
+  // "Disfraz" / "cosplay" / "juguete" comparten la palabra pero no son la prenda.
+  if (/\b(disfraz|cosplay|juguete|maqueta|repuesto)\b/i.test(haystack)) {
+    if (!/\b(disfraz|cosplay|juguete|maqueta|repuesto)\b/i.test(normalizeForMatch(query.name))) {
+      return false
+    }
+  }
+  return true
 }
 
 /** Brand-matching comps are preferred when padding the sample, never required. */
@@ -620,19 +721,30 @@ export async function searchUsedComparables(
       for (const entry of payload.results ?? []) {
         const title = entry.title ?? ''
         const content = entry.content ?? ''
-        const prices = extractPricesFromText(title, currency)
-        const fallbackPrices = prices.length > 0 ? prices : extractPricesFromText(content, currency)
-        const price = fallbackPrices[0]
-        if (price === undefined) continue
-        const comp = toComp(
-          title,
-          price,
-          currency,
-          entry.url,
-          now,
-          isUsedResult(title, entry.url ?? '', content),
-        )
-        if (comp) rawComps.push(comp)
+        const url = entry.url ?? ''
+        const used = isUsedResult(title, url, content)
+
+        if (isSingleItemUrl(url)) {
+          // Página de producto: el precio del título es fiable. Si el cuerpo trae
+          // un único precio, es el del producto; con varios hay que anclarlo o
+          // descartarlo (son de "también te puede interesar").
+          const contentPrices = extractPricesFromText(content, currency)
+          const price =
+            extractPricesFromText(title, currency)[0] ??
+            (contentPrices.length === 1 ? contentPrices[0] : undefined) ??
+            extractAnchoredPrice(content, currency, title)
+          if (price === undefined || price === null) continue
+          const comp = toComp(title, price, currency, url, now, used)
+          if (comp) rawComps.push(comp)
+          continue
+        }
+
+        // Listado: cada precio pertenece al producto que lo antecede.
+        const anchorTokens = significantTokens(query)
+        for (const product of parseListadoProducts(content, currency, anchorTokens)) {
+          const comp = toComp(product.title, product.price, currency, url, now, used)
+          if (comp) rawComps.push(comp)
+        }
       }
     } else {
       const url = new URL('https://serpapi.com/search.json')
@@ -659,16 +771,16 @@ export async function searchUsedComparables(
           entry.rich_snippet?.top?.detected_extensions?.price ??
           entry.rich_snippet?.bottom?.detected_extensions?.price
 
-        let price: number | undefined
+        let price: number | null | undefined
         if (typeof richPrice === 'number' && Number.isFinite(richPrice) && richPrice > 0) {
           price = richPrice
         } else {
-          const prices = extractPricesFromText(title, currency)
-          const fallbackPrices = prices.length > 0 ? prices : extractPricesFromText(snippet, currency)
-          price = fallbackPrices[0]
+          price =
+            extractPricesFromText(title, currency)[0] ??
+            extractAnchoredPrice(snippet, currency, title)
         }
 
-        if (price === undefined) continue
+        if (price === undefined || price === null) continue
         const comp = toComp(
           title,
           price,

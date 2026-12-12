@@ -382,6 +382,16 @@ export function evaluateWithComparables(input: EvaluateWithComparablesInput): Ev
       ? `Conviene vender mano a mano (FB/WhatsApp): en ML te quedarían ${formatMoney(mlNet.netPerUnit, currency)} frente a ${formatMoney(directNet.netPerUnit, currency)} directos.`
       : `Conviene publicar en Mercado Libre: neto estimado ${formatMoney(mlNet.netPerUnit, currency)} tras comisiones, envío y embalaje.`
 
+  // Si la marca no aparece en ningún comparable, decilo: son de la misma categoría,
+  // no el mismo producto, y la persona merece saberlo antes de confiar en el número.
+  const brand = item.brand?.trim()
+  const brandGap =
+    brand && decision.comparableCount > 0
+      ? input.comps.some((comp) => comp.title.toLowerCase().includes(brand.toLowerCase()))
+        ? ''
+        : ` Ningún comparable es de la marca ${brand}: son de la misma categoría.`
+      : ''
+
   return EvaluationResultSchema.parse({
     itemId: item.id,
     currency,
@@ -395,7 +405,7 @@ export function evaluateWithComparables(input: EvaluateWithComparablesInput): Ev
     packagingCost,
     fbWaKit,
     confidence: decision.confidence,
-    rationale: `${decision.sourceSummary} ${channelSummary}${input.feeConfirmation ?? ''}`.slice(
+    rationale: `${decision.sourceSummary}${brandGap} ${channelSummary}${input.feeConfirmation ?? ''}`.slice(
       0,
       1200,
     ),

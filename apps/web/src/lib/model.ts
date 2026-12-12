@@ -223,9 +223,20 @@ export function currencyOf(snapshot: PanelSnapshot): Currency {
   return snapshot.evaluation?.currency ?? 'ARS'
 }
 
+/** Objetos que salieron de la foto actual: son los únicos del cuarto. */
+export function photoItems(state: AppState): RoomItem[] {
+  if (state.photoItemIds.length === 0) return state.snapshot.items
+  return state.snapshot.items.filter((item) => state.photoItemIds.includes(item.id))
+}
+
 export function activeItem(state: AppState): RoomItem | null {
-  if (!state.snapshot.activeItemId) return null
-  return state.snapshot.items.find((item) => item.id === state.snapshot.activeItemId) ?? null
+  const items = photoItems(state)
+  if (!state.snapshot.activeItemId) return items[0] ?? null
+  return (
+    items.find((item) => item.id === state.snapshot.activeItemId) ??
+    items[0] ??
+    null
+  )
 }
 
 export function questionsFor(state: AppState, itemId: string): BuyerQuestion[] {

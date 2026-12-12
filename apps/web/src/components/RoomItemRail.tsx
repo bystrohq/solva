@@ -3,7 +3,7 @@ import { Check, Maximize2, Package, Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { DECISION_LABEL } from '../lib/constants'
 import { money } from '../lib/format'
-import { priceOf } from '../lib/model'
+import { photoItems, priceOf } from '../lib/model'
 import { useStore } from '../lib/store'
 import { usePhotoViewer } from './PhotoViewer'
 import { CropImage, cx } from './ui'
@@ -13,7 +13,9 @@ export default function RoomItemRail() {
   const { state, commands } = useStore()
   const railRef = useRef<HTMLDivElement>(null)
   const openViewer = usePhotoViewer()
-  const { items, activeItemId } = state.snapshot
+  // El cuarto es la foto: las publicaciones de otras fotos viven en Ventas.
+  const items = photoItems(state)
+  const activeItemId = state.snapshot.activeItemId
   const currency = currencyForSite(state.snapshot.ml.siteId)
 
   // Sólo mueve la columna de la foto, y sólo si tiene scroll propio: con la
