@@ -218,6 +218,17 @@ function cloudAiEnabled(state: AppState): boolean {
 }
 
 /**
+ * Un escaneo puede fallar por un hipo del modelo y no por falta de servicio.
+ * En ese caso conviene probar el siguiente camino (cloud, después el modelo
+ * local del navegador) antes de dejar a la persona sin objetos.
+ */
+function isScanRecoverable(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  if (error.notImplemented || error.offline) return true
+  return error.status === 409 || error.status === 422 || error.status === 429 || error.status >= 500
+}
+
+/**
  * Copia comprimida de la foto para los endpoints cloud. El bbox que devuelve el
  * modelo viene normalizado 0..1, así que la resolución no afecta el recuadro.
  */
@@ -1178,9 +1189,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               return
             }
           } catch (error) {
-            const notReady =
-              error instanceof ApiError && (error.notImplemented || error.offline)
-            if (!notReady) throw error
+            // El server local falló: probamos el cloud antes del modelo del navegador.
+            if (!isScanRecoverable(error)) throw error
           }
         }
 
@@ -1312,9 +1322,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             void runPostScanPipeline(runId, controller, localItems)
             return
           } catch (error) {
-            const notReady =
-              error instanceof ApiError && (error.notImplemented || error.offline)
-            if (!notReady && localItems.length === 0) throw error
+            if (!isScanRecoverable(error) && localItems.length === 0) throw error
           }
         }
 
@@ -1489,7 +1497,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return
           }
         } catch (error) {
-          if (!(error instanceof ApiError && (error.notImplemented || error.offline))) throw error
+          if (!isScanRecoverable(error)) throw error
         }
       }
 
