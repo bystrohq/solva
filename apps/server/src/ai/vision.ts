@@ -121,6 +121,12 @@ export function createVisionService(deps: VisionServiceDeps): ScanRoomService {
         updatedAt: now,
       })
 
+      // La foto nueva reemplaza los objetos de la anterior. Sin esto la sala
+      // acumula bbox de fotos viejas y dibuja recuadros donde no hay nada.
+      // No hay evento `item:removed` en el contrato: el cliente se resincroniza
+      // con el siguiente `item:updated`.
+      store.deleteStaleScanItems(roomId)
+
       const items: RoomItem[] = []
       const warnings: string[] = [...(detection.warnings ?? [])]
 

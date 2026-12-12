@@ -303,6 +303,27 @@ export class ServerStore {
     return this.upsertItem(next)
   }
 
+  /**
+   * Un escaneo define el cuarto: los borradores y tasados de una foto anterior
+   * dejan de existir, si no sus `bbox` quedan dibujados sobre la foto nueva.
+   * Lo publicado o vendido se conserva: es una publicación real, no un recorte.
+   */
+  deleteStaleScanItems(roomId: string): string[] {
+    const rows = this.db
+      .prepare(
+        "SELECT id FROM items WHERE room_id = ? AND ml_item_id IS NULL AND status IN ('draft', 'evaluated')",
+      )
+      .all(roomId) as Array<{ id: string }>
+    const ids = rows.map((row) => row.id)
+    if (ids.length === 0) return ids
+    const placeholders = ids.map(() => '?').join(', ')
+    this.db.prepare(`DELETE FROM evaluations WHERE item_id IN (${placeholders})`).run(...ids)
+    this.db.prepare(`DELETE FROM questions WHERE item_id IN (${placeholders})`).run(...ids)
+    this.db.prepare(`DELETE FROM policies WHERE item_id IN (${placeholders})`).run(...ids)
+    this.db.prepare(`DELETE FROM items WHERE id IN (${placeholders})`).run(...ids)
+    return ids
+  }
+
   getItemMlPictureIds(itemId: string): string[] {
     const row = this.db
       .prepare('SELECT ml_picture_ids_json FROM items WHERE id = ?')

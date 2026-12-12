@@ -74,16 +74,22 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
   const openViewer = usePhotoViewer()
   const dragRef = useRef<Drag | null>(null)
   const items = state.snapshot.items
+  // Sólo los objetos que salieron de esta foto tienen recuadro sobre ella.
+  const onPhoto = useMemo(
+    () => state.snapshot.items.filter((item) => state.photoItemIds.includes(item.id)),
+    [state.snapshot.items, state.photoItemIds],
+  )
 
   // Las cajas chicas van arriba para que una grande no las tape.
   const depth = useMemo(() => {
     const area = (item: RoomItem) => (item.bbox ? item.bbox.w * item.bbox.h : 0)
-    const bySize = [...items].sort((a, b) => area(b) - area(a))
+    const bySize = [...onPhoto].sort((a, b) => area(b) - area(a))
     return new Map(bySize.map((item, index) => [item.id, index + 1]))
-  }, [items])
+  }, [onPhoto])
 
   const activeIndex = items.findIndex((item) => item.id === activeId)
   const active = activeIndex >= 0 ? items[activeIndex] : undefined
+  const activeBox = active && state.photoItemIds.includes(active.id) ? active.bbox : undefined
 
   const begin = (event: PointerEvent<HTMLElement>, item: RoomItem, mode: DragMode) => {
     const layer = layerRef.current
@@ -144,7 +150,7 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
         if (event.target === event.currentTarget) openViewer(null)
       }}
     >
-      {items.map((item, index) => {
+      {onPhoto.map((item, index) => {
         if (!item.bbox) return null
         const selected = item.id === activeId
         const discarded = state.decisions[item.id] === 'discarded'
@@ -177,16 +183,16 @@ export default function PhotoBoxes({ activeId }: { activeId: string | null }) {
         )
       })}
 
-      {active?.bbox ? (
+      {active && activeBox ? (
         <div
           className="pointer-events-none absolute rounded-[10px] border-[2.5px] border-accent shadow-[0_0_0_1px_rgba(0,0,0,0.45),inset_0_0_0_1px_rgba(0,0,0,0.3)]"
-          style={{ ...placement(active.bbox), zIndex: items.length + 1 }}
+          style={{ ...placement(activeBox), zIndex: items.length + 1 }}
         >
           <span
             className={cx(
               'absolute flex w-max max-w-[190px] items-center gap-1.5 rounded-full bg-accent py-0.5 pl-1 pr-2.5 text-[13px] font-semibold text-accent-ink shadow-panel',
-              active.bbox.y < 0.1 ? 'top-1.5' : '-top-[26px]',
-              active.bbox.x > 0.6 ? 'right-1' : 'left-1',
+              activeBox.y < 0.1 ? 'top-1.5' : '-top-[26px]',
+              activeBox.x > 0.6 ? 'right-1' : 'left-1',
             )}
           >
             <span className="num grid size-4 shrink-0 place-items-center rounded-full bg-accent-ink text-[11px] text-accent">

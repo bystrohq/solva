@@ -137,6 +137,12 @@ export interface AppState {
   /** Progreso en vivo del pipeline agéntico post-escaneo (no se persiste). */
   pipeline: AgentPipelineState | null
   photo: PhotoState | null
+  /**
+   * Ítems que salieron de la foto actual. Sólo estos se dibujan sobre la imagen:
+   * un objeto de una foto anterior (o una publicación que sigue viva) no tiene
+   * por qué aparecer recuadrado en una foto nueva.
+   */
+  photoItemIds: string[]
   decisions: Record<string, Decision>
   sizes: Record<string, ItemSize>
   listings: Record<string, ListingLink>

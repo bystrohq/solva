@@ -41,7 +41,10 @@ export default function RoomItemRail() {
         const chosen =
           item.status === 'sold' || decision === 'sell_ml' || decision === 'sell_direct'
         const price = priceOf(item, state.evaluations)
-        const zoomable = selected && state.photo !== null && item.bbox !== undefined
+        // Un objeto de otra foto (o una publicación vieja) no tiene recorte acá.
+        const onPhoto = state.photoItemIds.includes(item.id)
+        const box = onPhoto ? item.bbox : undefined
+        const zoomable = selected && state.photo !== null && box !== undefined
         return (
           <button
             key={item.id}
@@ -57,10 +60,10 @@ export default function RoomItemRail() {
             )}
           >
             <span className="relative block">
-              {state.photo && item.bbox ? (
+              {state.photo && box ? (
                 <CropImage
                   photo={state.photo}
-                  bbox={item.bbox}
+                  bbox={box}
                   mode="square"
                   className={cx('w-full rounded-xl', discarded && 'opacity-35 grayscale')}
                 />

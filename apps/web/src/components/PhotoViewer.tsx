@@ -96,7 +96,7 @@ function PhotoViewer({
   const slides = [
     { id: null, name: 'Todo el cuarto', bbox: undefined, price: 0 },
     ...state.snapshot.items
-      .filter((item) => item.bbox)
+      .filter((item) => item.bbox && state.photoItemIds.includes(item.id))
       .map((item) => ({
         id: item.id,
         name: item.name,

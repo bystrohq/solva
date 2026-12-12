@@ -101,6 +101,7 @@ interface Persisted {
   evaluations: Record<string, PanelEvaluationView>
   evalMeta?: Record<string, EvaluationMeta>
   photo: PhotoState | null
+  photoItemIds?: string[]
   decisions: Record<string, Decision>
   sizes: Record<string, ItemSize>
   listings: Record<string, { url: string; publishedAt: string }>
@@ -132,6 +133,7 @@ function bootstrap(): AppState {
     evalMeta: {},
     pipeline: null,
     photo: null,
+    photoItemIds: [],
     decisions: {},
     sizes: {},
     listings: {},
@@ -410,6 +412,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         evalMeta: saved?.evalMeta ?? {},
         pipeline: null,
         photo: saved?.photo ?? null,
+        photoItemIds:
+          saved?.photoItemIds ??
+          (saved?.photo
+            ? (saved?.snapshot.items ?? []).filter((item) => item.bbox).map((item) => item.id)
+            : []),
         decisions: saved?.decisions ?? {},
         sizes:
           saved?.sizes ??
@@ -444,6 +451,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         evaluations: state.evaluations,
         evalMeta: state.evalMeta,
         photo: state.photo,
+        photoItemIds: state.photoItemIds,
         decisions: state.decisions,
         sizes: state.sizes,
         listings: state.listings,
@@ -462,6 +470,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     state.evaluations,
     state.evalMeta,
     state.photo,
+    state.photoItemIds,
     state.decisions,
     state.sizes,
     state.listings,
@@ -1084,6 +1093,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       set((previous) => ({
         ...previous,
         photo,
+        photoItemIds: normalized.map((item) => item.id),
         snapshot: {
           ...previous.snapshot,
           ...(roomId ? { roomId } : {}),
@@ -1399,6 +1409,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       set((previous) => ({
         ...previous,
         photo,
+        photoItemIds: items.map((item) => item.id),
         snapshot: {
           ...previous.snapshot,
           items,
@@ -1622,6 +1633,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         items: [...previous.snapshot.items, item],
         activeItemId: id,
       },
+      photoItemIds: [...previous.photoItemIds, id],
       sizes: { ...previous.sizes, [id]: 'medium' },
       toast: {
         id: uid('toast'),
@@ -1661,6 +1673,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           evalMeta,
           decisions,
           sizes,
+          photoItemIds: previous.photoItemIds.filter((id) => id !== itemId),
           kitItemId: previous.kitItemId === itemId ? null : previous.kitItemId,
         }
       })

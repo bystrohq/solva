@@ -128,14 +128,16 @@ function KitSheet({ item }: { item: RoomItem }) {
   }
 
   const download = () => {
-    if (!state.photo || !item.bbox) return
+    const onPhoto = state.photoItemIds.includes(item.id)
+    if (!state.photo || !item.bbox || !onPhoto) return
+    const box = item.bbox
     const slug = item.name
       .normalize('NFD')
       .replace(/[̀-ͯ]/g, '')
       .replace(/[^a-zA-Z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .toLowerCase()
-    downloadCrop(state.photo, item.bbox, `${slug || 'objeto'}.jpg`)
+    downloadCrop(state.photo, box, `${slug || 'objeto'}.jpg`)
       .catch(() => false)
       .then((ok) =>
         commands.toast(ok ? 'ok' : 'bad', ok ? 'Recorte descargado.' : 'No pude recortar la foto.'),
@@ -163,7 +165,11 @@ function KitSheet({ item }: { item: RoomItem }) {
               <Store className="size-4" /> Publicar en Mercado Libre
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={download} disabled={!state.photo || !item.bbox}>
+          <Button
+            variant="secondary"
+            onClick={download}
+            disabled={!state.photo || !item.bbox || !state.photoItemIds.includes(item.id)}
+          >
             <Download className="size-4" /> Descargar recorte
           </Button>
           <Button variant="primary" onClick={() => copy(everything, 'all', 'Aviso completo')}>
@@ -178,7 +184,7 @@ function KitSheet({ item }: { item: RoomItem }) {
       <div className="mt-3 grid gap-3 min-[560px]:grid-cols-[190px_1fr]">
         <div>
           <div className="overflow-hidden rounded-2xl bg-paper-2">
-            {state.photo && item.bbox ? (
+            {state.photo && item.bbox && state.photoItemIds.includes(item.id) ? (
               <CropImage
                 photo={state.photo}
                 bbox={item.bbox}
