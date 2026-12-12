@@ -5,7 +5,6 @@ import { HeroSection } from './components/HeroSection'
 import { Nav } from './components/Nav'
 import { SceneDefs } from './components/SceneDefs'
 import { StepsSection } from './components/StepsSection'
-import { TeamSection } from './components/TeamSection'
 import { isFinePointer, prefersReducedMotion } from './lib/landingData'
 
 export default function App() {
@@ -80,7 +79,6 @@ export default function App() {
         <HeroSection />
         <StepsSection />
         <BentoSection />
-        <TeamSection />
         <CtaSection />
       </main>
       <Footer />
