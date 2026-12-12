@@ -1,19 +1,20 @@
 /**
- * Las acciones MCP del panel. Misma función pura para el panel abierto y para
- * la copia oculta (`place: "connector"`): recibe el estado, devuelve el estado
- * siguiente y la respuesta. NUNCA toca React ni la red.
+ * Las 12 acciones MCP del panel. Misma función pura para el panel abierto y
+ * para la copia oculta (`place: "connector"`): recibe el estado, devuelve el
+ * estado siguiente y la respuesta. NUNCA toca React ni la red.
  *
- * Se implementan dos familias:
- *  - las 6 acciones del contrato v1 (`packages/shared/src/deska-actions.ts`);
- *  - los 6 verbos de producto del brief (scan_room, price_and_evaluate_item,
- *    publish_listing, list_inventory_status, answer_buyer_question,
- *    delist_item). Deska no los entrega hasta que estén declarados en
- *    `panel.json` (issue `contract-change` #3).
+ * Cubre las 12 acciones declaradas en `packages/shared/src/deska-actions.ts` y
+ * sincronizadas en `panel.json` vía `pnpm --filter @solva/panel sync:actions`:
+ *  - las 6 acciones base del contrato v1 (`read_state`, `focus_item`,
+ *    `apply_evaluation`, `set_negotiation_policy`, `push_question`,
+ *    `stage_answer`);
+ *  - los 6 verbos de producto (`scan_room`, `price_and_evaluate_item`,
+ *    `publish_listing`, `list_inventory_status`, `answer_buyer_question`,
+ *    `delist_item`).
  */
 import {
   ApplyEvaluationInputSchema,
   BoundingBoxSchema,
-  CONTACT_BLOCK_PATTERNS,
   CountrySiteSchema,
   FocusItemInputSchema,
   IdSchema,
@@ -21,8 +22,10 @@ import {
   PushQuestionInputSchema,
   SetNegotiationPolicyInputSchema,
   StageAnswerInputSchema,
-  detectContactLeaks,
+  currencyForSite,
+  detectAllContactLeaks,
   isBoundingBoxInsideFrame,
+  redactContactLeaks,
   roundPrice,
   type BlockReason,
   type BoundingBox,
@@ -88,10 +91,7 @@ function isPositive(value: unknown): value is number {
  * comprador: los datos de contacto no pueden viajar ahí, vengan de quien vengan.
  */
 function publicText(text: string, maxLength: number): string {
-  return CONTACT_BLOCK_PATTERNS.reduce(
-    (result, { re }) => result.replace(new RegExp(re.source, `${re.flags}g`), '[contacto oculto]'),
-    text,
-  ).slice(0, maxLength)
+  return redactContactLeaks(text).slice(0, maxLength)
 }
 
 function nextEvaluation(itemId: string, price: number, currency: 'ARS' | 'MXN' | 'CLP'): PanelEvaluationView {
@@ -314,6 +314,13 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
       const parsed = ApplyEvaluationInputSchema.safeParse(call.input)
       if (!parsed.success) return reject('invalid')
       const input = parsed.data
+      if (
+        input.listPrice <= 0 ||
+        input.suggestedPrice <= 0 ||
+        input.currency !== currencyForSite(current.snapshot.ml.siteId)
+      ) {
+        return reject('invalid')
+      }
       const item = findItem(current, input.itemId)
       if (!item) return reject('not_found')
       const evaluation: PanelEvaluationView = {
@@ -432,7 +439,7 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
       if (!target) return reject('not_found')
       if (!isOpenQuestion(target)) return reject('conflict')
 
-      const leaks = detectContactLeaks(answer)
+      const leaks = detectAllContactLeaks(answer)
       if (leaks.length > 0) return blockAnswer(current, target, leaks)
 
       const next = patchQuestion(current, questionId, {
@@ -491,6 +498,7 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
       return {
         next: {
           ...next,
+          photo: null,
           evaluations: {},
           decisions: {},
           sizes: {},
@@ -558,10 +566,18 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
       }
 
       const published = publishMock(item, site)
-      const next = touchItem(current, itemId, {
+      const baseNext = touchItem(current, itemId, {
         status: 'published',
         price,
-        mlItemId: published.mlItemId,
+      })
+      const next = withSnapshot(baseNext, {
+        ...baseNext.snapshot,
+        items: baseNext.snapshot.items.map((candidate) => {
+          if (candidate.id !== itemId) return candidate
+          const { mlItemId: _removed, ...rest } = candidate
+          void _removed
+          return rest
+        }),
       })
       const evaluations = { ...next.evaluations }
       const stale = evaluations[itemId] && evaluations[itemId].suggestedPrice !== price
@@ -586,10 +602,10 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
             kind: 'publish',
             text: `${item.name} publicado en Mercado Libre (simulación)`,
             itemId,
-            detail: published.mlItemId,
+            detail: `Simulación local (${site})`,
           }),
         },
-        result: ok(`publish-${published.mlItemId}`),
+        result: ok(`publish-sim-${itemId}`),
       }
     }
 
@@ -602,7 +618,7 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
       if (!target) return reject('not_found')
       if (!isOpenQuestion(target)) return reject('conflict')
 
-      const leaks = detectContactLeaks(text)
+      const leaks = detectAllContactLeaks(text)
       if (leaks.length > 0) return blockAnswer(current, target, leaks)
 
       // Sin aprobación humana no se envía: `autoSend` sólo vale con el piloto

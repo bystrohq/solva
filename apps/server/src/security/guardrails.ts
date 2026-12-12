@@ -7,7 +7,12 @@
  *  2. Hard `floorPrice` enforcement (immune to buyer prompt injection)
  *  3. Confidential floor-price, system-prompt/secret, and `policy.blockedTerms` leak blocking
  */
-import { POST_SALE_MAX_LENGTH, detectContactLeaks } from '@solva/shared'
+import {
+  POST_SALE_MAX_LENGTH,
+  detectAllContactLeaks,
+  isAnswerSafeStrict,
+  normalizeForInspection,
+} from '@solva/shared'
 import type { BlockReason } from '@solva/shared'
 import type {
   AnswerGuardrailInput,
@@ -17,144 +22,7 @@ import type {
   PostSaleGuardrailResult,
 } from '../contracts.js'
 
-const ZERO_WIDTH_RE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g
-
-/** Normalizes fullwidth/homoglyph Unicode characters and strips zero-width evasion chars. */
-function normalizeForInspection(text: string): string {
-  return text.normalize('NFKC').replace(ZERO_WIDTH_RE, '')
-}
-
-// ---------------------------------------------------------------------------
-// 1. Contact-leak evasion detection (Mercado Libre anti-ban)
-// ---------------------------------------------------------------------------
-
-const OBFUSCATED_PHONE_RE =
-  /(?:^|[^\d$A-Za-z])(?:\+?\d(?:[\s().\-/·•–—_,|*]{0,2}\d){7,})(?!\d)/
-
-const SPANISH_DIGIT_WORDS: Readonly<Record<string, string>> = {
-  cero: '0',
-  uno: '1',
-  una: '1',
-  dos: '2',
-  tres: '3',
-  cuatro: '4',
-  cinco: '5',
-  seis: '6',
-  siete: '7',
-  ocho: '8',
-  nueve: '9',
-  diez: '10',
-  once: '11',
-  doce: '12',
-  trece: '13',
-  catorce: '14',
-  quince: '15',
-}
-
-const PHONE_FILLER_WORDS = new Set([
-  'guion',
-  'guión',
-  'espacio',
-  'barra',
-  'punto',
-  'coma',
-  'y',
-  'con',
-  'mas',
-  'más',
-])
-
-function hasWordsMixedPhone(normalized: string): boolean {
-  // Tokenize into words, numbers, and punctuation runs; count contiguous phone-like digit spans.
-  const tokens = normalized.toLowerCase().match(/[a-záéíóúñ]+|\d+|[^\s\w]+/gi)
-  if (!tokens) return false
-
-  let digitCount = 0
-  let nonDigitParts = 0
-  let hasWordOrFiller = false
-
-  for (const token of tokens) {
-    if (/^\d+$/.test(token)) {
-      digitCount += token.length
-      nonDigitParts = 0
-      if (digitCount >= 8 && hasWordOrFiller) return true
-      continue
-    }
-
-    const mapped = SPANISH_DIGIT_WORDS[token]
-    if (mapped !== undefined) {
-      digitCount += mapped.length
-      nonDigitParts = 0
-      hasWordOrFiller = true
-      if (digitCount >= 8) return true
-      continue
-    }
-
-    if (digitCount > 0 && (PHONE_FILLER_WORDS.has(token) || /^[+().\-/·•–—_,|*]+$/.test(token))) {
-      nonDigitParts += 1
-      if (PHONE_FILLER_WORDS.has(token)) hasWordOrFiller = true
-      if (nonDigitParts <= 2) continue
-    }
-
-    digitCount = 0
-    nonDigitParts = 0
-    hasWordOrFiller = false
-  }
-
-  return false
-}
-
-function isFormattedLargePriceOnly(match: string): boolean {
-  // Avoid false positives on large formatted prices like `$10.000.000` (handled via prefix check in regex).
-  return /^\s*\$\s*\d{1,3}(?:\.\d{3}){2,}\s*$/.test(match)
-}
-
-const EVASION_CONTACT_PATTERNS: readonly { reason: BlockReason; re: RegExp }[] = [
-  // WhatsApp obfuscations: wh4tsapp, w a s a p, wasap, wpp, wa.link, guasap, por wp
-  {
-    reason: 'whatsapp',
-    re: /\b(?:w\s*h\s*[a4@]\s*t\s*s?\s*[a4@]\s*p\s*p?|w\s*[a4@]\s*s\s*[a4@]\s*p\s*p?|g\s*u\s*[a4]\s*s\s*[a4]\s*p\s*p?|w\s*s\s*p|w\s*p\s*p|wa\.link|wa\.me|chat\.whatsapp|api\.whatsapp)\b/i,
-  },
-  {
-    reason: 'whatsapp',
-    re: /\b(?:por|al|mi|tu|mand[aá](?:me)?|escrib[ií](?:me)?|pas[aá](?:me)?)\s+w\.?p\.?\b/i,
-  },
-  // Obfuscated emails: algo arroba gmail punto com, user [at] domain [dot] com
-  {
-    reason: 'email',
-    re: /[\w.+-]+\s*(?:@|\[at\]|\(at\)|\barroba\b)\s*[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\bpunto\b|\bdot\b)\s*[a-z]{2,})+/i,
-  },
-  {
-    reason: 'email',
-    re: /\b(?:arroba|\[at\]|\(at\))\s*(?:gmail|hotmail|outlook|yahoo|live|icloud|proton(?:mail)?)\b/i,
-  },
-  // URL shorteners, payment links, obfuscated domains (`miweb punto com`, `dot com`)
-  {
-    reason: 'url',
-    re: /\b(?:bit\.ly|tinyurl\.com|t\.me|goo\.gl|ow\.ly|rb\.gy|shorturl\.at|linktr\.ee|mercadopago\.com(?:\.[a-z]{2})?|mpago\.la)\b(?:\/\S*)?/i,
-  },
-  {
-    reason: 'url',
-    re: /\b[a-z0-9][a-z0-9-]{1,62}\s*(?:punto|\[dot\]|\(dot\)|\bdot\b)\s*(?:com(?:\s*(?:punto|\.|dot)\s*(?:ar|mx|cl|uy|co|pe|es))?|net|org|io|ar|mx|cl|store|shop|online|site|app|me|ly|link)\b/i,
-  },
-  {
-    reason: 'url',
-    re: /\b[a-z0-9][a-z0-9-]{1,62}\.(?:com(?:\.[a-z]{2})?|net|org|io|shop|store|online|site|link|me|ly)(?:\/\S*)?\b/i,
-  },
-  // Social handles (`@tienda_ok`), leet platforms (`inst4gram`, `f4cebook`), off-platform solicitation
-  {
-    reason: 'social',
-    re: /(?:^|[\s(,:;])@[a-z][a-z0-9._]{2,30}\b/i,
-  },
-  {
-    reason: 'social',
-    re: /\b(?:inst[a4@]gr[a4@]m|f[a4@]c[e3]b[o0]{2}k|t[i1]k\s*t[o0]k|t[e3]l[e3]gr[a4@]m|tw[i1]tt[e3]r|sn[a4]pch[a4@]t|y[o0]utub[e3])\b/i,
-  },
-  {
-    reason: 'social',
-    re: /\b(?:por\s+afuera|fuera\s+de\s+(?:ml|mercado\s*libre|la\s+plataforma)|sin\s+comisi[oó]n(?:\s+por\s+priv(?:ado)?)?|por\s+priv(?:ado)?|en\s+mano\s+sin\s+ml|busc[aá](?:me|nos)\s+en\s+(?:redes|google|maps))\b/i,
-  },
-]
+export { detectAllContactLeaks, isAnswerSafeStrict, normalizeForInspection }
 
 const BLOCK_REASON_MESSAGES: Readonly<Record<BlockReason, string>> = {
   phone: 'Contiene un número de teléfono o secuencia de dígitos ofuscada.',
@@ -163,32 +31,6 @@ const BLOCK_REASON_MESSAGES: Readonly<Record<BlockReason, string>> = {
   url: 'Incluye un enlace, acortador o dominio externo.',
   social: 'Incluye redes sociales, usuario externo o invitación a operar fuera de Mercado Libre.',
   other_contact: 'Intenta compartir datos de contacto fuera de la plataforma.',
-}
-
-/**
- * Runs `@solva/shared`'s `detectContactLeaks` plus Unicode normalization and
- * evasion-hardening heuristics. Returns a deduplicated list of `BlockReason`.
- */
-export function detectAllContactLeaks(text: string): BlockReason[] {
-  const reasons = new Set<BlockReason>(detectContactLeaks(text))
-  const normalized = normalizeForInspection(text)
-
-  for (const reason of detectContactLeaks(normalized)) {
-    reasons.add(reason)
-  }
-
-  const phoneMatch = OBFUSCATED_PHONE_RE.exec(normalized)
-  if ((phoneMatch && !isFormattedLargePriceOnly(phoneMatch[0])) || hasWordsMixedPhone(normalized)) {
-    reasons.add('phone')
-  }
-
-  for (const pattern of EVASION_CONTACT_PATTERNS) {
-    if (pattern.re.test(normalized)) {
-      reasons.add(pattern.reason)
-    }
-  }
-
-  return Array.from(reasons)
 }
 
 // ---------------------------------------------------------------------------

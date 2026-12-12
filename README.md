@@ -6,15 +6,24 @@ Proyecto para el **Deskathon** (entrega: sábado 12 de diciembre). Corre dentro 
 
 ---
 
-## Cómo funciona
+## Equipo de agentes
 
-1. **Escaneo.** Una foto del cuarto → un modelo de visión devuelve objetos con bounding boxes y una descripción.
-2. **Tasación.** Comparables + tabla de costos (comisión ML, cuotas, envío por tamaño, impuestos) → precio sugerido, rango, piso de negociación y **neto real** por unidad.
-3. **Publicación.** OAuth 2.0 + PKCE contra Mercado Libre; fotos, categoría, atributos y precio. Sin reventar la cuenta.
-4. **Conversación.** Preguntas de compradores entrantes por webhook (o polling cada 8 s), borrador del agente, aprobación humana y envío con filtro anti-ban.
-5. **Control.** Todo se ve y se opera desde el panel de Deska: sala, tasación, preguntas, estado de la conexión ML.
+Solva coordina cuatro agentes especializados con aprobación humana en lo que importa:
 
-El panel expone **6 acciones MCP** (`read_state`, `focus_item`, `apply_evaluation`, `set_negotiation_policy`, `push_question`, `stage_answer`) para que cualquier agente de Deska —o Dex— pueda leer y mover la sala sin scraping de UI.
+1. **Visión y recortes.** A partir de una foto o de la cámara en vivo, identifica cada objeto con su bounding box y genera recortes reales de tu foto (sin inventar imágenes).
+2. **Tasador web + costos ML.** Busca comparables reales en la web y Mercado Libre, aplica los costos reales de comisión, cuotas, envío por tamaño y embalaje, y calcula cuánto te queda de verdad en **Mercado Libre vs Mano a mano**.
+3. **Publicador y Kit FB/WA.** Publica en Mercado Libre (de a uno o en lote con *Publicar recomendados*, vía OAuth 2.0 + PKCE) y arma el kit de texto y foto listo para vender directo por Facebook Marketplace o WhatsApp.
+4. **Negociador anti-ban.** Recibe preguntas por webhook o polling, redacta propuestas según tu piso, objetivo, descuento máximo y tono editables, y bloquea teléfonos, WhatsApp, emails, links y evasiones antes de enviar.
+
+El panel expone **12 acciones MCP** —las 6 del contrato base (`read_state`, `focus_item`, `apply_evaluation`, `set_negotiation_policy`, `push_question`, `stage_answer`) y los 6 verbos de producto (`scan_room`, `price_and_evaluate_item`, `publish_listing`, `list_inventory_status`, `answer_buyer_question`, `delist_item`)— para que cualquier agente de Deska o Dex opere la sala sin scraping de UI, incluso con el panel cerrado (`place: "connector"`).
+
+## Tres superficies, un solo producto
+
+| Superficie | Rol | Ubicación |
+| --- | --- | --- |
+| **Panel de Deska** | Panel nativo empaquetado (`sdk: 8`, 12 acciones MCP) con pipeline de agentes, comparador, tienda armada y bandeja anti-ban. | `apps/deska-panel` |
+| **Web App / PWA + `/cuenta`** | La misma interfaz en pantalla completa, instalable en móvil/escritorio, cámara en vivo y cuenta cloud en `/cuenta`. | `apps/web` (`app-solva.vercel.app`) |
+| **Server / Cloud** | API local (`apps/server`, Hono + SQLite + IA + ML) y API cloud multi-tenant (`apps/cloud`, Supabase Auth + RLS + ML por usuario). | `apps/server`, `apps/cloud` |
 
 ## Stack
 
@@ -111,7 +120,7 @@ y `VITE_CLOUD_API_BASE`. El service role, el secreto de ML y
 
 ## El detalle que define la arquitectura
 
-Deska no permite que un paquete declare `agent` **y** `network` a la vez (y `network` exige hosts https, sin puerto ni `localhost`). Como las 6 acciones MCP son el corazón del proyecto, el panel no declara `network`. Consecuencia:
+Deska no permite que un paquete declare `agent` **y** `network` a la vez (y `network` exige hosts https, sin puerto ni `localhost`). Como las **12 acciones MCP** son el corazón del proyecto, el panel no declara `network`. Consecuencia:
 
 - **Página en localhost** → sin CSP de panel → `fetch` a `:3456` y SSE funcionando. Es el modo demo en vivo.
 - **Carpeta cargada / instalada** → sandbox, sin red → el panel vive de `deska.storage` y de lo que el agente le empuja con `panel_action`.
@@ -136,22 +145,13 @@ El panel detecta el modo solo y muestra un chip. Ver [`docs/INSTALL_DESKA.md`](d
 
 ## Estado
 
-Funcionando:
+Implementado y verificado:
 
-- [x] Contrato v1 en `packages/shared` (schemas, fees MLA/MLM/MLC, SSE, 6 acciones MCP).
-- [x] Panel con sala, tasación, preguntas, anti-ban local y acciones MCP.
-- [x] API: `/health`, `/api/state`, `/api/events` (SSE con heartbeat), `/api/questions/:id/reply`, `/api/dev/simulate-question`.
-- [x] Filtro anti-ban probado (bloquea teléfono, email, URL, redes).
-- [x] `panel.json` validado con las reglas de Deska.
-- [x] MVP cloud: Supabase Auth, RLS por tenant, OAuth ML por usuario y `/cuenta`.
-
-Pendiente (Orquestador 2):
-
-- [ ] OAuth 2.0 + PKCE y refresh cada 6 h.
-- [ ] `POST /api/scan-room` con visión.
-- [ ] `POST /api/items/:id/evaluate` con comparables (ML + búsqueda web).
-- [ ] `POST /api/items/:id/publish` / `delist` / `link-ml`.
-- [ ] Webhooks `questions` y `orders_v2` + polling fallback.
+- [x] Contrato v1 en `packages/shared` (schemas Zod, tabla de fees MLA/MLM/MLC, eventos SSE, 12 acciones MCP y filtro anti-ban con detección de evasiones).
+- [x] **Panel de Deska (`apps/deska-panel`)**: escaneo con foto o cámara en vivo, barra de pipeline automático de agentes, comparables reales, comparador ML vs Mano a mano, *Tienda armada* con publicación en lote de recomendados, bandeja con propuestas verificadas anti-ban, política de negociación editable, 12 acciones MCP + connector validados (`pnpm check:panel`, 47 tests).
+- [x] **Servidor (`apps/server`)**: `/health`, `/api/state`, `/api/events` (SSE con heartbeat), OAuth 2.0 + PKCE con refresh cada 6 h y cifrado AES-256-GCM, `POST /api/scan-room` con visión y recortes reales (`sharp`), `POST /api/items/:id/evaluate` con comparables web + costos ML, `POST /api/items/:id/publish` / `delist` / `link-ml`, negociación IA, `PUT /api/policy`, webhooks `questions` y `orders_v2` con polling de respaldo y filtro anti-ban.
+- [x] **Cloud (`apps/cloud` + `supabase/`)**: API multi-tenant con Supabase Auth, aislamiento RLS por usuario, OAuth de Mercado Libre por usuario y vista `/cuenta` en la Web App.
+- [x] **Web App / PWA (`apps/web`)**: misma UI y tokens `--solva-*`, instalable con manifest y service worker, y `callback.html` para OAuth de ML.
 
 ## Documentación
 

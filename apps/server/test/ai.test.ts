@@ -32,7 +32,11 @@ import {
   recommendChannel,
   searchUsedComparables,
 } from '../src/ai/index.js'
-import { withRetiredModelFallback } from '../src/ai/google-model.js'
+import {
+  GOOGLE_FALLBACK_MODEL,
+  GOOGLE_FALLBACK_MODELS,
+  withRetiredModelFallback,
+} from '../src/ai/google-model.js'
 
 async function makeSyntheticRoomPng(width = 800, height = 600): Promise<Buffer> {
   return sharp({
@@ -537,14 +541,15 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
   // ---------------------------------------------------------------------------
 
   describe('withRetiredModelFallback', () => {
-    const googleConfig = (model: string): Env =>
+    const googleConfig = (model: string, fallbackModel = ''): Env =>
       makeTestConfig(tempDir, {
         LLM_PROVIDER: 'google',
         LLM_MODEL: model,
+        LLM_FALLBACK_MODEL: fallbackModel,
         LLM_API_KEY: 'test-key',
       })
 
-    it('retries once with gemini-3.5-flash-lite when Google reports the model as retired', async () => {
+    it('retries once with gemini-3.5-flash-lite when legacy gemini-2.5-flash is retired', async () => {
       const models: string[] = []
       const result = await withRetiredModelFallback(googleConfig('gemini-2.5-flash'), async (model) => {
         models.push(model)
@@ -558,7 +563,46 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       expect(models).toEqual(['gemini-2.5-flash', 'gemini-3.5-flash-lite'])
     })
 
-    it('does not swap models for non-Google providers or other errors', async () => {
+    it('falls back from default gemini-3.5-flash-lite to gemini-3.5-flash when retired', async () => {
+      expect(GOOGLE_FALLBACK_MODEL).toBe('gemini-3.5-flash')
+      expect(GOOGLE_FALLBACK_MODELS).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash'])
+
+      const models: string[] = []
+      const result = await withRetiredModelFallback(
+        googleConfig('gemini-3.5-flash-lite'),
+        async (model) => {
+          models.push(model)
+          if (model === 'gemini-3.5-flash-lite') {
+            throw Object.assign(new Error('models/gemini-3.5-flash-lite is not found for API version'), {
+              statusCode: 404,
+            })
+          }
+          return 'recovered-on-flash'
+        },
+      )
+
+      expect(result).toBe('recovered-on-flash')
+      expect(models).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash'])
+    })
+
+    it('prioritizes custom LLM_FALLBACK_MODEL before built-in Google fallbacks and deduplicates', async () => {
+      const models: string[] = []
+      const result = await withRetiredModelFallback(
+        googleConfig('gemini-3.5-flash-lite', 'gemini-2.5-pro'),
+        async (model) => {
+          models.push(model)
+          if (model !== 'gemini-3.5-flash') {
+            throw Object.assign(new Error('model no longer available'), { statusCode: 404 })
+          }
+          return 'ok-final'
+        },
+      )
+
+      expect(result).toBe('ok-final')
+      expect(models).toEqual(['gemini-3.5-flash-lite', 'gemini-2.5-pro', 'gemini-3.5-flash'])
+    })
+
+    it('does not swap models for non-Google providers or non-404 errors (429/500)', async () => {
       const models: string[] = []
       const failing = async (model: string): Promise<string> => {
         models.push(model)
@@ -574,9 +618,12 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       await expect(
         withRetiredModelFallback(
           makeTestConfig(tempDir, { LLM_PROVIDER: 'openai', LLM_MODEL: 'gpt-4o-mini' }),
-          failing,
+          async (model) => {
+            models.push(model)
+            throw Object.assign(new Error('model not found'), { statusCode: 404 })
+          },
         ),
-      ).rejects.toThrow('quota exceeded')
+      ).rejects.toThrow('model not found')
       expect(models).toEqual(['gpt-4o-mini'])
     })
   })
@@ -662,7 +709,7 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       expect(recommendChannel(result.net, result.directNet!)).toBe('fb_whatsapp')
     })
 
-    it('throws 409 no_comparables when fewer than 3 comps and no manual price provided', async () => {
+    it('degrades cleanly with 1 or 2 web comparables, throws 409 on 0 comps, and preserves manual pricing', async () => {
       const config = makeTestConfig(tempDir)
       const item = makeRoomItem({ id: 'itm-rare' })
       store.upsertRoom({
@@ -673,21 +720,57 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
       })
       store.upsertItem(item)
 
-      const valuation = createValuationService({
+      // 2 comparables -> clean degradation with confidence 0.52 and [min, max] range
+      const valuation2 = createValuationService({
         store,
         config,
         searchFn: async () => [makeComp(50000), makeComp(55000)],
       })
+      const res2 = await valuation2.evaluateItem(item, {})
+      expect(res2.source).toBe('web-search')
+      expect(res2.comparableCount).toBe(2)
+      expect(res2.confidence).toBe(0.52)
+      expect(res2.suggestedPrice).toBe(52500)
+      expect(res2.priceRange).toEqual({ low: 50000, high: 55000 })
+      expect(res2.rationale.toLowerCase()).toContain('muestra acotada')
 
-      await expect(valuation.evaluateItem(item, {})).rejects.toMatchObject({
+      // Manual price with 1-2 comparables keeps source: 'manual' and confidence 0.5
+      const manualWithComps = await valuation2.evaluateItem(item, { price: 52000, size: 'small' })
+      expect(manualWithComps.source).toBe('manual')
+      expect(manualWithComps.suggestedPrice).toBe(52000)
+      expect(manualWithComps.confidence).toBe(0.5)
+
+      // 1 comparable -> clean degradation with confidence 0.38 and ±15% range
+      const valuation1 = createValuationService({
+        store,
+        config,
+        searchFn: async () => [makeComp(100000)],
+      })
+      const res1 = await valuation1.evaluateItem(item, {})
+      expect(res1.source).toBe('web-search')
+      expect(res1.comparableCount).toBe(1)
+      expect(res1.confidence).toBe(0.38)
+      expect(res1.suggestedPrice).toBe(100000)
+      expect(res1.priceRange).toEqual({ low: 85000, high: 115000 })
+      expect(res1.rationale.toLowerCase()).toContain('confianza reducida')
+
+      // 0 comparables without manual price -> 409 no_comparables
+      const valuation0 = createValuationService({
+        store,
+        config,
+        searchFn: async () => [],
+      })
+      await expect(valuation0.evaluateItem(item, {})).rejects.toMatchObject({
         status: 409,
         code: 'no_comparables',
+        details: { comparableCount: 0, minimumRequired: 1 },
       })
 
-      // Providing a manual price succeeds with source: 'manual'
-      const manualResult = await valuation.evaluateItem(item, { price: 52000, size: 'small' })
-      expect(manualResult.source).toBe('manual')
-      expect(manualResult.suggestedPrice).toBe(52000)
+      // Manual price with 0 comparables succeeds with source: 'manual' and confidence 0.4
+      const manualNoComps = await valuation0.evaluateItem(item, { price: 52000, size: 'small' })
+      expect(manualNoComps.source).toBe('manual')
+      expect(manualNoComps.suggestedPrice).toBe(52000)
+      expect(manualNoComps.confidence).toBe(0.4)
     })
 
     it('generates clean Spanish FB/WA kit with zero contact leaks', () => {

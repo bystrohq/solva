@@ -1,12 +1,25 @@
 import { getFeeTable, type FeeKind, type RoomItem } from '@solva/shared'
-import { Check, ChevronRight, CircleDollarSign, Loader2, Pause, Send, Store } from 'lucide-react'
+import {
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  CircleDollarSign,
+  Copy,
+  ExternalLink,
+  Loader2,
+  Pause,
+  Search,
+  Send,
+  Sparkles,
+  Store,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import type { Comparison } from '../lib/compare'
 import { money, pct } from '../lib/format'
 import type { SalesGoal } from '../lib/model'
 import { comparisonFor, useStore } from '../lib/store'
 import { PRICE_INPUT_ID } from './ItemEditor'
-import { Button, Segmented, cx } from './ui'
+import { Button, Chip, IconButton, Segmented, cx } from './ui'
 
 const GOALS: { value: SalesGoal; label: string }[] = [
   { value: 'money', label: 'Más plata' },
@@ -61,6 +74,13 @@ export default function CompareCard({ item }: { item: RoomItem }) {
   const choose = (next: 'sell_ml' | 'sell_direct') =>
     commands.decide(item.id, decision === next ? 'pending' : next)
   const costShare = price > 0 ? Math.round((ml.totalFees / price) * 100) : 0
+  const evaluation =
+    state.evaluations[item.id] ??
+    (state.snapshot.evaluation?.itemId === item.id ? state.snapshot.evaluation : null)
+  const meta = state.evalMeta[item.id] ?? null
+  const evaluating = state.busy.includes(`evaluate:${item.id}`)
+  const rationale = meta?.rationale ?? evaluation?.rationale
+  const canOpenLinks = state.runtime !== 'deska'
 
   return (
     <section
@@ -75,18 +95,32 @@ export default function CompareCard({ item }: { item: RoomItem }) {
       />
       {price <= 0 ? (
         <div className="px-2 py-6 text-center">
-          <p className="display text-[19px] leading-tight">¿Cuánto pedís?</p>
-          <p className="mx-auto mt-1.5 max-w-[28ch] text-[14px] leading-snug text-muted">
-            Con un precio te mostramos cuánto te queda en cada canal.
+          <p className="display text-[19px] leading-tight">¿Cuánto vale?</p>
+          <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-snug text-muted">
+            Buscamos comparables reales y calculamos cuánto te queda en cada canal.
           </p>
-          <Button
-            variant="primary"
-            size="lg"
-            className="mt-4"
-            onClick={() => document.getElementById(PRICE_INPUT_ID)?.focus()}
-          >
-            Poner precio
-          </Button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={evaluating}
+              onClick={() => void commands.evaluate(item.id)}
+            >
+              {evaluating ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Sparkles className="size-4" />
+              )}
+              {evaluating ? 'Tasando…' : 'Tasar con IA'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => document.getElementById(PRICE_INPUT_ID)?.focus()}
+            >
+              Poner precio
+            </Button>
+          </div>
         </div>
       ) : (
         <>
@@ -101,6 +135,32 @@ export default function CompareCard({ item }: { item: RoomItem }) {
           </p>
           {goal === 'speed' ? (
             <p className="num mt-1 text-[13px] leading-snug text-muted">{swing(comparison, goal)}</p>
+          ) : null}
+
+          {evaluation ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {meta && meta.comps.length > 0 ? (
+                <Chip tone="info" icon={Search}>
+                  Comparables web ({meta.comps.length})
+                </Chip>
+              ) : evaluation.comparableCount && evaluation.comparableCount > 0 ? (
+                <Chip tone="neutral" icon={Search}>
+                  Comparables ({evaluation.comparableCount})
+                </Chip>
+              ) : meta?.source === 'model' ? (
+                <Chip tone="neutral" icon={Sparkles}>
+                  Estimación IA
+                </Chip>
+              ) : null}
+
+              {meta?.mlFeesConfirmed ? (
+                <Chip tone="good" icon={CheckCircle2}>
+                  Costos confirmados por ML
+                </Chip>
+              ) : (
+                <Chip tone="neutral">Tabla oficial ML</Chip>
+              )}
+            </div>
           ) : null}
 
           <div role="group" aria-label="Dónde lo vendés" className="channel-grid mt-3">
@@ -127,6 +187,52 @@ export default function CompareCard({ item }: { item: RoomItem }) {
           </div>
 
           <Actions item={item} winner={winner} />
+
+          {meta && meta.comps.length > 0 ? (
+            <div className="mt-3 rounded-2xl bg-paper px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2 pb-1 text-[13px] font-medium text-muted">
+                <span>Comparables encontrados</span>
+                <span className="num">{meta.comps.length}</span>
+              </div>
+              <ul className="m-0 list-none space-y-1 p-0">
+                {meta.comps.slice(0, 5).map((comp, index) => (
+                  <li
+                    key={`${comp.url ?? comp.title}-${index}`}
+                    className="flex items-center gap-2 py-0.5 text-[14px]"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-ink" title={comp.title}>
+                      {comp.title}
+                    </span>
+                    <span className="num shrink-0 font-semibold text-ink">
+                      {money(comp.price, comp.currency)}
+                    </span>
+                    {comp.url ? (
+                      canOpenLinks ? (
+                        <a
+                          href={comp.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Abrir comparable: ${comp.title}`}
+                          title="Abrir comparable"
+                          className="grid size-7 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+                        >
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      ) : (
+                        <IconButton
+                          label={`Copiar link de ${comp.title}`}
+                          className="size-7!"
+                          onClick={() => void commands.copy(comp.url ?? '', 'Link')}
+                        >
+                          <Copy className="size-3.5" />
+                        </IconButton>
+                      )
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </>
       )}
 
@@ -157,6 +263,9 @@ export default function CompareCard({ item }: { item: RoomItem }) {
                   <dd className="num m-0 w-[84px] text-right">{money(direct.pocket, currency)}</dd>
                 </div>
               </dl>
+            ) : null}
+            {rationale ? (
+              <p className="mt-2 text-[13px] leading-snug text-muted">{rationale}</p>
             ) : null}
             <p className="mt-2 text-[13px] leading-snug text-muted">
               Estimado. Embalaje y regateo son supuestos tuyos.{' '}

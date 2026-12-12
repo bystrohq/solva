@@ -51,12 +51,20 @@ Se pueden tener los dos abiertos a la vez, pero **no comparten datos**.
 
 ### Modo A: página en localhost
 
-En dos terminales distintas, dejando las dos abiertas:
+El puerto canónico del servidor es **`3456`** (`http://localhost:3456`). En dos terminales distintas, dejando las dos abiertas:
 
 ```bash
 pnpm dev:server      # terminal 1: servidor en http://127.0.0.1:3456
 pnpm dev:panel       # terminal 2: panel en http://localhost:5173
 ```
+
+> [!NOTE]
+> **Windows / Hyper-V:** si Windows reserva el puerto `3456` en un rango excluido (`EACCES` / `EADDRINUSE`), levantá el servidor en el puerto `3999` y apuntá el panel al mismo puerto:
+>
+> ```powershell
+> $env:PORT=3999; pnpm dev:server                              # terminal 1
+> $env:VITE_API_BASE="http://localhost:3999"; pnpm dev:panel   # terminal 2
+> ```
 
 1. En Deska: **Marketplace → Yours → My panels → Create a panel**.
 2. En **A page on localhost** escribí `http://localhost:5173` y apretá Enter.
@@ -100,7 +108,7 @@ input y ejecutala. Hacelo **en este orden** y partiendo de los datos de ejemplo.
 | 7 | `stage_answer` | `{"questionId":"q-1","answer":"Sí, hacemos envíos a Córdoba."}` | `{"ok":true,"revision":"answer-draft-q-1"}`. Queda como borrador para que la apruebes. |
 | 8 | `price_and_evaluate_item` | `{"itemId":"itm-sillon","price":320000}` | JSON con `netMl: 245200`, `netDirect: 294400`, `totalFeesMl: 73300` y `recommendation: "mano_a_mano"`. |
 | 9 | `list_inventory_status` | `{}` | JSON con los 4 ítems, su `stage`, `netMl`, `netDirect` y `recommendation`. |
-| 10 | `publish_listing` | `{"itemId":"itm-cafetera","price":90000}` | `{"ok":true,"revision":"publish-MLA…"}`. La cafetera queda publicada. |
+| 10 | `publish_listing` | `{"itemId":"itm-cafetera","price":90000}` | `{"ok":true,"revision":"publish-sim-itm-cafetera"}`. La cafetera queda publicada (simulación, sin `mlItemId` ni URL falsa). |
 | 11 | `answer_buyer_question` | `{"questionId":"q-1","text":"Sí, hacemos envíos a Córdoba."}` | `{"ok":true,"revision":"answer-draft-q-1"}`. Deja borrador; no envía. |
 | 12 | `delist_item` | `{"itemId":"itm-bici","reason":"pause"}` | `{"ok":true,"revision":"delist-pause-itm-bici"}`. La bicicleta queda pausada. |
 | 13 | `scan_room` | `{"roomName":"Prueba","items":[{"name":"Mesa ratona","condition":"used","price":45000,"x":0.1,"y":0.5,"w":0.3,"h":0.2}]}` | `{"ok":true,"revision":"scan-1-…"}`. Reemplaza la sala con el objeto recibido. |

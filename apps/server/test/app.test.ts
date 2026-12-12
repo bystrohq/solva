@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Hono } from 'hono'
-import { createApp } from '../src/app.js'
+import { createApp, createAppRuntime } from '../src/app.js'
+import { isDevSimulateEnabled, parseEnv, shouldSeedDemo } from '../src/env.js'
 
 let app: Hono
 
@@ -123,5 +124,81 @@ describe('validación de endpoints implementados', () => {
     expect(res.status).toBe(400)
     const body = (await res.json()) as { error: { code: string } }
     expect(body.error.code).toBe('invalid_image')
+  })
+})
+
+describe('env flags: SEED_DEMO y ALLOW_DEV_SIMULATE', () => {
+  it('parsea booleanos explícitos y defaults por NODE_ENV', () => {
+    const devDefault = parseEnv({ NODE_ENV: 'development' })
+    expect(shouldSeedDemo(devDefault)).toBe(true)
+    expect(isDevSimulateEnabled(devDefault)).toBe(true)
+
+    const prodDefault = parseEnv({ NODE_ENV: 'production' })
+    expect(shouldSeedDemo(prodDefault)).toBe(false)
+    expect(isDevSimulateEnabled(prodDefault)).toBe(false)
+
+    const prodOptIn = parseEnv({
+      NODE_ENV: 'production',
+      SEED_DEMO: 'true',
+      ALLOW_DEV_SIMULATE: '1',
+    })
+    expect(shouldSeedDemo(prodOptIn)).toBe(true)
+    expect(isDevSimulateEnabled(prodOptIn)).toBe(true)
+
+    const devOptOut = parseEnv({
+      NODE_ENV: 'development',
+      SEED_DEMO: 'false',
+      ALLOW_DEV_SIMULATE: '0',
+    })
+    expect(shouldSeedDemo(devOptOut)).toBe(false)
+    expect(isDevSimulateEnabled(devOptOut)).toBe(false)
+  })
+
+  it('SEED_DEMO=false arranca vacío sin ítems ni preguntas', async () => {
+    const config = parseEnv({ NODE_ENV: 'test', SEED_DEMO: 'false' })
+    const runtime = createAppRuntime({ config })
+    try {
+      const res = await runtime.app.request('/api/state')
+      expect(res.status).toBe(200)
+      const state = (await res.json()) as { items: unknown[]; questions: unknown[] }
+      expect(state.items).toEqual([])
+      expect(state.questions).toEqual([])
+    } finally {
+      runtime.stop()
+      runtime.store.close()
+    }
+  })
+
+  it('NODE_ENV=production bloquea /api/dev/simulate-question (403) por defecto y lo habilita con ALLOW_DEV_SIMULATE=true', async () => {
+    const prodBlocked = createAppRuntime({
+      config: parseEnv({ NODE_ENV: 'production' }),
+      seedDemo: true,
+    })
+    try {
+      const blockedRes = await prodBlocked.app.request('/api/dev/simulate-question', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ itemId: 'itm-sillon', text: '¿Disponible?' }),
+      })
+      expect(blockedRes.status).toBe(403)
+    } finally {
+      prodBlocked.stop()
+      prodBlocked.store.close()
+    }
+
+    const prodEnabled = createAppRuntime({
+      config: parseEnv({ NODE_ENV: 'production', ALLOW_DEV_SIMULATE: 'true', SEED_DEMO: 'true' }),
+    })
+    try {
+      const okRes = await prodEnabled.app.request('/api/dev/simulate-question', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ itemId: 'itm-sillon', text: '¿Disponible?' }),
+      })
+      expect(okRes.status).toBe(201)
+    } finally {
+      prodEnabled.stop()
+      prodEnabled.store.close()
+    }
   })
 })

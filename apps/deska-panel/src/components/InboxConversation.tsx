@@ -1,5 +1,11 @@
-import { Check, ShieldAlert, Wand2 } from 'lucide-react'
-import type { BuyerQuestion, Currency, NegotiationPolicy, RoomItem } from '@solva/shared'
+import { Check, ShieldAlert, ShieldCheck, Wand2 } from 'lucide-react'
+import {
+  detectAllContactLeaks,
+  type BuyerQuestion,
+  type Currency,
+  type NegotiationPolicy,
+  type RoomItem,
+} from '@solva/shared'
 import type { Comparison } from '../lib/compare'
 import { STAGE_META } from '../lib/constants'
 import { money, relativeTime } from '../lib/format'
@@ -45,6 +51,8 @@ export function InboxConversation({
   const floor = policy?.floorPrice ?? 0
   const floorAbovePrice = context !== null && context.price > 0 && floor > context.price
   const draftLoaded = question.draft !== undefined && question.draft === editorText
+  const draftSafe =
+    Boolean(question.draft) && detectAllContactLeaks(question.draft ?? '').length === 0
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -115,8 +123,13 @@ export function InboxConversation({
 
         {open ? (
           <div className={cx('rounded-2xl px-3.5 py-2.5', question.draft ? 'bg-accent-soft' : 'bg-paper')}>
-            <div className="flex items-center gap-2">
-              <span className="text-[14px] font-semibold">Borrador</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[14px] font-semibold">Propuesta del agente negociador</span>
+              {draftSafe ? (
+                <Chip tone="good" icon={ShieldCheck}>
+                  Verificado anti-ban
+                </Chip>
+              ) : null}
               <Button
                 size="sm"
                 variant="quiet"

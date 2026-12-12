@@ -1,5 +1,6 @@
 import { ImagePlus, MousePointerClick, Plus } from 'lucide-react'
 import { useState } from 'react'
+import AgentPipelineBar from '../components/AgentPipelineBar'
 import CompareCard from '../components/CompareCard'
 import Dropzone from '../components/Dropzone'
 import ItemEditor, { ItemHeader } from '../components/ItemEditor'
@@ -20,8 +21,13 @@ export default function RoomView() {
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto [scrollbar-gutter:stable] min-[640px]:overflow-hidden">
-      <div className="grid gap-4 px-3 pb-3 min-[640px]:h-full min-[640px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)] min-[880px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto [scrollbar-gutter:stable] min-[640px]:overflow-hidden">
+      {state.pipeline ? (
+        <div className="shrink-0 px-3 pb-2.5">
+          <AgentPipelineBar />
+        </div>
+      ) : null}
+      <div className="grid min-h-0 flex-1 gap-4 px-3 pb-3 min-[640px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[640px]:grid-rows-[minmax(0,1fr)] min-[880px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         {state.photo ? (
           <PhotoStage photo={state.photo} />
         ) : (

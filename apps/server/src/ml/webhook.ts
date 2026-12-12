@@ -260,6 +260,7 @@ export class MlWebhookHandler {
   private readonly defaultSiteId: CountrySite
   private readonly onNewQuestion?: OnNewQuestionHook
   private readonly postSale?: MlPostSaleService
+  private readonly inFlightEventIds = new Set<string>()
 
   constructor(deps: MlWebhookDeps) {
     this.store = deps.store
@@ -273,64 +274,53 @@ export class MlWebhookHandler {
     }
   }
 
+  isDuplicate(eventId: string): boolean {
+    return this.store.hasWebhookEvent(eventId) || this.inFlightEventIds.has(eventId)
+  }
+
   async handleWebhook(
     payload: MlWebhookPayload,
   ): Promise<{ accepted: boolean; duplicate: boolean }> {
-    const isNew = this.store.recordWebhookEventIfNew(
-      payload._id,
-      payload.topic,
-      payload.resource,
-    )
-    if (!isNew) {
+    if (this.isDuplicate(payload._id)) {
       return { accepted: true, duplicate: true }
     }
 
-    if (payload.topic === 'questions') {
-      const mlQuestionId = extractResourceId(payload.resource, 'questions')
-      if (!mlQuestionId) {
-        return { accepted: true, duplicate: false }
+    this.inFlightEventIds.add(payload._id)
+    try {
+      if (payload.topic === 'questions') {
+        const mlQuestionId = extractResourceId(payload.resource, 'questions')
+        if (mlQuestionId) {
+          const mlQuestion = await this.client.getQuestion(mlQuestionId)
+          const localItem = this.store.findItemByMlId(mlQuestion.item_id)
+          if (localItem) {
+            await ingestMlQuestion(localItem, mlQuestion, this.store, this.onNewQuestion)
+          }
+        }
+      } else if (payload.topic === 'orders_v2') {
+        const orderId = extractResourceId(payload.resource, 'orders')
+        if (orderId) {
+          const order = await this.client.getOrder(orderId)
+          ingestMlOrder(order, this.store, this.defaultSiteId)
+        }
+      } else if (payload.topic === 'messages') {
+        if (this.postSale) {
+          const parsedPack = parsePackResource(payload.resource)
+          if (parsedPack) {
+            await this.postSale.ingestPackMessages(parsedPack.packId, parsedPack.sellerId)
+          } else {
+            const messageId = extractResourceId(payload.resource, 'messages')
+            if (messageId) {
+              await this.postSale.ingestMessageById(messageId)
+            }
+          }
+        }
       }
 
-      const mlQuestion = await this.client.getQuestion(mlQuestionId)
-      const localItem = this.store.findItemByMlId(mlQuestion.item_id)
-      if (!localItem) {
-        return { accepted: true, duplicate: false }
-      }
-
-      await ingestMlQuestion(localItem, mlQuestion, this.store, this.onNewQuestion)
+      this.store.recordWebhookEventIfNew(payload._id, payload.topic, payload.resource)
       return { accepted: true, duplicate: false }
+    } finally {
+      this.inFlightEventIds.delete(payload._id)
     }
-
-    if (payload.topic === 'orders_v2') {
-      const orderId = extractResourceId(payload.resource, 'orders')
-      if (!orderId) {
-        return { accepted: true, duplicate: false }
-      }
-
-      const order = await this.client.getOrder(orderId)
-      ingestMlOrder(order, this.store, this.defaultSiteId)
-      return { accepted: true, duplicate: false }
-    }
-
-    if (payload.topic === 'messages') {
-      if (!this.postSale) {
-        return { accepted: true, duplicate: false }
-      }
-
-      const parsedPack = parsePackResource(payload.resource)
-      if (parsedPack) {
-        await this.postSale.ingestPackMessages(parsedPack.packId, parsedPack.sellerId)
-        return { accepted: true, duplicate: false }
-      }
-
-      const messageId = extractResourceId(payload.resource, 'messages')
-      if (messageId) {
-        await this.postSale.ingestMessageById(messageId)
-      }
-      return { accepted: true, duplicate: false }
-    }
-
-    return { accepted: true, duplicate: false }
   }
 }
 

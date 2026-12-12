@@ -8,7 +8,7 @@ import {
   currencyForSite,
   DEFAULT_ITEM_SIZE,
   DEFAULT_TARGET_MARGIN_PCT,
-  detectContactLeaks,
+  detectAllContactLeaks,
   DirectKitSchema,
   EvaluationResultSchema,
   formatMoney,
@@ -49,7 +49,7 @@ export const PACKAGING_COSTS: Record<CountrySite, Record<ItemSize, number>> = {
   MLC: { small: 1200, medium: 2200, large: 3900 },
 }
 
-const MIN_WEB_COMPARABLES = 3
+const RECOMMENDED_WEB_COMPARABLES = 3
 const MAX_TOTAL_RATE = 0.9
 
 function clampRate(value: number): number {
@@ -105,7 +105,7 @@ export function buildFbWaKit(item: RoomItem, price: number, currency: Currency):
       : ''
 
   let title = `${safeName}${brandSuffix}${modelSuffix}`.trim().slice(0, 160)
-  if (detectContactLeaks(title).length > 0) {
+  if (detectAllContactLeaks(title).length > 0) {
     title = safeName.slice(0, 160)
   }
 
@@ -117,12 +117,12 @@ export function buildFbWaKit(item: RoomItem, price: number, currency: Currency):
 
   if (item.brand?.trim() || item.model?.trim()) {
     const spec = [item.brand?.trim(), item.model?.trim()].filter(Boolean).join(' · ')
-    if (spec && detectContactLeaks(spec).length === 0) {
+    if (spec && detectAllContactLeaks(spec).length === 0) {
       lines.push(`Marca / modelo: ${spec}.`)
     }
   }
 
-  if (item.description?.trim() && detectContactLeaks(item.description).length === 0) {
+  if (item.description?.trim() && detectAllContactLeaks(item.description).length === 0) {
     lines.push(item.description.trim().slice(0, 600))
   }
 
@@ -269,7 +269,7 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
       let source: EvaluationResult['source']
       let confidence: number
 
-      if (comps.length >= MIN_WEB_COMPARABLES) {
+      if (comps.length >= RECOMMENDED_WEB_COMPARABLES) {
         const sortedPrices = comps.map((c) => c.price).sort((a, b) => a - b)
         const medianPrice = median(sortedPrices)
         suggestedPrice = roundPrice(medianPrice, currency)
@@ -282,15 +282,28 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
         listPrice = hasManualPrice ? (input.price as number) : suggestedPrice
         source = 'web-search'
         confidence = Math.min(0.92, round2(0.58 + comps.length * 0.04))
-      } else {
-        if (!hasManualPrice) {
-          throw new AiHttpError(
-            409,
-            'no_comparables',
-            `Se encontraron sólo ${comps.length} comparables usados (mínimo ${MIN_WEB_COMPARABLES}). Indicá un precio manual para tasar.`,
-            { comparableCount: comps.length, minimumRequired: MIN_WEB_COMPARABLES },
-          )
+      } else if (comps.length >= 1 && !hasManualPrice) {
+        const sortedPrices = comps.map((c) => c.price).sort((a, b) => a - b)
+        const medianPrice = median(sortedPrices)
+        suggestedPrice = roundPrice(medianPrice, currency)
+        listPrice = suggestedPrice
+        source = 'web-search'
+        if (comps.length === 2) {
+          const lowRaw = sortedPrices[0] ?? suggestedPrice
+          const highRaw = sortedPrices[sortedPrices.length - 1] ?? suggestedPrice
+          priceRange = {
+            low: Math.min(suggestedPrice, roundPrice(lowRaw, currency)),
+            high: Math.max(suggestedPrice, roundPrice(highRaw, currency)),
+          }
+          confidence = 0.52
+        } else {
+          priceRange = {
+            low: roundPrice(suggestedPrice * 0.85, currency),
+            high: roundPrice(suggestedPrice * 1.15, currency),
+          }
+          confidence = 0.38
         }
+      } else if (hasManualPrice) {
         const manualPrice = input.price as number
         suggestedPrice = roundPrice(manualPrice, currency)
         listPrice = manualPrice
@@ -300,6 +313,13 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
         }
         source = 'manual'
         confidence = comps.length > 0 ? 0.5 : 0.4
+      } else {
+        throw new AiHttpError(
+          409,
+          'no_comparables',
+          'No se encontraron comparables usados reales. Indicá un precio manual para tasar.',
+          { comparableCount: 0, minimumRequired: 1 },
+        )
       }
 
       const condition: ItemCondition = input.condition ?? item.condition
@@ -358,7 +378,9 @@ export function createValuationService(deps: ValuationServiceDeps): ValuationSer
 
       const sourceSummary =
         source === 'web-search'
-          ? `${comps.length} comparables usados reales en ${site} (mediana ${formatMoney(suggestedPrice, currency)}).`
+          ? comps.length >= RECOMMENDED_WEB_COMPARABLES
+            ? `${comps.length} comparables usados reales en ${site} (mediana ${formatMoney(suggestedPrice, currency)}).`
+            : `Muestra acotada (${comps.length} ${comps.length === 1 ? 'comparable usado real' : 'comparables usados reales'} en ${site}, confianza reducida; mediana ${formatMoney(suggestedPrice, currency)}).`
           : `Tasación con precio manual (${formatMoney(listPrice, currency)}).`
 
       const feeConfirmationSummary =

@@ -32,20 +32,20 @@ export function SettingsConnection({
             size="md"
             options={[
               { value: 'mock', label: 'Simulación' },
-              { value: 'live', label: 'Backend real' },
+              { value: 'live', label: 'Conectado' },
             ]}
             onChange={(mode) => void commands.setMode(mode)}
           />
           <p className="mt-2.5 text-[14px] leading-snug text-muted">
             {real
-              ? 'Datos del servidor local (localhost:3456).'
-              : 'Todo de ejemplo. Nada sale a internet.'}
+              ? 'Conectado a tu cuenta y tasación en tiempo real.'
+              : 'Modo de prueba. Nada se publica ni sale a internet.'}
           </p>
           {folderMode ? (
             <p className="mt-2 flex items-start gap-1.5 text-[14px] leading-snug">
               <Info className="mt-px size-4 shrink-0 text-info" />
-              Cargado como carpeta, el panel no tiene red: sólo funciona la simulación. Para usar
-              el backend real, abrilo como página de localhost.
+              En modo carpeta el panel funciona sin conexión externa: trabaja en simulación y recibe
+              actualizaciones desde tus agentes.
             </p>
           ) : null}
           {state.serverNote ? (
@@ -76,7 +76,7 @@ export function SettingsConnection({
                 {real ? '' : ' · demo'}
               </div>
             </div>
-            <Button size="sm" variant="primary" onClick={() => void commands.connectMl()}>
+            <Button size="sm" variant="secondary" onClick={() => void commands.connectMl()}>
               {ml.connected ? 'Reconectar' : 'Conectar'}
             </Button>
           </div>
@@ -107,7 +107,7 @@ export function SettingsConnection({
           </div>
           <p className="mt-2.5 text-[13px] leading-snug text-muted">
             {real
-              ? 'El país lo define el servidor. Los tokens nunca llegan al panel.'
+              ? 'El país corresponde a tu cuenta conectada. Las credenciales nunca llegan al panel.'
               : 'Cambiar de país reinicia el ejemplo.'}
           </p>
         </SettingsPanel>

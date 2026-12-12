@@ -41,8 +41,27 @@ export interface AgentActionCall {
   input: unknown
 }
 
+export interface DeskaStorageEvent {
+  key?: string
+  keys?: string[]
+  value?: unknown
+  removed?: boolean
+}
+
+export interface DeskaThemeEvent {
+  theme?: { mode?: string }
+  mode?: string
+}
+
+export interface DeskaEventMap {
+  'agent.action': AgentActionCall
+  storage: DeskaStorageEvent
+  theme: DeskaThemeEvent
+}
+
 export interface DeskaBridge {
   ready(): Promise<DeskaInit>
+  on<K extends keyof DeskaEventMap>(name: K, fn: (payload: DeskaEventMap[K]) => void): () => void
   /** `never` obliga a cada suscriptor a declarar el payload que espera. */
   on(name: string, fn: (payload: never) => void): () => void
   storage: {

@@ -1514,6 +1514,64 @@ describe('Mercado Libre integration', () => {
       }
     })
 
+    it('does not persist dedupe when webhook processing fails, allowing retry to succeed and third attempt to deduplicate', async () => {
+      seedConnectedMl(store)
+      store.updateItem('itm-sillon', { mlItemId: 'MLA111222333', status: 'published' })
+
+      let attempts = 0
+      const fetchFn: FetchLike = async (input) => {
+        const url = String(input)
+        if (url === 'https://api.mercadolibre.com/questions/777444') {
+          attempts += 1
+          if (attempts === 1) {
+            return jsonResponse({ message: 'temporary ml failure' }, 502)
+          }
+          return jsonResponse({
+            id: 777444,
+            item_id: 'MLA111222333',
+            text: '¿Se puede retirar hoy?',
+            status: 'UNANSWERED',
+            date_created: '2026-12-10T18:15:00.000Z',
+            from: { id: 5151, nickname: 'RETRY_BUYER' },
+          })
+        }
+        throw new Error(`Unexpected fetch: ${url}`)
+      }
+
+      const ml = createMlService({
+        store,
+        config: makeConfig(),
+        fetchFn,
+        maxRetries: 0,
+        baseRetryDelayMs: 0,
+      })
+
+      const payload = {
+        _id: 'evt-retry-1',
+        resource: '/questions/777444',
+        user_id: 998877,
+        topic: 'questions',
+      }
+
+      // 1st attempt fails -> must NOT mark event as deduplicated
+      await expect(ml.handleWebhook(payload)).rejects.toMatchObject({ status: 502 })
+      expect(store.hasWebhookEvent('evt-retry-1')).toBe(false)
+      expect(ml.isWebhookDuplicate?.('evt-retry-1')).toBe(false)
+      expect(store.findQuestionByMlId('777444')).toBeUndefined()
+
+      // 2nd attempt succeeds -> ingests question and records dedupe
+      const second = await ml.handleWebhook(payload)
+      expect(second).toEqual({ accepted: true, duplicate: false })
+      expect(attempts).toBe(2)
+      expect(store.hasWebhookEvent('evt-retry-1')).toBe(true)
+      expect(store.findQuestionByMlId('777444')?.text).toBe('¿Se puede retirar hoy?')
+
+      // 3rd attempt deduplicates without calling ML
+      const third = await ml.handleWebhook(payload)
+      expect(third).toEqual({ accepted: true, duplicate: true })
+      expect(attempts).toBe(2)
+    })
+
     it('8s poller pollQuestionsOnce discovers unanswered questions, emits question:received, and backs off on 429', async () => {
       seedConnectedMl(store)
       store.updateItem('itm-sillon', { mlItemId: 'MLA444555666', status: 'published' })

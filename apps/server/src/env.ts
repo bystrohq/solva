@@ -5,8 +5,27 @@
 import { z } from 'zod'
 import { CountrySiteSchema } from '@solva/shared'
 
+const OptionalBoolFlagSchema = z
+  .union([z.boolean(), z.string()])
+  .optional()
+  .transform((value, ctx): boolean | undefined => {
+    if (value === undefined) return undefined
+    if (typeof value === 'boolean') return value
+    const normalized = value.trim().toLowerCase()
+    if (normalized === '') return undefined
+    if (normalized === 'true' || normalized === '1') return true
+    if (normalized === 'false' || normalized === '0') return false
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `Valor booleano inválido: "${value}" (usar "true", "1", "false" o "0").`,
+    })
+    return z.NEVER
+  })
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  SEED_DEMO: OptionalBoolFlagSchema,
+  ALLOW_DEV_SIMULATE: OptionalBoolFlagSchema,
   PORT: z.coerce.number().int().min(1).max(65535).default(3456),
   /** Container/PaaS deploys set `0.0.0.0`; local stays loopback-only. */
   HOST: z.string().default('127.0.0.1'),
@@ -33,6 +52,7 @@ const EnvSchema = z.object({
 
   LLM_PROVIDER: z.enum(['google', 'openai']).default('google'),
   LLM_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  LLM_FALLBACK_MODEL: z.string().default(''),
   LLM_API_KEY: z.string().default(''),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().default(''),
   OPENAI_API_KEY: z.string().default(''),
@@ -61,6 +81,16 @@ export function getEffectiveSearchApiKey(config: Env = env): string {
   if (config.SEARCH_API_KEY) return config.SEARCH_API_KEY
   if (config.SEARCH_PROVIDER === 'serpapi') return config.SERPAPI_API_KEY
   return config.TAVILY_API_KEY
+}
+
+export function shouldSeedDemo(config: Env = env): boolean {
+  if (config.SEED_DEMO !== undefined) return config.SEED_DEMO
+  return config.NODE_ENV !== 'production'
+}
+
+export function isDevSimulateEnabled(config: Env = env): boolean {
+  if (config.ALLOW_DEV_SIMULATE !== undefined) return config.ALLOW_DEV_SIMULATE
+  return config.NODE_ENV !== 'production'
 }
 
 export const isDemo = !env.ML_CLIENT_ID || !env.ML_CLIENT_SECRET

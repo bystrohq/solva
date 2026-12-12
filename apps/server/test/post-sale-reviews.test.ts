@@ -860,6 +860,7 @@ describe('Issue #15: Orders/Packs, Post-Sale Messaging, Read-Only Reviews & Brok
         }),
       })
       expect(res.status).toBe(200)
+      await activeRuntime.flushWebhooks()
 
       const saved = store.findQuestionByMlId('991122')
       expect(saved).toBeDefined()

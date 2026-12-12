@@ -427,7 +427,7 @@ describe('REST + SSE integration with mocked ML API', () => {
       const storedEval = runtime.store.getLatestEvaluation(item.id)
       expect(storedEval?.net.notes).toContain('listing_prices')
 
-      // Incoming ML question webhook -> auto-negotiates and calls POST /answers
+      // Incoming ML question webhook -> responds immediately, auto-negotiates and calls POST /answers
       const qWebhookRes = await runtime.app.request('/api/ml/webhook', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -439,6 +439,7 @@ describe('REST + SSE integration with mocked ML API', () => {
         }),
       })
       expect(qWebhookRes.status).toBe(200)
+      await runtime.flushWebhooks()
       expect(answeredMlPayloads.length).toBe(1)
       expect(answeredMlPayloads[0]?.question_id).toBe(888111)
 
@@ -456,6 +457,7 @@ describe('REST + SSE integration with mocked ML API', () => {
       expect(dupRes.status).toBe(200)
       const dupData = (await dupRes.json()) as { duplicate: boolean }
       expect(dupData.duplicate).toBe(true)
+      await runtime.flushWebhooks()
       expect(answeredMlPayloads.length).toBe(1)
 
       // Incoming orders_v2 webhook -> marks item sold and emits item:sold
@@ -470,6 +472,7 @@ describe('REST + SSE integration with mocked ML API', () => {
         }),
       })
       expect(orderWebhookRes.status).toBe(200)
+      await runtime.flushWebhooks()
       expect(runtime.store.findItem(item.id)?.status).toBe('sold')
 
       expect(emittedEvents).toContain('ml:status')
@@ -565,5 +568,124 @@ describe('REST + SSE integration with mocked ML API', () => {
     expect(output).toContain('event: hello')
     expect(output).toContain('event: ml:status')
     expect(output).toContain('event: question:received')
+  })
+
+  it('responds 200 immediately on POST /api/ml/webhook while slow ML fetch finishes in background', async () => {
+    let releaseSlowFetch!: () => void
+    const slowGate = new Promise<void>((resolve) => {
+      releaseSlowFetch = resolve
+    })
+
+    const slowStore = new ServerStore(undefined, { seedDemo: true })
+    slowStore.updateItem('itm-sillon', { mlItemId: 'MLA777888111', status: 'published' })
+
+    const slowConfig = parseEnv({
+      NODE_ENV: 'test',
+      ML_CLIENT_ID: 'int-client-id',
+      ML_CLIENT_SECRET: 'int-client-secret',
+      ML_SITE_ID: 'MLA',
+      ML_REDIRECT_URI: 'http://localhost:3456/api/ml/callback',
+      TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+      CROPS_DIR: cropsDir,
+    })
+
+    const slowRuntime = createAppRuntime({
+      store: slowStore,
+      config: slowConfig,
+      fetchFn: (async (input: string | URL | Request) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        if (url.endsWith('/oauth/token')) {
+          return new Response(
+            JSON.stringify({
+              access_token: 'APP_USR-slow-access',
+              token_type: 'bearer',
+              expires_in: 21600,
+              scope: 'offline_access read write',
+              user_id: 112233,
+              refresh_token: 'TG-slow-refresh',
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/users/me')) {
+          return new Response(
+            JSON.stringify({ id: 112233, nickname: 'SOLVA.SLOW', site_id: 'MLA' }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/questions/909090')) {
+          await slowGate
+          return new Response(
+            JSON.stringify({
+              id: 909090,
+              item_id: 'MLA777888111',
+              text: '¿Tiene stock inmediato?',
+              status: 'UNANSWERED',
+              date_created: new Date().toISOString(),
+              from: { id: 4242, nickname: 'SLOW_BUYER' },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({ message: `Unmocked ${url}` }), { status: 404 })
+      }) as FetchLike,
+    })
+
+    try {
+      const authRes = await slowRuntime.app.request('/api/ml/auth')
+      const state = new URL(authRes.headers.get('location') ?? '').searchParams.get('state') ?? ''
+      await slowRuntime.app.request(`/api/ml/callback?code=c&state=${encodeURIComponent(state)}`)
+
+      const started = Date.now()
+      const res = await slowRuntime.app.request('/api/ml/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          _id: 'wh-slow-1',
+          resource: '/questions/909090',
+          user_id: 112233,
+          topic: 'questions',
+        }),
+      })
+      const elapsedMs = Date.now() - started
+
+      expect(res.status).toBe(200)
+      expect(elapsedMs).toBeLessThan(500)
+      const body = (await res.json()) as { ok: boolean; accepted: boolean; duplicate: boolean }
+      expect(body).toEqual({ ok: true, accepted: true, duplicate: false })
+
+      // Question is not yet ingested while ML fetch is still blocked
+      expect(slowStore.findQuestionByMlId('909090')).toBeUndefined()
+
+      // Concurrent duplicate while still in-flight returns duplicate: true immediately
+      const inFlightDup = await slowRuntime.app.request('/api/ml/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          _id: 'wh-slow-1',
+          resource: '/questions/909090',
+          user_id: 112233,
+          topic: 'questions',
+        }),
+      })
+      expect(inFlightDup.status).toBe(200)
+      expect((await inFlightDup.json()) as { duplicate: boolean }).toMatchObject({
+        ok: true,
+        accepted: true,
+        duplicate: true,
+      })
+
+      releaseSlowFetch()
+      await slowRuntime.flushWebhooks()
+
+      const saved = slowStore.findQuestionByMlId('909090')
+      expect(saved).toBeDefined()
+      expect(saved?.text).toBe('¿Tiene stock inmediato?')
+    } finally {
+      releaseSlowFetch()
+      await slowRuntime.flushWebhooks()
+      slowRuntime.stop()
+      slowStore.close()
+    }
   })
 })
