@@ -1584,6 +1584,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     pushToast('info', 'Foto quitada. Podés subir otra cuando quieras.')
   }, [cancelPipeline, pushToast, set])
 
+  // `?demo=1` abre con la foto de ejemplo ya cargada. Sirve para las capturas del
+  // marketplace y para mostrar el panel sin depender de subir un archivo.
+  useEffect(() => {
+    if (!state.ready) return
+    if (typeof window === 'undefined') return
+    if (!new URLSearchParams(window.location.search).has('demo')) return
+    if (state.photo) return
+    void loadDemoPhoto()
+  }, [state.ready, state.photo, loadDemoPhoto])
+
   const rescan = useCallback(async () => {
     const current = stateRef.current
     if (!current.photo) {
