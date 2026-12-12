@@ -6,6 +6,7 @@ const NAV_LINKS = [
   { id: 'como', label: 'Cómo funciona' },
   { id: 'neto', label: 'Neto real' },
   { id: 'conversacion', label: 'Conversación' },
+  { id: 'equipo', label: 'Equipo' },
 ] as const
 
 type SectionId = (typeof NAV_LINKS)[number]['id']
@@ -51,6 +52,13 @@ export function Nav() {
         const b = secBento.getBoundingClientRect()
         if (probe >= b.top && probe < b.bottom) {
           id = (probe - b.top) / b.height < 0.5 ? 'neto' : 'conversacion'
+        }
+      }
+      if (!id) {
+        const secTeam = document.getElementById('equipo')
+        if (secTeam) {
+          const t = secTeam.getBoundingClientRect()
+          if (probe >= t.top && probe < t.bottom) id = 'equipo'
         }
       }
       setActiveId(id)
