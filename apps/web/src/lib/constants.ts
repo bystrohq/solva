@@ -86,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPilot: false,
   directHagglePct: 8,
   packingBySite: { MLA: 1500, MLM: 60, MLC: 500 },
+  cloudAi: true,
 }
 
 export interface ItemTemplate {

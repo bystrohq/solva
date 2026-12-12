@@ -401,7 +401,7 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
                     link: 'https://articulo.mercadolibre.com.mx/MLM-1',
                   },
                   {
-                    title: 'Nespresso Essenza',
+                    title: 'Nespresso Essenza usada',
                     link: 'https://articulo.mercadolibre.com.mx/MLM-2',
                     rich_snippet: { top: { detected_extensions: { price: 2200 } } },
                   },
@@ -446,7 +446,7 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
                       url: 'https://articulo.mercadolibre.com.ar/MLA-2',
                     },
                     {
-                      title: 'Sillón Renzo $ 260.000',
+                      title: 'Sillón Renzo usado $ 260.000',
                       url: 'https://articulo.mercadolibre.com.ar/MLA-3',
                     },
                   ]
@@ -460,7 +460,7 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
 
       expect(queries).toHaveLength(2)
       expect(queries[0]).toBe('site:mercadolibre.com.ar "Sillón 3 cuerpos Renzo" usado')
-      expect(queries[1]).toBe('site:mercadolibre.com.ar Sillón 3 cuerpos Renzo usado')
+      expect(queries[1]).toBe('site:mercadolibre.com.ar renzo sillon cuerpos usado')
       expect(comps.map((c) => c.price).sort((a, b) => a - b)).toEqual([240000, 250000, 260000])
     })
 
@@ -527,12 +527,64 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
 
       expect(queries).toHaveLength(3)
       expect(queries[0]).toContain('"Lámpara de pie dorada" usado')
-      expect(queries[1]).toBe('site:mercadolibre.com.ar Lámpara de pie dorada usado')
-      expect(queries[2]).toBe('site:mercadolibre.com.ar Lámpara de pie dorada')
+      expect(queries[1]).toBe('site:mercadolibre.com.ar lampara usado')
+      expect(queries[2]).toBe('site:mercadolibre.com.ar lampara')
       expect(buildBroadComparableQuery({ name: 'Lámpara de pie dorada', site: 'MLA' })).toBe(
         'site:mercadolibre.com.ar Lámpara de pie dorada',
       )
       expect(comps.map((c) => c.price)).toEqual([120000, 130000, 140000])
+    })
+
+    it('rejects blogs and unrelated listados when the item has a model', async () => {
+      const queries: string[] = []
+      const comps = await searchUsedComparables(
+        { name: 'Notebook Gamer Acer Nitro 5', brand: 'Acer', model: 'Nitro 5', site: 'MLA' },
+        {
+          provider: 'tavily',
+          apiKey: 'tvly-test-key',
+          fetchFn: (async (_url, init) => {
+            const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string }
+            queries.push(body.query ?? '')
+            if (queries.length > 2) {
+              return new Response(JSON.stringify({ results: [] }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+              })
+            }
+            return new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    title: 'Las 5 mejores notebooks gamer Argentina',
+                    url: 'https://www.mercadolibre.com.ar/blog/las-5-mejores-notebooks-gamer',
+                    content: '$ 990.000 en oferta',
+                  },
+                  {
+                    title: 'Notebook Rtx 3060 | MercadoLibre',
+                    url: 'https://listado.mercadolibre.com.ar/notebook-rtx-3060',
+                    content: '$ 1.959.300',
+                  },
+                  {
+                    title: 'Notebook Gamer Acer Nitro 5 i5 GTX 1650 16gb (Usado)',
+                    url: 'https://www.mercadolibre.com.ar/notebook-acer-nitro-5-i5/up/MLAU1',
+                    content: '$ 1.200.000',
+                  },
+                  {
+                    title: 'Acer Nitro 5 Ci7 Impecable (Usado)',
+                    url: 'https://www.mercadolibre.com.ar/acer-nitro-5-ci7/up/MLAU2',
+                    content: '$ 1.300.000',
+                  },
+                ],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }) as typeof fetch,
+        },
+      )
+
+      expect(queries[0]).toContain('"Notebook Gamer Acer Nitro 5" usado')
+      expect(comps.map((c) => c.price).sort((a, b) => a - b)).toEqual([1200000, 1300000])
+      expect(comps.every((c) => /nitro/i.test(`${c.title} ${c.url ?? ''}`))).toBe(true)
     })
   })
 

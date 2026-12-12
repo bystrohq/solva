@@ -36,6 +36,13 @@ import type {
   MlConnectionStatus,
   NegotiationPolicy,
 } from '@solva/shared'
+import { isAiHttpError } from '@solva/ai'
+import {
+  CloudAiEvaluateInputSchema,
+  CloudAiScanRoomInputSchema,
+  createCloudAi,
+  type CloudAi,
+} from './ai.js'
 import {
   createAuthResolver,
   parseTenantIdHeader,
@@ -52,6 +59,7 @@ import {
 } from './env.js'
 import { buildHealthResponse, defaultMlStatus } from './health.js'
 import { CloudHttpError, apiError, isCloudHttpError } from './lib/errors.js'
+import { createRateLimiter } from './lib/rate-limit.js'
 import { createTicket, verifyTicket } from './lib/ticket.js'
 import { MlApiClient, MlApiError, type FetchLike } from './ml/client.js'
 import { CloudMlOAuth, type MlOAuthPort } from './ml/oauth.js'
@@ -73,6 +81,7 @@ export interface CreateCloudAppOptions {
   store?: CloudDataPort
   oauth?: MlOAuthPort
   mlClient?: MlApiClient
+  ai?: CloudAi
   authResolver?: AuthResolver
   fetchFn?: FetchLike
   startedAt?: number
@@ -115,6 +124,16 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
             'Supabase no está configurado en el API cloud.',
           )
         })
+
+  const ai = options.ai ?? createCloudAi(config)
+  const aiScanLimiter = createRateLimiter({
+    windowMs: config.CLOUD_AI_RATE_WINDOW_MS,
+    max: config.CLOUD_AI_SCAN_LIMIT,
+  })
+  const aiEvaluateLimiter = createRateLimiter({
+    windowMs: config.CLOUD_AI_RATE_WINDOW_MS,
+    max: config.CLOUD_AI_EVALUATE_LIMIT,
+  })
 
   const app = new Hono()
   const requestIds = new WeakMap<Request, string>()
@@ -192,6 +211,32 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
       now: now(),
     })
     return c.json(body)
+  })
+
+  // --- IA pública (Web App en producción, sin server local) ----------------
+
+  app.post('/api/ai/scan-room', async (c) => {
+    if (!aiScanLimiter.take(clientIp(c))) {
+      throw new CloudHttpError(
+        429,
+        'rate_limited',
+        'Demasiados escaneos seguidos. Esperá unos minutos y volvé a intentar.',
+      )
+    }
+    const input = await parseBody(c, CloudAiScanRoomInputSchema)
+    return c.json(await ai.scanRoom(input))
+  })
+
+  app.post('/api/ai/evaluate', async (c) => {
+    if (!aiEvaluateLimiter.take(clientIp(c))) {
+      throw new CloudHttpError(
+        429,
+        'rate_limited',
+        'Demasiadas tasaciones seguidas. Esperá unos minutos y volvé a intentar.',
+      )
+    }
+    const input = await parseBody(c, CloudAiEvaluateInputSchema)
+    return c.json(await ai.evaluate(input))
   })
 
   // --- Sesión --------------------------------------------------------------
@@ -854,6 +899,9 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
       }
       return apiError(c, mapped.status, mapped.code, mapped.message, mapped.details)
     }
+    if (isAiHttpError(error)) {
+      return apiError(c, error.status, error.code, error.message, error.details)
+    }
     console.error('[solva-cloud] error no manejado:', {
       requestId,
       name: error instanceof Error ? error.name : typeof error,
@@ -895,6 +943,14 @@ async function parseBody<T>(
     })
   }
   return parsed.data
+}
+
+/** IP del cliente para el rate limit; detrás de Vercel siempre viene en headers. */
+function clientIp(c: Context): string {
+  const forwarded = c.req.header('x-forwarded-for')
+  const first = forwarded?.split(',')[0]?.trim()
+  if (first) return first
+  return c.req.header('x-real-ip')?.trim() || 'anonymous'
 }
 
 function parseId(c: Context, schema: z.ZodType<string>, name: string): string {

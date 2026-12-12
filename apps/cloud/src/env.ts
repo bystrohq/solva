@@ -34,6 +34,24 @@ const EnvSchema = z.object({
   TOKEN_ENCRYPTION_KEY: z.string().default(''),
   CLOUD_EVENT_POLL_MS: z.coerce.number().int().min(500).max(30_000).default(3000),
   CLOUD_SSE_TICKET_TTL_MS: z.coerce.number().int().min(5_000).max(300_000).default(60_000),
+
+  /** IA stateless para la Web App en producción (sin server local). */
+  LLM_PROVIDER: z.enum(['google', 'openai']).default('google'),
+  LLM_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  LLM_FALLBACK_MODEL: z.string().default(''),
+  LLM_API_KEY: z.string().default(''),
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().default(''),
+  OPENAI_API_KEY: z.string().default(''),
+
+  SEARCH_PROVIDER: z.enum(['tavily', 'serpapi']).default('tavily'),
+  SEARCH_API_KEY: z.string().default(''),
+  TAVILY_API_KEY: z.string().default(''),
+  SERPAPI_API_KEY: z.string().default(''),
+
+  /** Límites por IP de los endpoints públicos de IA. */
+  CLOUD_AI_SCAN_LIMIT: z.coerce.number().int().min(1).max(10_000).default(20),
+  CLOUD_AI_EVALUATE_LIMIT: z.coerce.number().int().min(1).max(10_000).default(60),
+  CLOUD_AI_RATE_WINDOW_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(600_000),
 })
 
 export type Env = z.infer<typeof EnvSchema>
@@ -64,6 +82,22 @@ export function allowedOrigins(config: Env): string[] {
   return config.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)
+}
+
+export function getEffectiveLlmApiKey(config: Env): string {
+  if (config.LLM_API_KEY) return config.LLM_API_KEY
+  if (config.LLM_PROVIDER === 'google') return config.GOOGLE_GENERATIVE_AI_API_KEY
+  return config.OPENAI_API_KEY
+}
+
+export function getEffectiveSearchApiKey(config: Env): string {
+  if (config.SEARCH_API_KEY) return config.SEARCH_API_KEY
+  if (config.SEARCH_PROVIDER === 'serpapi') return config.SERPAPI_API_KEY
+  return config.TAVILY_API_KEY
+}
+
+export function isCloudAiConfigured(config: Env): boolean {
+  return Boolean(getEffectiveLlmApiKey(config).trim())
 }
 
 /**

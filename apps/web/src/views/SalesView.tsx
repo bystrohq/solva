@@ -197,6 +197,7 @@ export default function SalesView() {
             activity={state.activity}
             mode={state.mode}
             connection={state.connection}
+            aiCloud={state.settings.cloudAi}
           />
         </div>
       </div>

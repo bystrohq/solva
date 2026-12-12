@@ -1,5 +1,6 @@
 import { CONTRACT_VERSION } from '@solva/shared'
 import { API_BASE } from '../lib/api'
+import { CLOUD_API_BASE } from '../lib/cloud'
 import type { AppState, Runtime } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
 
@@ -21,10 +22,17 @@ function dateTime(iso: string): string {
   return date.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'medium' })
 }
 
+function aiLabel(state: AppState): string {
+  if (state.settings.cloudAi === false) return 'Local del navegador (sin red)'
+  if (state.mode === 'live') return 'Servidor local'
+  return CLOUD_API_BASE ? `Cloud · ${CLOUD_API_BASE}` : 'Local del navegador'
+}
+
 export function SettingsDiagnostics({ state }: { state: AppState }) {
   const rows: [string, string][] = [
     ['Runtime', RUNTIME_LABEL[state.runtime]],
     ['Modo de datos', state.mode === 'live' ? 'Real' : 'Mock'],
+    ['IA', aiLabel(state)],
     ['Stream', streamLabel(state)],
     ['Servidor', API_BASE],
     ['Último snapshot', dateTime(state.snapshot.updatedAt)],

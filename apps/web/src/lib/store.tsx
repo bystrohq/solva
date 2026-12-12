@@ -66,7 +66,7 @@ import {
 } from './constants'
 import { getHost, type HostBridge } from './host'
 import { clamp01, money, sanitizeName, uid } from './format'
-import { dataUrlToBase64, fileToDataUrl, imageSize, isImageFile, MAX_IMAGE_BYTES } from './media'
+import { dataUrlToBase64, fileToDataUrl, imageSize, isImageFile, MAX_IMAGE_BYTES, compressImageDataUrl } from './media'
 import {
   createSeedSnapshot,
   delistMock,
@@ -91,6 +91,7 @@ import type {
   Tab,
 } from './model'
 import { priceOf } from './model'
+import { cloudEvaluateItem, cloudScanRoom, isCloudAiAvailable } from './cloudAi'
 
 const STORAGE_KEY = 'solva/web/v1'
 
@@ -207,6 +208,29 @@ function humanizeWarning(warning: string | null | undefined): string | null {
     return 'Trabajamos con estimación local mientras el servicio remoto no está disponible.'
   }
   return trimmed
+}
+
+/** ¿Esta instalación puede usar la IA stateless del API cloud como respaldo? */
+function cloudAiEnabled(state: AppState): boolean {
+  return state.settings.cloudAi !== false && isCloudAiAvailable()
+}
+
+/**
+ * Copia comprimida de la foto para los endpoints cloud. El bbox que devuelve el
+ * modelo viene normalizado 0..1, así que la resolución no afecta el recuadro.
+ */
+async function cloudImagePayload(dataUrl: string): Promise<{
+  imageBase64: string
+  imageWidth?: number
+  imageHeight?: number
+}> {
+  const compressed = await compressImageDataUrl(dataUrl)
+  const size = await imageSize(compressed)
+  return {
+    imageBase64: dataUrlToBase64(compressed),
+    imageWidth: size.width,
+    imageHeight: size.height,
+  }
 }
 
 function manualFallbackItem(roomId: string): {
@@ -661,6 +685,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           mode: 'mock',
           connection: 'offline',
           serverNote: null,
+          // Simulación elegida a mano = cero red, como promete el panel.
+          settings: { ...previous.settings, cloudAi: false },
         }))
         pushToast('info', 'Simulación local: nada sale a internet.')
         return
@@ -671,7 +697,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set((previous) => ({ ...previous, mode: 'mock', connection: 'offline' }))
         return
       }
-      set((previous) => ({ ...previous, mode: 'live', connection: 'connecting', serverNote: null }))
+      set((previous) => ({
+        ...previous,
+        mode: 'live',
+        connection: 'connecting',
+        serverNote: null,
+        settings: { ...previous.settings, cloudAi: true },
+      }))
       try {
         const live = await getState()
         set((previous) => ({
@@ -749,9 +781,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : [...previous.busy, `evaluate:${itemId}`],
       }))
       try {
-        let view: PanelEvaluationView
-        let meta: EvaluationMeta
-        let note: string | null = null
+        let committed: {
+          view: PanelEvaluationView
+          meta: EvaluationMeta
+          note: string | null
+        } | null = null
 
         if (isLive) {
           try {
@@ -763,8 +797,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               packagingCost: current.settings.packingBySite[site],
             })
             if (options?.signal?.aborted) return 'aborted'
-            view = evaluationView(result)
-            meta = evaluationMetaFrom(result)
+            committed = {
+              view: evaluationView(result),
+              meta: evaluationMetaFrom(result),
+              note: null,
+            }
           } catch (error) {
             if (options?.signal?.aborted) return 'aborted'
             if (error instanceof ApiError && error.status === 409) {
@@ -780,40 +817,58 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (!(error instanceof ApiError && (error.notImplemented || error.offline))) {
               throw error
             }
-            const effectivePrice =
-              price > 0 ? price : estimateFallbackPrice(item.name, size, site)
-            view = evaluationFor({
-              site,
-              itemId,
-              price: effectivePrice,
-              size,
-            })
-            meta = {
-              source: 'model',
-              comps: [],
-              mlFeesConfirmed: false,
-              rationale: view.rationale,
-            }
-            note = 'Tasación calculada con tabla oficial de Mercado Libre en modo local.'
           }
-        } else {
+        }
+
+        // Producción sin server local: la IA del cloud hace comparables reales
+        // con el mismo motor de fees que localhost.
+        if (!committed && cloudAiEnabled(current)) {
+          try {
+            const result = await cloudEvaluateItem({
+              item,
+              site,
+              size,
+              ...(price > 0 ? { price } : {}),
+              packagingCost: current.settings.packingBySite[site],
+            })
+            if (options?.signal?.aborted) return 'aborted'
+            committed = {
+              view: evaluationView(result),
+              meta: evaluationMetaFrom(result),
+              note: null,
+            }
+          } catch (error) {
+            if (options?.signal?.aborted) return 'aborted'
+            // 409/429/502/503: mejor una estimación honesta que un error muerto.
+            if (!(error instanceof ApiError)) throw error
+          }
+        }
+
+        if (!committed) {
           const effectivePrice =
             price > 0 ? price : estimateFallbackPrice(item.name, size, site)
-          view = evaluationFor({
+          const view = evaluationFor({
             site,
             itemId,
             price: effectivePrice,
             size,
           })
-          meta = {
-            source: 'model',
-            comps: [],
-            mlFeesConfirmed: false,
-            rationale: view.rationale,
+          committed = {
+            view,
+            meta: {
+              source: 'model',
+              comps: [],
+              mlFeesConfirmed: false,
+              rationale: view.rationale,
+            },
+            note: isLive
+              ? 'Tasación calculada con tabla oficial de Mercado Libre en modo local.'
+              : 'Estimación local: la búsqueda web de la IA no está disponible.',
           }
         }
 
         if (options?.signal?.aborted) return 'aborted'
+        const { view, meta, note } = committed
 
         set((previous) => {
           const keepSelection = Boolean(options?.silent)
@@ -1106,6 +1161,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
         }
 
+        // Sin server local (producción): visión real en el cloud con el mismo prompt.
+        if (cloudAiEnabled(current)) {
+          try {
+            const payload = await cloudImagePayload(dataUrl)
+            if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+            const result = await cloudScanRoom({
+              ...payload,
+              roomId: current.snapshot.roomId,
+              roomName: current.snapshot.roomName,
+            })
+            if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+            if (result.items.length > 0) {
+              adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
+              void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              return
+            }
+          } catch (error) {
+            if (!(error instanceof ApiError)) throw error
+          }
+        }
+
         const detected = await detectObjectsInImage(dataUrl, {
           site: current.snapshot.ml.siteId,
           roomId: current.snapshot.roomId,
@@ -1216,6 +1292,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             const notReady =
               error instanceof ApiError && (error.notImplemented || error.offline)
             if (!notReady && localItems.length === 0) throw error
+          }
+        }
+
+        // Producción: la captura también pasa por la visión real del cloud.
+        if (cloudAiEnabled(current)) {
+          try {
+            const payload = await cloudImagePayload(capture.dataUrl)
+            if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+            const result = await cloudScanRoom({
+              ...payload,
+              roomId: current.snapshot.roomId,
+              roomName: current.snapshot.roomName,
+            })
+            if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+            if (result.items.length > 0) {
+              adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
+              void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              return
+            }
+          } catch (error) {
+            if (!(error instanceof ApiError)) throw error
           }
         }
 
@@ -1369,6 +1466,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
         } catch (error) {
           if (!(error instanceof ApiError && (error.notImplemented || error.offline))) throw error
+        }
+      }
+
+      // Producción: re-escanear la foto existente con la visión del cloud.
+      if (cloudAiEnabled(current)) {
+        try {
+          const payload = await cloudImagePayload(current.photo.src)
+          if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+          const result = await cloudScanRoom({
+            ...payload,
+            roomId: current.snapshot.roomId,
+            roomName: current.snapshot.roomName,
+          })
+          if (pipelineRunRef.current !== runId || controller.signal.aborted) return
+          if (result.items.length > 0) {
+            adoptScan(result.items, current.photo, result.warnings[0] ?? null, 'live', result.roomId)
+            void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+            return
+          }
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error
         }
       }
 
