@@ -125,6 +125,8 @@ export function buildVisionPrompt(
         ? `- \`bbox\` va en PÍXELES ABSOLUTOS de esa imagen: x,y es la esquina superior izquierda y w,h el ancho y alto. Debe cumplir 0 <= x, x + w <= ${imageWidth}, 0 <= y, y + h <= ${imageHeight}. El recorte se usa como foto de publicación, así que encuadrá sólo el objeto, sin piso, pared ni otros objetos.`
         : '- `bbox` debe usar coordenadas normalizadas en [0, 1] con x + w <= 1 y y + h <= 1, encuadrando con precisión el objeto real.'),
     '- No devuelvas dos objetos con la misma `bbox` y no marques objetos que no se vean completos o estén tapados.',
+    '- No marques lo que se ve DENTRO de una pantalla, un cuadro, un póster o una foto impresa: es parte de ese objeto, no un objeto vendible aparte.',
+    '- Si dudás de qué es algo, no lo marques. Es peor un objeto inventado que un objeto faltante.',
     '- Incluí `brand` y `model` únicamente si son claramente visibles o identificables; si no, omitilos.',
   ].join('\n')
 }
@@ -299,6 +301,10 @@ export function isUsableDetection(box: BoundingBox, accepted: readonly BoundingB
 /**
  * Normalizes a raw detection into the usable subset with bounding boxes in the frame.
  * Shared by the server (which then crops) and the cloud API (which returns JSON).
+ *
+ * Also drops "objects" that live inside a bigger one: the model sometimes marks what
+ * is shown on a laptop screen or inside a picture frame ("Bumper family holiday") as
+ * a sellable item. A box mostly contained in another box is part of that object.
  */
 export function usableDetections(
   objects: readonly DetectedObject[],
@@ -311,10 +317,24 @@ export function usableDetections(
     if (!obj || typeof obj.name !== 'string' || !obj.name.trim() || !obj.bbox) continue
     const bbox = normalizeDetectedBoundingBox(obj.bbox, imageWidth, imageHeight)
     if (!isUsableDetection(bbox, acceptedBoxes)) continue
+    // Contenido dentro de otro objeto (pantalla, cuadro, foto impresa): no se vende aparte.
+    const contained = acceptedBoxes.some((other) => containmentRatio(bbox, other) > 0.7)
+    if (contained) continue
     acceptedBoxes.push(bbox)
     usable.push({ ...obj, bbox })
   }
   return usable
+}
+
+/** Qué porción de `inner` cae dentro de `outer`. */
+function containmentRatio(inner: BoundingBox, outer: BoundingBox): number {
+  const left = Math.max(inner.x, outer.x)
+  const top = Math.max(inner.y, outer.y)
+  const right = Math.min(inner.x + inner.w, outer.x + outer.w)
+  const bottom = Math.min(inner.y + inner.h, outer.y + outer.h)
+  const overlap = Math.max(0, right - left) * Math.max(0, bottom - top)
+  const area = inner.w * inner.h
+  return area > 0 ? overlap / area : 0
 }
 
 /** Sniffs the magic bytes of a base64 image so the API never trusts `mimeType` blindly. */
