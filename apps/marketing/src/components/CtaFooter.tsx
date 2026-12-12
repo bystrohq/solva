@@ -131,6 +131,7 @@ export function Footer() {
               </a>
               <a href="#como">Cómo funciona</a>
               <a href="#neto">Neto real</a>
+              <a href="#equipo">Equipo</a>
             </div>
           </div>
         </div>
