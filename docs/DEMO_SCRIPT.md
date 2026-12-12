@@ -90,7 +90,9 @@ Señalá el panel listo para recibir una foto o abrir la cámara.
    la detecta y devuelve la foto con sus cajas (`scan_room`, `deska-image`), sin red.
 4. “Todo esto es un panel real de Deska con **12 acciones MCP** declaradas. Cualquier agente
    puede leer el inventario, tasar, publicar o preparar respuestas incluso con el panel cerrado.”
-5. Cierre:
+5. Aclaración: “Esta carpeta es la cabina del agente, no la versión standalone. El producto
+   completo es la Web App, con red.”
+6. Cierre:
 
 > “Solva: de una foto a una tienda armada, sin regalar el margen.”
 

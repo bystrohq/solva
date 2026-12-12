@@ -49,6 +49,14 @@ En el modo B no hay red, así que siempre trabaja en simulación y guarda todo e
 
 Se pueden tener los dos abiertos a la vez, pero **no comparten datos**.
 
+### Límites del panel en carpeta
+
+- **No tiene red.** No habla con el servidor de Solva ni con Mercado Libre.
+- **Sin un agente conectado es una simulación local:** no hay visión IA, ni publicación real, ni preguntas en vivo.
+- **Publicar sólo marca el ítem como listo/simulado.** El agente completa la publicación real desde su lado.
+- **Es la cabina del agente, no el producto completo.** El producto completo es la Web App/PWA. El único modo conectado dentro de Deska es **A page on localhost**, que no tiene acciones MCP.
+- **Este paquete no puede agregar red en el futuro.** Una versión conectada sería otro panel, con otro id.
+
 ### Modo A: página en localhost
 
 El puerto canónico del servidor es **`3456`** (`http://localhost:3456`). En dos terminales distintas, dejando las dos abiertas:

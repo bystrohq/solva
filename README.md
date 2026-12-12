@@ -20,7 +20,7 @@ Solva es un marketplace de consignación asistida por agentes, construido para e
 
 | Superficie | Qué hace | Dónde corre |
 | --- | --- | --- |
-| **Deska Panel** | Sala, tasación, bandeja y **6 acciones MCP** para que Dex opere la UI | [Deska](https://deska.dev) (`apps/deska-panel`) |
+| **Deska Panel** | Sala, tasación, bandeja y **12 acciones MCP** para que un agente opere la UI | [Deska](https://deska.dev) (`apps/deska-panel`) |
 | **Web App + PWA** | Misma experiencia en pantalla completa con cámara en vivo e instalable | [app-solva.vercel.app](https://app-solva.vercel.app) |
 | **Server API** | OAuth 2.0 + PKCE con ML, visión, tasación con comparables, SSE y anti-ban | Hono + SQLite (`apps/server`) |
 | **Cloud API** | Cuenta multi-tenant con Supabase Auth, RLS y OAuth ML por usuario | Hono + Postgres (`apps/cloud`) |
@@ -61,9 +61,19 @@ scripts/         validate-panel.mjs (reglas reales de Deska)
 **Reglas clave**
 
 - **Contrato congelado:** `packages/shared` y [`docs/CONTRACT.md`](docs/CONTRACT.md) son la fuente de verdad. Cambios sólo aditivos.
-- **Deska `agent` XOR `network`:** el panel declara `agent` (6 acciones MCP), por lo que Deska no le permite `network`. En `localhost` corre en vivo contra `:3456`; empaquetado con *Load a folder* vive de `deska.storage` y `panel_action`, y **sin un agente conectado es una simulación local**. Ver [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md).
+- **Deska `agent` XOR `network`:** el panel declara `agent` (12 acciones MCP), por lo que Deska no le permite `network`. En `localhost` corre en vivo contra `:3456`; empaquetado con *Load a folder* vive de `deska.storage` y `panel_action`, y **sin un agente conectado es una simulación local**. Ver [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md).
 - **Anti-ban estricto:** teléfonos, WhatsApp, emails, URLs y redes se bloquean antes de responder (`detectContactLeaks`) tanto en servidor como en panel.
 - **Cero secretos en el cliente:** tokens OAuth cifrados con AES-256-GCM sólo en servidor / cloud.
+
+### Qué es (y qué no es) el panel de Deska
+
+El panel de Deska **no es el producto standalone**: es la cabina que opera un agente.
+
+- **No tiene red.** No llama a internet, al servidor de Solva ni a Mercado Libre. La regla `agent` XOR `network` es permanente para este paquete.
+- **Sin un agente conectado es una simulación local:** no hay visión con IA, ni publicación real, ni preguntas en vivo.
+- **Publicar en modo carpeta sólo marca el ítem como listo/simulado.** El agente completa la publicación real desde su lado.
+- **El producto completo es la Web App/PWA.** Dentro de Deska, el único modo conectado es **A page on localhost**, que no tiene acciones MCP.
+- **Una versión conectada sería otro panel, con otro id.** Este paquete no puede agregar red en el futuro.
 
 ---
 
