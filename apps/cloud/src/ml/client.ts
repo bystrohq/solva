@@ -6,6 +6,8 @@
  * preguntas sin responder, respuesta y publicación simple.
  */
 import { z } from 'zod'
+import { detectAllContactLeaks } from '@solva/shared'
+import { CloudHttpError } from '../lib/errors.js'
 
 const ML_API_BASE = 'https://api.mercadolibre.com'
 const DEFAULT_TIMEOUT_MS = 12_000
@@ -78,13 +80,13 @@ const MlQuestionSchema = z.object({
       id: z.union([z.number(), z.string()]).optional(),
       nickname: z.string().optional(),
     })
-    .optional(),
+    .nullish(),
   answer: z
     .object({
       text: z.string().optional(),
       date_created: z.string().optional(),
     })
-    .optional(),
+    .nullish(),
 })
 export type MlQuestion = z.infer<typeof MlQuestionSchema>
 
@@ -127,10 +129,13 @@ export class MlApiClient {
     accessToken: string,
     mlUserId: string,
     limit = 50,
+    offset = 0,
   ): Promise<{ ids: string[]; total: number }> {
+    const safeLimit = Math.min(Math.max(Math.floor(limit), 1), 100)
+    const safeOffset = Math.max(Math.floor(offset), 0)
     const params = new URLSearchParams({
-      limit: String(Math.min(Math.max(limit, 1), 100)),
-      offset: '0',
+      limit: String(safeLimit),
+      offset: String(safeOffset),
     })
     const parsed = await this.request(
       `/users/${encodeURIComponent(mlUserId)}/items/search?${params.toString()}`,
@@ -180,7 +185,26 @@ export class MlApiClient {
     return Array.isArray(parsed) ? parsed : parsed.questions
   }
 
+  async getQuestion(accessToken: string, mlQuestionId: string): Promise<MlQuestion> {
+    return this.request(
+      `/questions/${encodeURIComponent(mlQuestionId)}`,
+      accessToken,
+      MlQuestionSchema,
+    )
+  }
+
   async postAnswer(accessToken: string, mlQuestionId: string, text: string): Promise<void> {
+    // Defense-in-depth anti-ban guard: block contact leaks even if a caller skips route validation.
+    const leaks = detectAllContactLeaks(text)
+    if (leaks.length > 0) {
+      throw new CloudHttpError(
+        422,
+        'contact_leak',
+        'La respuesta incluye datos de contacto: Mercado Libre puede sancionar la cuenta.',
+        { reasons: leaks },
+      )
+    }
+
     const numericId = Number(mlQuestionId)
     const questionId =
       Number.isSafeInteger(numericId) && /^\d+$/.test(mlQuestionId.trim())
@@ -216,11 +240,33 @@ export class MlApiClient {
     accessToken: string,
     body: Record<string, unknown>,
   ): Promise<MlPublishedItem> {
-    return this.request('/items', accessToken, MlItemResponseSchema, {
-      method: 'POST',
-      body: JSON.stringify(body),
-      headers: { 'content-type': 'application/json' },
-    })
+    const payload: Record<string, unknown> =
+      typeof body.title === 'string' && body.family_name === undefined
+        ? { ...body, family_name: body.title }
+        : body
+
+    try {
+      return await this.request('/items', accessToken, MlItemResponseSchema, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        headers: { 'content-type': 'application/json' },
+      })
+    } catch (error) {
+      // User Products sellers get `title` rejected because `family_name` defines the title.
+      if (
+        payload.title !== undefined &&
+        payload.family_name !== undefined &&
+        isTitleOrFamilyRejected(error)
+      ) {
+        const { title: _title, ...payloadWithoutTitle } = payload
+        return this.request('/items', accessToken, MlItemResponseSchema, {
+          method: 'POST',
+          body: JSON.stringify(payloadWithoutTitle),
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      throw error
+    }
   }
 
   async setDescription(accessToken: string, mlItemId: string, text: string): Promise<void> {
@@ -281,6 +327,7 @@ export class MlApiClient {
           ...(typeof record?.message === 'string'
             ? { message: record.message.slice(0, 300) }
             : {}),
+          ...(Array.isArray(record?.cause) ? { cause: record.cause.slice(0, 10) } : {}),
         },
       )
     }
@@ -310,4 +357,15 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null
     ? (value as Record<string, unknown>)
     : null
+}
+
+function isTitleOrFamilyRejected(error: unknown): boolean {
+  if (!(error instanceof MlApiError)) return false
+  if (error.status !== 400) return false
+  const haystack = JSON.stringify({
+    code: error.code,
+    message: error.message,
+    details: error.details,
+  }).toLowerCase()
+  return haystack.includes('title') || haystack.includes('family_name')
 }

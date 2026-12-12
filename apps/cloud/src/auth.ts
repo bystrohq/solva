@@ -44,6 +44,10 @@ export interface AuthContext {
 
 export type AuthResolver = (c: Context) => Promise<AuthContext | null>
 
+const TenantIdHeaderSchema = z.string().uuid()
+
+const MISSING_RPC_CODES = new Set(['PGRST202', '42883'])
+
 const EnsureTenantRowSchema = z.object({
   tenant_id: z.string().min(1),
   member_role: CloudTenantRoleSchema,
@@ -62,6 +66,33 @@ export function readBearerToken(c: Context): string | null {
   return match?.[1]?.trim() || null
 }
 
+export function parseTenantIdHeader(c: Context): string | undefined {
+  const raw = c.req.header('x-tenant-id')?.trim()
+  if (!raw) return undefined
+  const parsed = TenantIdHeaderSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new CloudHttpError(
+      400,
+      'invalid_tenant_id',
+      'El header `x-tenant-id` debe ser un UUID válido.',
+    )
+  }
+  return parsed.data
+}
+
+export function requireRole(
+  auth: AuthContext,
+  allowed: readonly CloudTenantRole[],
+): void {
+  if (!allowed.includes(auth.tenant.role)) {
+    throw new CloudHttpError(
+      403,
+      'forbidden',
+      'No tenés permisos para esta acción.',
+    )
+  }
+}
+
 export function createAuthResolver(config: Env, admin: CloudSupabaseClient): AuthResolver {
   const anon = createAnonClient(config)
 
@@ -70,6 +101,8 @@ export function createAuthResolver(config: Env, admin: CloudSupabaseClient): Aut
     if (!token) {
       throw new CloudHttpError(401, 'unauthorized', 'Falta el token de sesión de Supabase.')
     }
+
+    const requestedTenant = parseTenantIdHeader(c)
 
     const { data: userData, error: userError } = await anon.auth.getUser(token)
     if (userError || !userData.user) {
@@ -88,17 +121,23 @@ export function createAuthResolver(config: Env, admin: CloudSupabaseClient): Aut
       ...(metadataName(user.user_metadata) ? { displayName: metadataName(user.user_metadata) } : {}),
     })
 
-    const requestedTenant = c.req.header('x-tenant-id')?.trim()
     let tenantId = ensured.tenantId
     let role: CloudTenantRole = ensured.role
 
     if (requestedTenant && requestedTenant !== ensured.tenantId) {
-      const { data: membership } = await admin
+      const { data: membership, error: membershipError } = await userClient
         .from('tenant_members')
         .select('tenant_id, role')
         .eq('tenant_id', requestedTenant)
         .eq('user_id', user.id)
         .maybeSingle()
+      if (membershipError) {
+        throw new CloudHttpError(
+          503,
+          'tenant_lookup_failed',
+          'No se pudo verificar la membresía del espacio.',
+        )
+      }
       if (!membership) {
         throw new CloudHttpError(403, 'tenant_forbidden', 'No sos miembro de ese tenant.')
       }
@@ -106,7 +145,7 @@ export function createAuthResolver(config: Env, admin: CloudSupabaseClient): Aut
       role = CloudTenantRoleSchema.parse(membership.role)
     }
 
-    const { data: tenantRow, error: tenantError } = await admin
+    const { data: tenantRow, error: tenantError } = await userClient
       .from('tenants')
       .select('id, name, site_id, currency')
       .eq('id', tenantId)
@@ -116,7 +155,7 @@ export function createAuthResolver(config: Env, admin: CloudSupabaseClient): Aut
     }
     const tenant = TenantRowSchema.parse(tenantRow)
 
-    const { data: profile } = await admin
+    const { data: profile } = await userClient
       .from('profiles')
       .select('email, display_name')
       .eq('id', user.id)
@@ -159,9 +198,23 @@ async function ensureTenant(
     if (parsed.success) {
       return { tenantId: parsed.data.tenant_id, role: parsed.data.member_role }
     }
+    throw new CloudHttpError(
+      503,
+      'tenant_bootstrap_failed',
+      'No se pudo inicializar el espacio del usuario.',
+    )
   }
 
-  // Fallback: el RPC puede faltar si las migraciones no se aplicaron todavía.
+  // Only fall back to admin bootstrap when the ensure_tenant RPC migration has not been applied yet.
+  const errorCode = typeof error.code === 'string' ? error.code : ''
+  if (!MISSING_RPC_CODES.has(errorCode)) {
+    throw new CloudHttpError(
+      503,
+      'tenant_bootstrap_failed',
+      'No se pudo inicializar el espacio del usuario. Reintentá en unos segundos.',
+    )
+  }
+
   const { data: membership } = await admin
     .from('tenant_members')
     .select('tenant_id, role')

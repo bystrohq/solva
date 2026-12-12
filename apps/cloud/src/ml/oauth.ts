@@ -11,7 +11,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { CountrySiteSchema } from '@solva/shared'
+import { CountrySiteSchema, currencyForSite } from '@solva/shared'
 import type { CountrySite, MlConnectionStatus } from '@solva/shared'
 import type { AuthContext } from '../auth.js'
 import { CloudHttpError } from '../lib/errors.js'
@@ -182,6 +182,18 @@ export class CloudMlOAuth implements MlOAuthPort {
     })
 
     const profile = await this.fetchUserProfile(tokenResponse.access_token, tokenResponse.user_id)
+
+    if (profile.userId) {
+      const existing = await this.store.findActiveConnectionByMlUserId(profile.userId)
+      if (existing && existing.tenant_id !== stateRow.tenant_id) {
+        throw new CloudHttpError(
+          409,
+          'ml_account_in_use',
+          'Esa cuenta de Mercado Libre ya está conectada a otro espacio de Solva.',
+        )
+      }
+    }
+
     const expiresAt = new Date(this.now() + tokenResponse.expires_in * 1000).toISOString()
     const scopes = parseScopes(tokenResponse.scope)
 
@@ -209,6 +221,12 @@ export class CloudMlOAuth implements MlOAuthPort {
       expiresAt,
       scopes,
     })
+
+    await this.store.setTenantSite(
+      stateRow.tenant_id,
+      profile.siteId,
+      currencyForSite(profile.siteId),
+    )
 
     return {
       ok: true,
@@ -487,9 +505,23 @@ export class CloudMlOAuth implements MlOAuthPort {
       }
     }
 
-    const site = CountrySiteSchema.safeParse(parsed.data.site_id)
+    const rawSiteId = parsed.data.site_id?.trim()
+    let siteId: CountrySite = this.config.ML_SITE_ID
+    if (rawSiteId) {
+      const site = CountrySiteSchema.safeParse(rawSiteId)
+      if (!site.success) {
+        throw new CloudHttpError(
+          422,
+          'unsupported_ml_site',
+          `El sitio de Mercado Libre (${rawSiteId}) no está soportado. Soportamos Argentina, México y Chile.`,
+          { siteId: rawSiteId },
+        )
+      }
+      siteId = site.data
+    }
+
     return {
-      siteId: site.success ? site.data : this.config.ML_SITE_ID,
+      siteId,
       userId: String(parsed.data.id),
       ...(parsed.data.nickname ? { nickname: parsed.data.nickname } : {}),
     }

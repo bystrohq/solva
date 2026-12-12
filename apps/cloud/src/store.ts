@@ -175,11 +175,73 @@ export interface RotatedConnectionInput {
   scopes: string[]
 }
 
+export interface CreateItemInput {
+  roomId?: string
+  name: string
+  description?: string
+  brand?: string
+  model?: string
+  condition?: 'new' | 'used'
+  quantity?: number
+  price?: number
+  imageUrl?: string
+  notes?: string
+}
+
+export interface UpdateItemPatch {
+  name?: string
+  description?: string
+  brand?: string
+  model?: string
+  condition?: 'new' | 'used'
+  quantity?: number
+  price?: number
+  imageUrl?: string
+  notes?: string
+  status?: ItemStatus
+  mlItemId?: string
+  mlPermalink?: string
+}
+
+export interface UpdateQuestionPatch {
+  status?: BuyerQuestion['status']
+  draft?: string | null
+  answer?: string | null
+  answeredAt?: string | null
+  blockReasons?: BuyerQuestion['blockReasons']
+}
+
+export interface UpsertSyncedItemInput {
+  roomId: string
+  mlItemId: string
+  name: string
+  description?: string
+  condition: 'new' | 'used'
+  quantity: number
+  price?: number
+  status: ItemStatus
+  permalink?: string
+  imageUrl?: string
+}
+
+export interface UpsertSyncedQuestionInput {
+  itemId: string
+  mlQuestionId: string
+  text: string
+  asker?: string
+  status: BuyerQuestion['status']
+  answer?: string
+  receivedAt: string
+  answeredAt?: string
+}
+
 export interface CloudStorePort {
   getConnection(tenantId: string): Promise<MlConnectionRow | null>
+  findActiveConnectionByMlUserId(mlUserId: string): Promise<MlConnectionRow | null>
   saveConnection(input: SaveConnectionInput): Promise<void>
   persistRotatedConnection(input: RotatedConnectionInput): Promise<boolean>
   clearConnection(tenantId: string): Promise<void>
+  setTenantSite(tenantId: string, siteId: CountrySite, currency: Currency): Promise<void>
   saveOAuthState(input: {
     state: string
     tenantId: string
@@ -192,7 +254,47 @@ export interface CloudStorePort {
   markSynced(tenantId: string, syncedAt: string): Promise<void>
 }
 
-export class CloudStore implements CloudStorePort {
+export interface CloudDataPort extends CloudStorePort {
+  getSnapshot(ctx: AuthContext, ml: MlConnectionStatus): Promise<PanelSnapshot>
+  listRooms(
+    ctx: AuthContext,
+  ): Promise<Array<{ id: string; name: string; imageUrl?: string; updatedAt: string }>>
+  ensureRoom(ctx: AuthContext): Promise<{ id: string; name: string; updatedAt: string }>
+  listItems(ctx: AuthContext): Promise<RoomItem[]>
+  getItem(ctx: AuthContext, itemId: string): Promise<RoomItem | null>
+  createItem(ctx: AuthContext, input: CreateItemInput): Promise<RoomItem>
+  updateItem(ctx: AuthContext, itemId: string, patch: UpdateItemPatch): Promise<RoomItem>
+  claimForPublish(
+    ctx: AuthContext,
+    itemId: string,
+  ): Promise<{ item: RoomItem; previousStatus: ItemStatus } | null>
+  saveEvaluation(ctx: AuthContext, evaluation: EvaluationResult): Promise<EvaluationResult>
+  latestEvaluations(
+    ctx: AuthContext,
+    itemIds: string[],
+  ): Promise<Record<string, PanelEvaluationView>>
+  getPolicy(ctx: AuthContext, itemId: string | null): Promise<NegotiationPolicy | null>
+  savePolicy(ctx: AuthContext, policy: NegotiationPolicy): Promise<NegotiationPolicy>
+  listQuestions(ctx: AuthContext): Promise<BuyerQuestion[]>
+  getQuestion(ctx: AuthContext, questionId: string): Promise<BuyerQuestion | null>
+  updateQuestion(
+    ctx: AuthContext,
+    questionId: string,
+    patch: UpdateQuestionPatch,
+  ): Promise<BuyerQuestion>
+  upsertSyncedItem(
+    ctx: AuthContext,
+    input: UpsertSyncedItemInput,
+  ): Promise<{ item: RoomItem; created: boolean }>
+  upsertSyncedQuestion(
+    ctx: AuthContext,
+    input: UpsertSyncedQuestionInput,
+  ): Promise<{ created: boolean }>
+  emitEvent(tenantId: string, type: string, payload: unknown): Promise<void>
+  listEvents(tenantId: string, afterId: number, limit?: number): Promise<CloudEventRow[]>
+}
+
+export class CloudStore implements CloudDataPort {
   constructor(
     private readonly admin: CloudSupabaseClient,
     private readonly config: Env,
@@ -299,21 +401,7 @@ export class CloudStore implements CloudStorePort {
     return data ? ItemRowSchema.parse(data) : null
   }
 
-  async createItem(
-    ctx: AuthContext,
-    input: {
-      roomId?: string
-      name: string
-      description?: string
-      brand?: string
-      model?: string
-      condition?: 'new' | 'used'
-      quantity?: number
-      price?: number
-      imageUrl?: string
-      notes?: string
-    },
-  ): Promise<RoomItem> {
+  async createItem(ctx: AuthContext, input: CreateItemInput): Promise<RoomItem> {
     const room = input.roomId
       ? { id: input.roomId }
       : { id: (await this.ensureRoom(ctx)).id }
@@ -341,24 +429,7 @@ export class CloudStore implements CloudStorePort {
     return item
   }
 
-  async updateItem(
-    ctx: AuthContext,
-    itemId: string,
-    patch: {
-      name?: string
-      description?: string
-      brand?: string
-      model?: string
-      condition?: 'new' | 'used'
-      quantity?: number
-      price?: number
-      imageUrl?: string
-      notes?: string
-      status?: ItemStatus
-      mlItemId?: string
-      mlPermalink?: string
-    },
-  ): Promise<RoomItem> {
+  async updateItem(ctx: AuthContext, itemId: string, patch: UpdateItemPatch): Promise<RoomItem> {
     const update: ItemUpdate = {}
     if (patch.name !== undefined) update.name = patch.name
     if (patch.description !== undefined) update.description = patch.description
@@ -385,6 +456,33 @@ export class CloudStore implements CloudStorePort {
     const item = mapItem(ItemRowSchema.parse(data))
     await this.emitEvent(ctx.tenant.id, 'item:updated', { item })
     return item
+  }
+
+  async claimForPublish(
+    ctx: AuthContext,
+    itemId: string,
+  ): Promise<{ item: RoomItem; previousStatus: ItemStatus } | null> {
+    const existing = await this.getItem(ctx, itemId)
+    if (!existing) return null
+    if (!PUBLISHABLE_STATUSES.includes(existing.status) || existing.mlItemId) {
+      return null
+    }
+
+    const { data, error } = await ctx.db
+      .from('items')
+      .update({ status: 'publishing' })
+      .eq('tenant_id', ctx.tenant.id)
+      .eq('id', itemId)
+      .in('status', [...PUBLISHABLE_STATUSES])
+      .is('ml_item_id', null)
+      .select('*')
+      .maybeSingle()
+    if (error) throw dbError('item_claim_failed', error)
+    if (!data) return null
+
+    const item = mapItem(ItemRowSchema.parse(data))
+    await this.emitEvent(ctx.tenant.id, 'item:updated', { item })
+    return { item, previousStatus: existing.status }
   }
 
   async saveEvaluation(
@@ -487,13 +585,7 @@ export class CloudStore implements CloudStorePort {
   async updateQuestion(
     ctx: AuthContext,
     questionId: string,
-    patch: {
-      status?: BuyerQuestion['status']
-      draft?: string | null
-      answer?: string | null
-      answeredAt?: string | null
-      blockReasons?: BuyerQuestion['blockReasons']
-    },
+    patch: UpdateQuestionPatch,
   ): Promise<BuyerQuestion> {
     const update: QuestionUpdate = {}
     if (patch.status !== undefined) update.status = patch.status
@@ -520,47 +612,11 @@ export class CloudStore implements CloudStorePort {
 
   async upsertSyncedItem(
     ctx: AuthContext,
-    input: {
-      roomId: string
-      mlItemId: string
-      name: string
-      description?: string
-      condition: 'new' | 'used'
-      quantity: number
-      price?: number
-      status: ItemStatus
-      permalink?: string
-      imageUrl?: string
-    },
+    input: UpsertSyncedItemInput,
   ): Promise<{ item: RoomItem; created: boolean }> {
-    const { data: existing, error: readError } = await ctx.db
-      .from('items')
-      .select('*')
-      .eq('tenant_id', ctx.tenant.id)
-      .eq('ml_item_id', input.mlItemId)
-      .maybeSingle()
-    if (readError) throw dbError('item_read_failed', readError)
-
+    const existing = await this.findItemRowByMlId(ctx, input.mlItemId)
     if (existing) {
-      const row = ItemRowSchema.parse(existing)
-      const { data, error } = await ctx.db
-        .from('items')
-        .update({
-          name: input.name,
-          description: input.description ?? row.description,
-          condition: input.condition,
-          quantity: input.quantity,
-          price: input.price ?? (row.price === null ? null : Number(row.price)),
-          status: input.status,
-          ml_permalink: input.permalink ?? row.ml_permalink,
-          image_url: input.imageUrl ?? row.image_url,
-        })
-        .eq('tenant_id', ctx.tenant.id)
-        .eq('id', row.id)
-        .select('*')
-        .single()
-      if (error) throw dbError('item_update_failed', error)
-      return { item: mapItem(ItemRowSchema.parse(data)), created: false }
+      return { item: await this.applySyncedItemUpdate(ctx, existing, input), created: false }
     }
 
     const { data, error } = await ctx.db
@@ -580,45 +636,68 @@ export class CloudStore implements CloudStorePort {
       })
       .select('*')
       .single()
-    if (error) throw dbError('item_create_failed', error)
+    if (error) {
+      // Partial unique index conflicts cannot use ON CONFLICT cleanly across all predicates;
+      // retry once with SELECT + UPDATE on unique violation (23505).
+      if (error.code === '23505') {
+        const conflicted = await this.findItemRowByMlId(ctx, input.mlItemId)
+        if (conflicted) {
+          return {
+            item: await this.applySyncedItemUpdate(ctx, conflicted, input),
+            created: false,
+          }
+        }
+      }
+      throw dbError('item_create_failed', error)
+    }
     return { item: mapItem(ItemRowSchema.parse(data)), created: true }
+  }
+
+  private async findItemRowByMlId(ctx: AuthContext, mlItemId: string): Promise<ItemRow | null> {
+    const { data, error } = await ctx.db
+      .from('items')
+      .select('*')
+      .eq('tenant_id', ctx.tenant.id)
+      .eq('ml_item_id', mlItemId)
+      .maybeSingle()
+    if (error) throw dbError('item_read_failed', error)
+    return data ? ItemRowSchema.parse(data) : null
+  }
+
+  private async applySyncedItemUpdate(
+    ctx: AuthContext,
+    row: ItemRow,
+    input: UpsertSyncedItemInput,
+  ): Promise<RoomItem> {
+    const { data, error } = await ctx.db
+      .from('items')
+      .update({
+        // Preserve locally edited name and description when already populated.
+        name: row.name.trim() ? row.name : input.name,
+        description: row.description?.trim() ? row.description : (input.description ?? null),
+        condition: input.condition,
+        quantity: input.quantity,
+        price: input.price ?? (row.price === null ? null : Number(row.price)),
+        status: input.status,
+        ml_item_id: row.ml_item_id ?? input.mlItemId,
+        ml_permalink: input.permalink ?? row.ml_permalink,
+        image_url: input.imageUrl ?? row.image_url,
+      })
+      .eq('tenant_id', ctx.tenant.id)
+      .eq('id', row.id)
+      .select('*')
+      .single()
+    if (error) throw dbError('item_update_failed', error)
+    return mapItem(ItemRowSchema.parse(data))
   }
 
   async upsertSyncedQuestion(
     ctx: AuthContext,
-    input: {
-      itemId: string
-      mlQuestionId: string
-      text: string
-      asker?: string
-      status: BuyerQuestion['status']
-      answer?: string
-      receivedAt: string
-      answeredAt?: string
-    },
+    input: UpsertSyncedQuestionInput,
   ): Promise<{ created: boolean }> {
-    const { data: existing, error: readError } = await ctx.db
-      .from('questions')
-      .select('id, status')
-      .eq('tenant_id', ctx.tenant.id)
-      .eq('ml_question_id', input.mlQuestionId)
-      .maybeSingle()
-    if (readError) throw dbError('question_read_failed', readError)
-
+    const existing = await this.findQuestionByMlId(ctx, input.mlQuestionId)
     if (existing) {
-      if (existing.status === input.status || existing.status === 'answered') {
-        return { created: false }
-      }
-      const { error } = await ctx.db
-        .from('questions')
-        .update({
-          status: input.status,
-          ...(input.answer ? { answer: input.answer } : {}),
-          ...(input.answeredAt ? { answered_at: input.answeredAt } : {}),
-        })
-        .eq('tenant_id', ctx.tenant.id)
-        .eq('id', existing.id)
-      if (error) throw dbError('question_update_failed', error)
+      await this.applySyncedQuestionUpdate(ctx, existing, input)
       return { created: false }
     }
 
@@ -633,8 +712,51 @@ export class CloudStore implements CloudStorePort {
       received_at: input.receivedAt,
       answered_at: input.answeredAt ?? null,
     })
-    if (error) throw dbError('question_create_failed', error)
+    if (error) {
+      if (error.code === '23505') {
+        const conflicted = await this.findQuestionByMlId(ctx, input.mlQuestionId)
+        if (conflicted) {
+          await this.applySyncedQuestionUpdate(ctx, conflicted, input)
+          return { created: false }
+        }
+      }
+      throw dbError('question_create_failed', error)
+    }
     return { created: true }
+  }
+
+  private async findQuestionByMlId(
+    ctx: AuthContext,
+    mlQuestionId: string,
+  ): Promise<{ id: string; status: string } | null> {
+    const { data, error } = await ctx.db
+      .from('questions')
+      .select('id, status')
+      .eq('tenant_id', ctx.tenant.id)
+      .eq('ml_question_id', mlQuestionId)
+      .maybeSingle()
+    if (error) throw dbError('question_read_failed', error)
+    return data ?? null
+  }
+
+  private async applySyncedQuestionUpdate(
+    ctx: AuthContext,
+    existing: { id: string; status: string },
+    input: UpsertSyncedQuestionInput,
+  ): Promise<void> {
+    if (existing.status === input.status || existing.status === 'answered') {
+      return
+    }
+    const { error } = await ctx.db
+      .from('questions')
+      .update({
+        status: input.status,
+        ...(input.answer ? { answer: input.answer } : {}),
+        ...(input.answeredAt ? { answered_at: input.answeredAt } : {}),
+      })
+      .eq('tenant_id', ctx.tenant.id)
+      .eq('id', existing.id)
+    if (error) throw dbError('question_update_failed', error)
   }
 
   // --- Mercado Libre (service role) ----------------------------------------
@@ -649,7 +771,30 @@ export class CloudStore implements CloudStorePort {
     return data ? MlConnectionRowSchema.parse(data) : null
   }
 
+  async findActiveConnectionByMlUserId(mlUserId: string): Promise<MlConnectionRow | null> {
+    const { data, error } = await this.admin
+      .from('ml_connections')
+      .select('*')
+      .eq('ml_user_id', mlUserId)
+      .not('access_token_enc', 'is', null)
+      .limit(1)
+      .maybeSingle()
+    if (error) throw dbError('ml_connection_read_failed', error)
+    return data ? MlConnectionRowSchema.parse(data) : null
+  }
+
   async saveConnection(input: SaveConnectionInput): Promise<void> {
+    if (input.mlUserId) {
+      const existing = await this.findActiveConnectionByMlUserId(input.mlUserId)
+      if (existing && existing.tenant_id !== input.tenantId) {
+        throw new CloudHttpError(
+          409,
+          'ml_account_in_use',
+          'Esa cuenta de Mercado Libre ya está conectada a otro espacio de Solva.',
+        )
+      }
+    }
+
     const { error } = await this.admin.from('ml_connections').upsert(
       {
         tenant_id: input.tenantId,
@@ -666,7 +811,16 @@ export class CloudStore implements CloudStorePort {
       },
       { onConflict: 'tenant_id' },
     )
-    if (error) throw dbError('ml_connection_save_failed', error)
+    if (error) {
+      if (error.code === '23505') {
+        throw new CloudHttpError(
+          409,
+          'ml_account_in_use',
+          'Esa cuenta de Mercado Libre ya está conectada a otro espacio de Solva.',
+        )
+      }
+      throw dbError('ml_connection_save_failed', error)
+    }
   }
 
   async persistRotatedConnection(input: RotatedConnectionInput): Promise<boolean> {
@@ -691,6 +845,7 @@ export class CloudStore implements CloudStorePort {
     const { error } = await this.admin
       .from('ml_connections')
       .update({
+        ml_user_id: null,
         access_token_enc: null,
         refresh_token_enc: null,
         expires_at: null,
@@ -698,6 +853,18 @@ export class CloudStore implements CloudStorePort {
       })
       .eq('tenant_id', tenantId)
     if (error) throw dbError('ml_connection_clear_failed', error)
+  }
+
+  async setTenantSite(tenantId: string, siteId: CountrySite, currency: Currency): Promise<void> {
+    const { error } = await this.admin
+      .from('tenants')
+      .update({
+        site_id: siteId,
+        currency,
+        updated_at: new Date(this.now()).toISOString(),
+      })
+      .eq('id', tenantId)
+    if (error) throw dbError('tenant_update_failed', error)
   }
 
   async markSynced(tenantId: string, syncedAt: string): Promise<void> {
@@ -916,9 +1083,11 @@ export function assertPublishable(item: RoomItem): void {
 // ---------------------------------------------------------------------------
 
 function dbError(code: string, error: { message?: string; code?: string }): CloudHttpError {
-  return new CloudHttpError(500, code, 'Error de base de datos.', {
-    ...(error.code ? { dbCode: error.code } : {}),
+  console.error(`[solva-cloud][db] ${code}`, {
+    dbCode: error.code ?? 'unknown',
+    message: error.message ?? 'unknown',
   })
+  return new CloudHttpError(500, code, 'Error de base de datos.')
 }
 
 function iso(value: string): string {
