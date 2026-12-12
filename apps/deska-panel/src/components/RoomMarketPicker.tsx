@@ -1,3 +1,5 @@
+import { Check, ChevronDown } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { CountrySite } from '@solva/shared'
 import { SITE_OPTIONS } from '../lib/constants'
 import { useStore } from '../lib/store'
@@ -7,34 +9,89 @@ export default function RoomMarketPicker() {
   const { state, commands } = useStore()
   const active = state.snapshot.ml.siteId
   const locked = state.mode === 'live'
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  const activeOption = SITE_OPTIONS.find((option) => option.site === active) ?? {
+    site: 'MLA' as const,
+    currency: 'ARS' as const,
+    country: 'Argentina',
+    flag: 'AR',
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
 
   return (
-    <div role="radiogroup" aria-label="País donde vendés" className="inline-flex gap-0.5 rounded-full bg-paper-2 p-[3px]">
-      {SITE_OPTIONS.map((option) => {
-        const selected = option.site === active
-        return (
-          <button
-            key={option.site}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={locked}
-            title={
-              locked
-                ? 'En modo real el país lo define la conexión con Mercado Libre.'
-                : `${option.country} · ${option.currency}`
-            }
-            onClick={() => void commands.setSite(option.site)}
-            className={cx(
-              'inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[14px] font-semibold transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-55',
-              selected ? 'bg-raise text-ink shadow-panel' : 'text-muted hover:text-ink',
-            )}
-          >
-            <Flag site={option.site} />
-            {option.country}
-          </button>
-        )
-      })}
+    <div ref={containerRef} className="relative inline-block">
+      <button
+        type="button"
+        disabled={locked}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="País donde vendés"
+        title={
+          locked
+            ? 'En modo real el país lo define la conexión con Mercado Libre.'
+            : `${activeOption.country} · ${activeOption.currency}`
+        }
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex h-8 items-center gap-2 rounded-full bg-paper-2 px-3 text-[13px] font-semibold text-ink transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
+      >
+        <Flag site={activeOption.site} />
+        <span>{activeOption.country}</span>
+        <ChevronDown
+          className={cx('size-3.5 text-muted transition-transform duration-150', open && 'rotate-180')}
+        />
+      </button>
+
+      {open ? (
+        <div
+          role="listbox"
+          aria-label="País donde vendés"
+          className="rise absolute bottom-full left-0 z-40 mb-1.5 min-w-[172px] rounded-2xl border border-line bg-card p-1 shadow-pop"
+        >
+          {SITE_OPTIONS.map((option) => {
+            const selected = option.site === active
+            return (
+              <button
+                key={option.site}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => {
+                  setOpen(false)
+                  void commands.setSite(option.site)
+                }}
+                className={cx(
+                  'flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] transition-colors duration-100',
+                  selected ? 'bg-paper-2 font-semibold text-ink' : 'text-ink hover:bg-paper-2/60',
+                )}
+              >
+                <Flag site={option.site} />
+                <span className="flex-1">{option.country}</span>
+                <span className="text-[11px] font-medium text-muted">{option.currency}</span>
+                {selected ? <Check className="size-3.5 text-ink" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
     </div>
   )
 }

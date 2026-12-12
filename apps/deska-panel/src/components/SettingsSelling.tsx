@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { TONE_LABEL, TONE_OPTIONS } from '../lib/constants'
 import type { AppState, PanelCommands } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
-import { Button, Field, MoneyInput, Segmented, Switch } from './ui'
+import { Button, Field, MoneyInput, RangeSlider, Segmented, Switch } from './ui'
 
 export function SettingsSelling({
   state,
@@ -74,8 +74,8 @@ export function SettingsSelling({
     <SettingsBlock title="Cómo vender">
       <SettingsPanel className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] font-semibold">Priorizar</div>
-          <p className="text-[13px] leading-snug text-muted">
+          <div className="text-[15px] font-semibold">Priorizar</div>
+          <p className="text-[14px] leading-snug text-muted">
             {settings.goal === 'money'
               ? 'El canal que más plata te deja.'
               : 'Vender antes, con el alcance de ML.'}
@@ -103,19 +103,15 @@ export function SettingsSelling({
       <div className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-2">
         <SettingsPanel>
           <Field label="Regateo esperado" htmlFor="settings-haggle" hint="En mano a mano.">
-            <div className="flex h-10 items-center gap-2">
-              <input
+            <div className="flex h-10 items-center gap-3">
+              <RangeSlider
                 id="settings-haggle"
-                type="range"
                 min={0}
                 max={30}
                 value={settings.directHagglePct}
-                onChange={(event) =>
-                  commands.setSettings({ directHagglePct: Number(event.target.value) })
-                }
-                className="h-1.5 min-w-0 flex-1 accent-[var(--solva-ink)]"
+                onChange={(directHagglePct) => commands.setSettings({ directHagglePct })}
               />
-              <span className="num w-9 text-right text-[14px] font-semibold">
+              <span className="num w-9 text-right text-[15px] font-semibold">
                 {settings.directHagglePct}%
               </span>
             </div>
@@ -141,8 +137,8 @@ export function SettingsSelling({
       <SettingsPanel>
         <form onSubmit={(event) => void handleSavePolicy(event)} className="space-y-3">
           <div>
-            <div className="text-[14px] font-semibold">Reglas de negociación</div>
-            <p className="mt-0.5 text-[13px] leading-snug text-muted">
+            <div className="text-[15px] font-semibold">Reglas de negociación</div>
+            <p className="mt-0.5 text-[14px] leading-snug text-muted">
               El agente usa estos límites para responder ofertas sin regalar margen.
             </p>
           </div>
@@ -173,24 +169,22 @@ export function SettingsSelling({
             htmlFor="settings-policy-discount"
             hint="Tope de rebaja sobre el precio publicado en contraofertas."
           >
-            <div className="flex h-10 items-center gap-2">
-              <input
+            <div className="flex h-10 items-center gap-3">
+              <RangeSlider
                 id="settings-policy-discount"
-                type="range"
                 min={0}
                 max={80}
                 value={maxAutoDiscountPct}
-                onChange={(event) => setMaxAutoDiscountPct(Number(event.target.value))}
-                className="h-1.5 min-w-0 flex-1 accent-[var(--solva-ink)]"
+                onChange={setMaxAutoDiscountPct}
               />
-              <span className="num w-10 text-right text-[14px] font-semibold">
+              <span className="num w-10 text-right text-[15px] font-semibold">
                 {maxAutoDiscountPct}%
               </span>
             </div>
           </Field>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-auto text-[14px] font-semibold">Tono</span>
+            <span className="mr-auto text-[15px] font-semibold">Tono</span>
             <Segmented
               value={tone}
               options={TONE_OPTIONS.map((option) => ({ value: option, label: TONE_LABEL[option] }))}
@@ -201,7 +195,7 @@ export function SettingsSelling({
           {invalidFloor ? (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-[13px] leading-snug text-bad"
+              className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-[14px] leading-snug text-bad"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <span>El precio mínimo no puede ser mayor que el precio objetivo.</span>

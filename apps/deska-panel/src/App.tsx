@@ -74,14 +74,19 @@ export default function App() {
           {/* Un solo control de estado: el punto dice el modo, el texto el sitio. */}
           <button
             type="button"
-            onClick={commands.openSettings}
+            onClick={state.settingsOpen ? commands.closeSettings : commands.openSettings}
             title={`${modeLabel} · Mercado Libre ${ml.siteId}: ${mlStatus}`}
             aria-label={`${modeLabel}. Mercado Libre ${ml.siteId}, ${mlStatus}. Abrir ajustes`}
-            className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-paper-2 pl-3 pr-2 text-[14px] font-semibold text-ink transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_86%,var(--solva-ink))] active:scale-95"
+            aria-pressed={state.settingsOpen}
+            className={`ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-full pl-3 pr-2 text-[14px] font-semibold transition-[background-color,transform] duration-150 active:scale-95 ${
+              state.settingsOpen
+                ? 'bg-ink text-paper'
+                : 'bg-paper-2 text-ink hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_86%,var(--solva-ink))]'
+            }`}
           >
             <span className={`size-2 rounded-full ${modeDot}`} />
             {ml.siteId}
-            <Settings2 className="size-4 text-muted" />
+            <Settings2 className={`size-4 ${state.settingsOpen ? 'text-paper/80' : 'text-muted'}`} />
           </button>
         </header>
 
@@ -95,8 +100,8 @@ export default function App() {
         ) : null}
 
         <main className="min-h-0 flex-1 overflow-hidden">
-          <div key={state.tab} className="view-in h-full min-h-0">
-            {renderView(state.tab)}
+          <div key={state.settingsOpen ? 'settings' : state.tab} className="view-in h-full min-h-0">
+            {state.settingsOpen ? <SettingsSheet /> : renderView(state.tab)}
           </div>
         </main>
 
@@ -118,7 +123,6 @@ export default function App() {
         ) : null}
 
         <KitModal />
-        <SettingsSheet />
         <CameraModal />
       </div>
     </PhotoViewerProvider>

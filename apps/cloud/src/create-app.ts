@@ -755,6 +755,72 @@ export function createCloudApp(options: CreateCloudAppOptions = {}): Hono {
     })
   })
 
+  // ---------------------------------------------------------------------------
+  // Phone-to-desktop photo handoff (ephemeral, unauthenticated by random token)
+  // ---------------------------------------------------------------------------
+  const HANDOFF_TTL_MS = 10 * 60 * 1000
+  const handoffs = new Map<
+    string,
+    { expiresAt: number; imageBase64?: string; mimeType?: string }
+  >()
+  const pruneHandoffs = () => {
+    const t = now()
+    for (const [k, v] of handoffs) {
+      if (v.expiresAt <= t) handoffs.delete(k)
+    }
+    while (handoffs.size > 200) {
+      const oldest = handoffs.keys().next().value
+      if (!oldest) break
+      handoffs.delete(oldest)
+    }
+  }
+  const HandoffPhotoSchema = z.object({
+    imageBase64: z.string().min(1).max(12_000_000),
+    mimeType: z.string().min(1).max(64).default('image/jpeg'),
+  })
+
+  app.post('/handoff', (c) => {
+    pruneHandoffs()
+    const token = randomUUID()
+    const expiresAt = now() + HANDOFF_TTL_MS
+    handoffs.set(token, { expiresAt })
+    return c.json({ token, expiresAt: new Date(expiresAt).toISOString() }, 201)
+  })
+
+  app.post('/handoff/:token', async (c) => {
+    pruneHandoffs()
+    const token = c.req.param('token')
+    const session = handoffs.get(token)
+    if (!session || session.expiresAt <= now()) {
+      handoffs.delete(token)
+      return apiError(c, 404, 'handoff_expired', 'El código QR venció. Generá uno nuevo en la compu.')
+    }
+    const body = await parseBody(c, HandoffPhotoSchema)
+    session.imageBase64 = body.imageBase64
+    session.mimeType = body.mimeType
+    return c.json({ ok: true })
+  })
+
+  app.get('/handoff/:token', (c) => {
+    pruneHandoffs()
+    const token = c.req.param('token')
+    const session = handoffs.get(token)
+    if (!session || session.expiresAt <= now()) {
+      handoffs.delete(token)
+      return apiError(c, 404, 'handoff_expired', 'El código QR venció.')
+    }
+    if (!session.imageBase64) {
+      return c.json({ status: 'waiting' as const })
+    }
+    const payload = {
+      status: 'ready' as const,
+      imageBase64: session.imageBase64,
+      mimeType: session.mimeType ?? 'image/jpeg',
+    }
+    handoffs.delete(token)
+    return c.json(payload)
+  })
+
   app.notFound((c) =>
     c.json(
       { error: { code: 'not_found', message: `Ruta ${c.req.path} no existe.` } },

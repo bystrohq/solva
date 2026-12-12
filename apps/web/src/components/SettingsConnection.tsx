@@ -77,16 +77,16 @@ export function SettingsConnection({
               )
             })}
           </div>
-          <p className="mt-2.5 text-[13px] leading-snug text-muted">
-            {real
-              ? 'El país lo define el servidor. Los tokens nunca llegan al panel.'
-              : 'Cambiar de país reinicia el ejemplo.'}
-          </p>
+          {real ? (
+            <p className="mt-2.5 text-[13px] leading-snug text-muted">
+              El país lo define el servidor. Los tokens nunca llegan al panel.
+            </p>
+          ) : null}
         </SettingsPanel>
       </SettingsBlock>
 
-      {/* En el build cloud los datos reales están en `/cuenta`, no acá. */}
-      {!cloud ? (
+      {/* En producción o cloud no mostramos el selector de simulación/backend. */}
+      {!cloud && (import.meta.env.DEV || state.runtime === 'local') ? (
         <SettingsBlock title="Datos">
           <SettingsPanel>
             <Segmented

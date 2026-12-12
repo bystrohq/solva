@@ -7,6 +7,7 @@ import type { Tab } from './lib/model'
 import { useStore } from './lib/store'
 import AccountPage from './views/AccountPage'
 import InboxView from './views/InboxView'
+import PhoneHandoffView from './views/PhoneHandoffView'
 import RoomView from './views/RoomView'
 import SalesView from './views/SalesView'
 import SettingsPage from './views/SettingsPage'
@@ -23,6 +24,17 @@ function readPageRoute(): PageRoute {
 }
 
 export default function App() {
+  const handoffParams = new URLSearchParams(window.location.search)
+  const handoffToken = handoffParams.get('handoff')
+  if (handoffToken) {
+    return (
+      <PhoneHandoffView
+        token={handoffToken}
+        handoffApiParam={handoffParams.get('handoffApi')}
+      />
+    )
+  }
+
   const { state, commands } = useStore()
   const [pageRoute, setPageRoute] = useState<PageRoute>(readPageRoute)
   const inboxBadge = state.snapshot.questions.filter(

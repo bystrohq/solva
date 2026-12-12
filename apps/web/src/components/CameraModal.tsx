@@ -6,12 +6,14 @@ import {
   ImageUp,
   Loader2,
   RefreshCw,
+  Smartphone,
   Sparkles,
   SwitchCamera,
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { mapVideoBoxToViewport, useLiveCamera, type LiveDetection } from '../lib/camera'
+import { createHandoffSession, pollHandoffPhoto, type HandoffSession } from '../lib/handoff'
 import { useStore } from '../lib/store'
 import { cx } from './ui'
 
@@ -36,6 +38,7 @@ export default function CameraModal() {
   const stageRef = useRef<HTMLDivElement>(null)
   const fallbackInputRef = useRef<HTMLInputElement>(null)
   const [viewSize, setViewSize] = useState({ width: 0, height: 0 })
+  const [handoff, setHandoff] = useState<HandoffSession | null>(null)
 
   const camera = useLiveCamera({
     active: open,
@@ -86,6 +89,30 @@ export default function CameraModal() {
   const loading = camera.status === 'idle' || camera.status === 'starting'
   const failed =
     camera.status === 'denied' || camera.status === 'unavailable' || camera.status === 'error'
+
+  useEffect(() => {
+    if (!open || !failed) {
+      setHandoff(null)
+      return
+    }
+    const ac = new AbortController()
+    let timer: ReturnType<typeof setInterval> | null = null
+    void createHandoffSession(ac.signal).then((session) => {
+      if (!session || ac.signal.aborted) return
+      setHandoff(session)
+      timer = setInterval(async () => {
+        const file = await pollHandoffPhoto(session, ac.signal)
+        if (!file || ac.signal.aborted) return
+        if (timer) clearInterval(timer)
+        commands.closeCamera()
+        await commands.uploadPhoto(file)
+      }, 1500)
+    })
+    return () => {
+      ac.abort()
+      if (timer) clearInterval(timer)
+    }
+  }, [open, failed, commands])
   const detectedCount = camera.detections.length
   const lockedCount = camera.detections.filter((det) => det.locked).length
   const holding = autoCapture && camera.steadyProgress > 0
@@ -230,7 +257,7 @@ export default function CameraModal() {
 
           {failed ? (
             <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
-              <div className="rise flex w-full max-w-[340px] flex-col items-center gap-3 rounded-[20px] bg-white/[0.06] px-5 py-6 text-center">
+              <div className="rise flex w-full max-w-[360px] flex-col items-center gap-3 rounded-[20px] bg-white/[0.06] px-5 py-6 text-center">
                 <span className="grid size-12 place-items-center rounded-full bg-white/10 text-accent">
                   {camera.status === 'error' ? (
                     <AlertCircle className="size-6" />
@@ -250,6 +277,22 @@ export default function CameraModal() {
                     <p className="mt-1 text-[13px] leading-snug text-white/65">{camera.error}</p>
                   ) : null}
                 </div>
+
+                {handoff ? (
+                  <div className="flex w-full flex-col items-center gap-2 rounded-2xl bg-white/[0.06] p-3.5">
+                    <img
+                      src={handoff.qrDataUrl}
+                      alt="Código QR para sacar foto desde el celular"
+                      className="size-36 rounded-xl bg-white p-1.5"
+                    />
+                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/90">
+                      <Smartphone className="size-4 text-accent" />
+                      Escaneá con tu celu para sacar la foto
+                    </p>
+                    <p className="text-[12px] text-white/55">Esperando foto…</p>
+                  </div>
+                ) : null}
+
                 <div className="mt-1 flex flex-wrap justify-center gap-2">
                   <button
                     type="button"

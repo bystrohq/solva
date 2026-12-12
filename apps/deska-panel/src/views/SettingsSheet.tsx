@@ -3,33 +3,28 @@ import { SettingsBlock, SettingsPanel } from '../components/SettingsBlock'
 import { SettingsConnection } from '../components/SettingsConnection'
 import { SettingsDiagnostics } from '../components/SettingsDiagnostics'
 import { SettingsSelling } from '../components/SettingsSelling'
-import { Button, Modal, Segmented } from '../components/ui'
+import { Button, Segmented } from '../components/ui'
 import { useStore } from '../lib/store'
 
 export default function SettingsSheet() {
   const { state, commands } = useStore()
+  if (!state.settingsOpen) return null
 
   return (
-    <Modal
-      open={state.settingsOpen}
-      onClose={commands.closeSettings}
-      title="Ajustes"
-      width="max-w-[620px]"
-      footer={
-        <>
-          <span className="mr-auto text-[13px] text-muted">Se guardan solos.</span>
-          <Button variant="primary" onClick={commands.closeSettings}>
+    <div className="h-full overflow-y-auto px-3 pb-6 pt-1 text-[15px] [&_.label]:text-[14px]">
+      <div className="mx-auto max-w-[620px] space-y-5">
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <h2 className="text-[20px] font-semibold tracking-tight">Ajustes</h2>
+          <Button variant="primary" size="sm" onClick={commands.closeSettings}>
             Listo
           </Button>
-        </>
-      }
-    >
-      <div className="space-y-5 pb-1">
+        </div>
+
         <SettingsConnection state={state} commands={commands} />
         <SettingsSelling state={state} commands={commands} />
         <SettingsBlock title="Apariencia">
           <SettingsPanel className="flex items-center gap-2">
-            <span className="mr-auto text-[14px] font-semibold">Tema</span>
+            <span className="mr-auto text-[15px] font-semibold">Tema</span>
             <Segmented
               value={state.settings.theme}
               options={[
@@ -44,6 +39,6 @@ export default function SettingsSheet() {
         <SettingsActions state={state} commands={commands} />
         <SettingsDiagnostics state={state} />
       </div>
-    </Modal>
+    </div>
   )
 }

@@ -724,9 +724,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...previous.activity,
         ].slice(0, 60),
       }))
-      pushToast('info', `País: ${option?.country ?? site}. Precios de ejemplo recalculados.`)
     },
-    [cancelPipeline, pushToast, set],
+    [cancelPipeline, set],
   )
 
   const evaluateOne = useCallback(
