@@ -9,6 +9,7 @@ difieren, el código gana y este archivo se corrige en el mismo PR.
 - Costos: [`packages/shared/src/fees.ts`](../packages/shared/src/fees.ts)
 - SSE: [`packages/shared/src/events.ts`](../packages/shared/src/events.ts)
 - Acciones del panel: [`packages/shared/src/deska-actions.ts`](../packages/shared/src/deska-actions.ts)
+- Anti-ban (detección y redacción): [`packages/shared/src/anti-ban.ts`](../packages/shared/src/anti-ban.ts)
 
 ## 1. Reglas de evolución
 
@@ -53,7 +54,9 @@ El panel detecta el modo con un `GET /health` de 1,2 s de timeout y lo muestra e
 > **Cloud (aditivo):** `apps/cloud` expone `/health`, `/api/state`, `/api/items`,
 > `/api/questions`, `/api/ml/auth`, `/api/ml/callback` y `/api/events` con
 > Supabase Auth + RLS por tenant. Reusa los mismos tipos de este contrato y no
-> cambia ningún endpoint local. Ver [`docs/CLOUD.md`](CLOUD.md).
+> cambia ningún endpoint local. `CloudSyncResult` (`packages/shared/src/cloud.ts`)
+> admite además los campos opcionales `partial?: boolean` y `errors?: number` para
+> reportar sincronizaciones parciales con errores. Ver [`docs/CLOUD.md`](CLOUD.md).
 
 | Método | Ruta | Estado | Descripción |
 | --- | --- | --- | --- |
@@ -246,6 +249,12 @@ Body `{ "mlItemId": "MLA1234567890" }` → `200` `RoomItem` (`published`). Sirve
 
 Si hay match: `422` `{ error.code: "contact_leak", details: { reasons: ["phone"] } }`, la pregunta queda `blocked`
 y **no se llama a ML**. El panel avisa antes de mandar, pero el servidor **siempre** revalida.
+
+> **Adición v1 (`@solva/shared`):** [`packages/shared/src/anti-ban.ts`](../packages/shared/src/anti-ban.ts)
+> exporta `normalizeForInspection`, `detectAllContactLeaks`, `isAnswerSafeStrict` y
+> `redactContactLeaks` como fuente compartida de endurecimiento anti-ban (normalización
+> Unicode/NFKC, remoción de caracteres zero-width, homóglifos cirílicos, evasiones y
+> detección de teléfonos sin falsos positivos en precios formateados como `$12.500.000`).
 
 ### `GET /api/messages` · `GET /api/messages/:packId` · `POST /api/messages/:packId/reply` ✅
 

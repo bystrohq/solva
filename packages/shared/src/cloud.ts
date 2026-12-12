@@ -95,6 +95,8 @@ export const CloudSyncResultSchema = z.object({
   items: z.number().int().nonnegative(),
   questions: z.number().int().nonnegative(),
   syncedAt: IsoDateTimeSchema,
+  partial: z.boolean().optional(),
+  errors: z.number().int().nonnegative().optional(),
 })
 export type CloudSyncResult = z.infer<typeof CloudSyncResultSchema>
 

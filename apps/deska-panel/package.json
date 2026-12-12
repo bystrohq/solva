@@ -9,6 +9,7 @@
     "build": "pnpm --filter @solva/shared build && tsc -p tsconfig.json --noEmit && vite build && node scripts/copy-panel-assets.mjs",
     "preview": "vite preview --port 5174 --strictPort",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm --filter @solva/shared build && vitest run",
     "sync:actions": "pnpm --filter @solva/shared build && node scripts/sync-actions.mjs",
     "check:actions": "pnpm --filter @solva/shared build && node scripts/sync-actions.mjs --check"
   },
@@ -28,6 +29,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.2",
-    "vite": "^7.1.0"
+    "vite": "^7.1.0",
+    "vitest": "^3.2.4"
   }
 }
