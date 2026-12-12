@@ -113,8 +113,10 @@ export function buildVisionPrompt(
       hintContext +
       'Analizá la foto de la habitación y detectá entre 2 y 4 objetos físicos vendibles de mayor valor (muebles, electrónica, electrodomésticos, lámparas, instrumentos, decoración destacada).',
     'Reglas estrictas:',
+    '- ANTES de describir, leé los logos, etiquetas, estampados y grabados visibles (correas, parches, placas, etiquetas interiores). Si ves una marca, escribila en `brand` con su grafía real, aunque esté en diagonal o en una foto de uso.',
+    '- Si el objeto es un modelo reconocible de esa marca (por forma, logo o diseño), escribí el nombre del modelo en `model` (por ejemplo "Ibiza", "Nitro 5", "WH-1000XM4"). Si no estás seguro, omití `model`: no inventes.',
+    '- `name` es el título de la publicación en Mercado Libre: máximo 60 caracteres, y debe empezar por marca y modelo cuando los conozcas (ejemplo: "Mateando Bolso Matero Ibiza"). Sin colores ni adjetivos vacíos.',
     '- Todos los nombres, etiquetas y descripciones deben estar en español natural.',
-    '- `name` es el título de la publicación en Mercado Libre: máximo 60 caracteres, claro y concreto, incluyendo marca y modelo sólo si son visibles. Ejemplo: "Sillón 3 cuerpos de pana verde".',
     '- `description` es para el comprador: 1 o 2 frases concretas con estado, material y color visibles. Sin inventar defectos ni accesorios que no se vean.',
     '- `condition` siempre debe ser "used".',
     '- `estimatedSize`: "small" si cabe en una caja chica (reloj, celular, vajilla), "medium" si es de mano o se lleva con una persona (lámpara de mesa, microondas, bici), "large" si es un mueble o pesa más de 30 kg.',
