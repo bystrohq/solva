@@ -30,7 +30,7 @@ export default function Hero() {
                 strokeWidth={2.4}
               />
             </ButtonLink>
-            <p className="mt-2.5 text-[14px] text-muted">En el navegador de tu compu. Sin instalar nada.</p>
+            <p className="mt-2.5 text-[14px] text-muted">En el navegador de tu compu.</p>
           </div>
 
           <EntryPoints />

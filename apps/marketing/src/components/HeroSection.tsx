@@ -173,21 +173,6 @@ export function HeroSection() {
                 <span aria-hidden="true">Abrir la app</span>
               </span>
             </a>
-            <span className="micro">
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 14 14"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M2.5 7.5l3 3 6-7" />
-              </svg>
-              Sin instalar nada
-            </span>
             <a
               className="btn btn-line"
               href={DESKA_PANEL_URL}
