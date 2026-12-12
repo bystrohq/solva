@@ -131,13 +131,20 @@ export function Footer() {
               </a>
               <a href="#como">Cómo funciona</a>
               <a href="#neto">Neto real</a>
-              <a href="#equipo">Equipo</a>
             </div>
           </div>
         </div>
         <div className="foot-bot">
           <span>© 2026 Solva</span>
           <span>Montos estimados con tarifas de Mercado Libre al 10/12/2026.</span>
+        </div>
+        <div className="foot-team" aria-label="Equipo de Bystro Labs">
+          <span className="foot-team-label">Bystro Labs</span>
+          <span className="foot-team-names">
+            <span>Lucas de la Fuente</span>
+            <span>Leonardo Rearte</span>
+            <span>Emiliano Peralta</span>
+          </span>
         </div>
         <div
           className="wm"
