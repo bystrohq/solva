@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BrandMark } from '@solva/ui'
 import { APP_URL, isFinePointer, prefersReducedMotion } from '../lib/landingData'
+import { DESKA_GUIDE_URL, DESKA_PANEL_URL } from '../lib/links'
 
 export function CtaSection() {
   const [inView, setInView] = useState(false)
@@ -121,8 +122,12 @@ export function Footer() {
               <a href={APP_URL} target="_blank" rel="noopener">
                 App web
               </a>
-              <a href="#">Deska</a>
-              <a href="#">Instalar el panel</a>
+              <a href={DESKA_PANEL_URL} target="_blank" rel="noopener">
+                Deska
+              </a>
+              <a href={DESKA_GUIDE_URL} target="_blank" rel="noopener">
+                Instalar el panel
+              </a>
             </div>
             <div>
               <h4>Proyecto</h4>
@@ -135,6 +140,10 @@ export function Footer() {
           </div>
         </div>
         <div className="foot-bot">
+          <p className="foot-note">
+            El panel empaquetado de Deska no tiene red ni cámara: la visión y la publicación corren
+            en la web app o en el agente; sin agente, simula.
+          </p>
           <span>© 2026 Solva</span>
           <span>Montos estimados con tarifas de Mercado Libre al 10/12/2026.</span>
         </div>
