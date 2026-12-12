@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { generateObject } from 'ai'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { IdSchema, RoomItemSchema, RoomScanResultSchema } from '@solva/shared'
+import { IdSchema, RoomItemSchema, RoomScanResultSchema, shieldText } from '@solva/shared'
 import type { BoundingBox, RoomItem, RoomScanResult } from '@solva/shared'
 import type { ScanRoomRequest, ScanRoomService } from '../contracts.js'
 import { getEffectiveLlmApiKey } from '../env.js'
@@ -94,7 +94,10 @@ const DEMO_FALLBACK_OBJECTS: readonly DetectedObject[] = [
 ]
 
 function buildVisionPrompt(roomName?: string, imageWidth?: number, imageHeight?: number): string {
-  const roomContext = roomName ? `Habitación indicada por la persona: "${roomName}".\n` : ''
+  const safeRoomName = roomName ? shieldText(roomName, { maskMoney: false }).text : undefined
+  const roomContext = safeRoomName
+    ? `Habitación indicada por la persona: "${safeRoomName}".\n`
+    : ''
   const sizeContext =
     imageWidth && imageHeight
       ? `La imagen mide exactamente ${imageWidth}×${imageHeight} píxeles. `

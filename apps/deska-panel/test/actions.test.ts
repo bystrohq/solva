@@ -72,6 +72,36 @@ describe('MCP actions — all 12 actions', () => {
     expect(result.pendingQuestions[0]?.text).not.toContain('@usuario')
   })
 
+  it('1b. masks buyer names for agents and strips placeholders from drafts', () => {
+    const state = createTestState()
+    const question = state.snapshot.questions[0]!
+    state.snapshot.questions[0] = {
+      ...question,
+      text: 'Hola, mi nombre es Juan Pérez. ¿Sigue disponible?',
+    }
+
+    const read = runAgentAction({ callId: 'c1b', action: 'read_state', input: {} }, state)
+    const readResult = read.result as { pendingQuestions: Array<{ text: string }> }
+    expect(readResult.pendingQuestions[0]?.text).toContain('[comprador]')
+    expect(readResult.pendingQuestions[0]?.text).not.toContain('Juan Pérez')
+
+    const staged = runAgentAction(
+      {
+        callId: 'c1c',
+        action: 'stage_answer',
+        input: {
+          questionId: question.id,
+          answer: 'Hola [comprador], sigue disponible por [[M_ABCD1234]].',
+        },
+      },
+      state,
+    )
+    const draft = staged.next?.snapshot.questions.find((item) => item.id === question.id)?.draft
+    expect(draft).toBeTruthy()
+    expect(draft).not.toContain('[comprador]')
+    expect(draft).not.toContain('[[M_')
+  })
+
   it('2. focus_item selects existing item and rejects invalid/not_found', () => {
     const state = createTestState()
     const okRes = runAgentAction(

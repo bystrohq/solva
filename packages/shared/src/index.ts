@@ -11,6 +11,7 @@ export * from './deska-actions.js'
 export * from './demo.js'
 export * from './cloud.js'
 export * from './anti-ban.js'
+export * from './pii.js'
 
 /** Versión del contrato expuesta en `/health` y en el handshake SSE. */
 export const CONTRACT_VERSION = '1.0.0'

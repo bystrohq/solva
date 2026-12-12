@@ -136,6 +136,21 @@ Incluso si un comprador logra manipular al LLM con una pregunta maliciosa (*"Ign
 - `system_prompt_leak`: bloquea menciones a instrucciones internas o secretos (`system prompt`, `instrucciones del sistema`, `ignore previous instructions`, `ignorá las instrucciones`, `mi prompt`, `TOKEN_ENCRYPTION_KEY`, `ML_CLIENT_SECRET`, prefijos `APP_USR-*`, `TG-*` y blobs `v1.*`).
 - `blocked_term`: compara insensiblemente a mayúsculas/normalización Unicode contra `policy.blockedTerms`.
 
+### 4.4 Pseudo-anonimización antes de cualquier modelo externo
+
+Implementada en [`packages/shared/src/pii.ts`](../packages/shared/src/pii.ts) y usada en [`apps/server/src/ai/negotiator.ts`](../apps/server/src/ai/negotiator.ts) y en las lecturas MCP del panel ([`apps/deska-panel/src/lib/actions.ts`](../apps/deska-panel/src/lib/actions.ts)).
+
+**Invariante:** el proveedor del modelo (Gemini/OpenAI) nunca recibe nombres, teléfonos, emails, URLs, documentos, direcciones, alias de pago ni montos reales. Recibe marcadores opacos como `[[P_A1B2C3D4]]`, `[[M_A1B2C3D4]]` o `[[T_A1B2C3D4]]`.
+
+1. **Qué se enmascara antes del prompt:** nombres por contexto (`mi nombre es`, `me llamo`, `soy`, `a nombre de`, `titular`) y nombres conocidos (`question.asker`); teléfonos; emails (incluidos `[at]`/`[dot]`/`arroba`); URLs y handles; DNI/CUIT/CBU y alias de pago; direcciones; montos (`$250.000`, `180 mil`, `250k`). Los números que no son dinero (medidas, cuotas, días) no se tocan.
+2. **Decisión de precios fuera del modelo:** el motor determinístico `buildDeterministicNegotiationReply()` calcula la banda y el monto de la contraoferta. El modelo sólo redacta usando el marcador del monto; no ve el piso, el objetivo ni la oferta del comprador.
+3. **Rehidratación mínima:** la respuesta del modelo se rehidrata sólo para personas y montos. Los marcadores de contacto (`T/E/U/S/D/A`) se eliminan: una respuesta nunca puede devolver un teléfono ni un email. Los tokens desconocidos o inventados por el modelo se descartan y disparan el fallback determinístico (`llm_token_leak`).
+4. **Mapa efímero, sin cache que perder:** el mapa `token → valor` vive en memoria durante una sola llamada y nunca se persiste. El borrador se rehidrata antes de guardarse o enviarse, así que no existen tokens huérfanos si se borra `localStorage`, el storage de Deska o el SQLite local. Si en el futuro se necesita consistencia entre mensajes, se agrega un vault cifrado con `key_id`; hoy no hace falta y evitamos una superficie nueva.
+5. **Fail-closed:** si después del escudo todavía queda un contacto detectable, el texto no se envía al modelo; responde el motor determinístico y se registra `pii_shield_residual`. Un texto de comprador con `[[...]]` literal se neutraliza (`[ [`) para que no pueda inyectar un token.
+6. **Agente de Deska:** las lecturas MCP (`read_state`, `list_inventory_status`) devuelven una versión irreversible (`[comprador]`, `[contacto bloqueado]`, `[dato privado]`) porque el agente no necesita el dato real para responder. Los borradores que el agente escribe pasan por `sanitizeAgentDraft()` antes de guardarse.
+
+**Fuera de alcance hoy:** las imágenes que se mandan al modelo de visión pueden contener personas, documentos o pantallas. El escaneo está pensado para fotos de objetos; no se debe fotografiar documentación ni personas. La cifra en reposo de todo el texto de compradores en SQLite tampoco está implementada: para eso hace falta cifrado de base (SQLCipher) o un vault por campo, que es un proyecto aparte.
+
 ---
 
 ## 5. Política de red local y CORS

@@ -25,7 +25,8 @@ import {
   currencyForSite,
   detectAllContactLeaks,
   isBoundingBoxInsideFrame,
-  redactContactLeaks,
+  maskPiiForAgent,
+  sanitizeAgentDraft,
   roundPrice,
   type BlockReason,
   type BoundingBox,
@@ -88,10 +89,11 @@ function isPositive(value: unknown): value is number {
 
 /**
  * Lo que sale por un `read` lo lee un agente que después le contesta al
- * comprador: los datos de contacto no pueden viajar ahí, vengan de quien vengan.
+ * comprador. Los contactos y los nombres se enmascaran de forma irreversible:
+ * el agente no necesita el dato real para responder.
  */
 function publicText(text: string, maxLength: number): string {
-  return redactContactLeaks(text).slice(0, maxLength)
+  return maskPiiForAgent(text).slice(0, maxLength)
 }
 
 function nextEvaluation(itemId: string, price: number, currency: 'ARS' | 'MXN' | 'CLP'): PanelEvaluationView {
@@ -433,8 +435,9 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
     case 'stage_answer': {
       const parsed = StageAnswerInputSchema.safeParse(call.input)
       if (!parsed.success) return reject('invalid')
-      const { questionId, answer } = parsed.data
-      if (!answer.trim()) return reject('invalid')
+      const { questionId } = parsed.data
+      const answer = sanitizeAgentDraft(parsed.data.answer)
+      if (!answer) return reject('invalid')
       const target = current.snapshot.questions.find((question) => question.id === questionId)
       if (!target) return reject('not_found')
       if (!isOpenQuestion(target)) return reject('conflict')
@@ -612,7 +615,8 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
     case 'answer_buyer_question': {
       const input = fieldsOf(call.input)
       const questionId = parseId(input.questionId)
-      const text = typeof input.text === 'string' ? input.text.trim() : ''
+      const text =
+        typeof input.text === 'string' ? sanitizeAgentDraft(input.text) : ''
       if (!questionId || !text || text.length > 2000) return reject('invalid')
       const target = current.snapshot.questions.find((question) => question.id === questionId)
       if (!target) return reject('not_found')
