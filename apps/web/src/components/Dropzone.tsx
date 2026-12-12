@@ -1,4 +1,4 @@
-import { AlertCircle, Camera, Check, ImagePlus, Loader2, Plug } from 'lucide-react'
+import { AlertCircle, Camera, Check, ImagePlus, Loader2, UserRound } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { isCameraSupported } from '../lib/camera'
 import { isImageFile, MAX_IMAGE_BYTES } from '../lib/media'
@@ -160,17 +160,20 @@ export default function Dropzone({ onBrowse }: { onBrowse?: () => void }) {
             Ver {itemCount} {itemCount === 1 ? 'objeto' : 'objetos'} sin foto
           </button>
         ) : null}
-        <span className="ml-auto">
-          {ml.connected ? (
+        <span className="ml-auto flex items-center gap-2">
+          {state.mode === 'live' && ml.connected ? (
             <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-good">
               <Check className="size-4" strokeWidth={3} />
               Mercado Libre conectado
             </span>
-          ) : (
-            <Button size="sm" variant="secondary" onClick={() => void commands.connectMl()}>
-              <Plug className="size-4" /> Conectar Mercado Libre
-            </Button>
-          )}
+          ) : null}
+          <a
+            href="/cuenta"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-paper-2 px-3.5 text-[13px] font-semibold text-ink transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))] active:scale-[0.97]"
+          >
+            <UserRound className="size-4 text-muted" />
+            Mi cuenta ML
+          </a>
         </span>
       </div>
 

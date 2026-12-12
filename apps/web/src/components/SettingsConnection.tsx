@@ -46,7 +46,7 @@ export function SettingsConnection({
                 {real ? '' : ' · demo'}
               </div>
             </div>
-            <Button size="sm" variant="primary" onClick={() => void commands.connectMl()}>
+            <Button size="sm" variant="secondary" onClick={() => void commands.connectMl()}>
               {ml.connected ? 'Reconectar' : 'Conectar'}
             </Button>
           </div>
@@ -94,13 +94,13 @@ export function SettingsConnection({
               size="md"
               options={[
                 { value: 'mock', label: 'Simulación' },
-                { value: 'live', label: 'Backend real' },
+                { value: 'live', label: 'Conectado' },
               ]}
               onChange={(mode) => void commands.setMode(mode)}
             />
             <p className="mt-2.5 text-[14px] leading-snug text-muted">
               {real
-                ? 'Datos del servidor local (localhost:3456).'
+                ? 'Conectado en tiempo real con tu cuenta y tus tasaciones.'
                 : 'Todo de ejemplo. Nada sale a internet.'}
             </p>
             {state.serverNote ? (

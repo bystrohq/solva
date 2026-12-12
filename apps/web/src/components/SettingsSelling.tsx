@@ -1,9 +1,10 @@
-import { currencyForSite } from '@solva/shared'
+import { currencyForSite, type NegotiationTone } from '@solva/shared'
+import { Check, Loader2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { TONE_LABEL, TONE_OPTIONS } from '../lib/constants'
-import { money } from '../lib/format'
 import type { AppState, PanelCommands } from '../lib/model'
 import { SettingsBlock, SettingsPanel } from './SettingsBlock'
-import { Field, MoneyInput, RangeSlider, Segmented, Switch } from './ui'
+import { Button, Field, MoneyInput, RangeSlider, Segmented, Switch } from './ui'
 
 export function SettingsSelling({
   state,
@@ -16,6 +17,57 @@ export function SettingsSelling({
   const site = state.snapshot.ml.siteId
   const currency = currencyForSite(site)
   const policy = state.snapshot.policy
+  const fallbackTarget = policy?.targetPrice ?? 100_000
+  const fallbackFloor = policy?.floorPrice ?? Math.round(fallbackTarget * 0.75)
+
+  const [floorPrice, setFloorPrice] = useState(fallbackFloor)
+  const [targetPrice, setTargetPrice] = useState(fallbackTarget)
+  const [maxAutoDiscountPct, setMaxAutoDiscountPct] = useState(policy?.maxAutoDiscountPct ?? 12)
+  const [tone, setTone] = useState<NegotiationTone>(policy?.tone ?? 'friendly')
+  const [saving, setSaving] = useState(false)
+  const [savedNotice, setSavedNotice] = useState(false)
+
+  useEffect(() => {
+    setFloorPrice(policy?.floorPrice ?? Math.round((policy?.targetPrice ?? 100_000) * 0.75))
+    setTargetPrice(policy?.targetPrice ?? 100_000)
+    setMaxAutoDiscountPct(policy?.maxAutoDiscountPct ?? 12)
+    setTone(policy?.tone ?? 'friendly')
+  }, [
+    policy?.floorPrice,
+    policy?.targetPrice,
+    policy?.maxAutoDiscountPct,
+    policy?.tone,
+    policy?.updatedAt,
+  ])
+
+  const invalidRange = floorPrice > targetPrice
+  const hasChanges =
+    !policy ||
+    floorPrice !== policy.floorPrice ||
+    targetPrice !== policy.targetPrice ||
+    maxAutoDiscountPct !== policy.maxAutoDiscountPct ||
+    tone !== policy.tone
+
+  const onSubmitPolicy = async (event: FormEvent) => {
+    event.preventDefault()
+    if (invalidRange || saving) return
+    setSaving(true)
+    setSavedNotice(false)
+    try {
+      const ok = await commands.updatePolicy({
+        floorPrice,
+        targetPrice,
+        maxAutoDiscountPct,
+        tone,
+      })
+      if (ok) {
+        setSavedNotice(true)
+        commands.toast('ok', 'Reglas de negociación guardadas.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <SettingsBlock title="Cómo vender">
@@ -82,42 +134,101 @@ export function SettingsSelling({
       </div>
 
       <SettingsPanel>
-        <div className="text-[14px] font-semibold">Negociación</div>
-        {policy ? (
-          <>
-            <dl className="mt-2.5 grid grid-cols-3 gap-2">
-              <PolicyFigure label="Piso" value={money(policy.floorPrice, currency)} />
-              <PolicyFigure label="Objetivo" value={money(policy.targetPrice, currency)} />
-              <PolicyFigure label="Descuento máximo" value={`${policy.maxAutoDiscountPct}%`} />
-            </dl>
-            <div className="mt-3 flex items-center gap-2">
-              <span className="mr-auto text-[14px] font-semibold">Tono</span>
-              <Segmented
-                value={policy.tone}
-                options={TONE_OPTIONS.map((tone) => ({ value: tone, label: TONE_LABEL[tone] }))}
-                onChange={commands.setTone}
-              />
-            </div>
-            <p className="mt-2.5 text-[13px] leading-snug text-muted">
-              Piso, objetivo y descuento los fija tu agente con <code>set_negotiation_policy</code>.
+        <form onSubmit={(event) => void onSubmitPolicy(event)} className="space-y-3" noValidate>
+          <div>
+            <div className="text-[14px] font-semibold">Reglas de negociación</div>
+            <p className="mt-0.5 text-[13px] leading-snug text-muted">
+              El agente usa estos límites para responder ofertas sin regalar margen.
             </p>
-          </>
-        ) : (
-          <p className="mt-1 text-[13px] leading-snug text-muted">
-            Todavía no hay política. Pedile a tu agente que la cree con{' '}
-            <code>set_negotiation_policy</code>.
-          </p>
-        )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Field label="Precio mínimo (piso)" htmlFor="settings-policy-floor">
+              <MoneyInput
+                id="settings-policy-floor"
+                value={floorPrice}
+                currency={currency}
+                className="bg-card!"
+                onChange={(value) => {
+                  setFloorPrice(value)
+                  setSavedNotice(false)
+                }}
+              />
+            </Field>
+            <Field label="Precio objetivo" htmlFor="settings-policy-target">
+              <MoneyInput
+                id="settings-policy-target"
+                value={targetPrice}
+                currency={currency}
+                className="bg-card!"
+                onChange={(value) => {
+                  setTargetPrice(value)
+                  setSavedNotice(false)
+                }}
+              />
+            </Field>
+          </div>
+
+          <Field
+            label="Descuento máximo"
+            htmlFor="settings-policy-discount"
+            hint="Hasta qué porcentaje puede bajar en una contraoferta automática."
+          >
+            <div className="flex h-10 items-center gap-3">
+              <RangeSlider
+                id="settings-policy-discount"
+                min={0}
+                max={80}
+                value={maxAutoDiscountPct}
+                onChange={(nextDiscount) => {
+                  setMaxAutoDiscountPct(nextDiscount)
+                  setSavedNotice(false)
+                }}
+              />
+              <span className="num w-10 text-right text-[14px] font-semibold">
+                {maxAutoDiscountPct}%
+              </span>
+            </div>
+          </Field>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-auto text-[14px] font-semibold">Tono</span>
+            <Segmented
+              value={tone}
+              options={TONE_OPTIONS.map((option) => ({ value: option, label: TONE_LABEL[option] }))}
+              onChange={(nextTone) => {
+                setTone(nextTone)
+                setSavedNotice(false)
+              }}
+            />
+          </div>
+
+          {invalidRange ? (
+            <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">
+              El precio mínimo no puede ser mayor al precio objetivo.
+            </p>
+          ) : null}
+
+          <div className="flex items-center gap-2 pt-1">
+            {savedNotice && !hasChanges ? (
+              <span className="inline-flex items-center gap-1 text-[13px] font-medium text-good">
+                <Check className="size-3.5" strokeWidth={3} />
+                Guardado
+              </span>
+            ) : null}
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              disabled={invalidRange || saving || !hasChanges}
+              className="ml-auto"
+            >
+              {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+              {saving ? 'Guardando…' : 'Guardar reglas'}
+            </Button>
+          </div>
+        </form>
       </SettingsPanel>
     </SettingsBlock>
-  )
-}
-
-function PolicyFigure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="label">{label}</dt>
-      <dd className="display num m-0 truncate text-[18px]">{value}</dd>
-    </div>
   )
 }
