@@ -74,7 +74,7 @@ export function SettingsActions({
     <SettingsBlock title="Acciones para agentes">
       <SettingsPanel>
         <div className="flex items-center gap-2">
-          <span className="mr-auto text-[14px] font-semibold">Disponibles hoy</span>
+          <span className="mr-auto text-[15px] font-semibold">Disponibles hoy</span>
           <Chip tone="good">{DECLARED_ACTIONS.length} acciones</Chip>
         </div>
         <ul className="m-0 mt-2.5 grid list-none grid-cols-2 gap-1.5 p-0">
@@ -98,9 +98,9 @@ export function SettingsActions({
         </ul>
 
         <div className="mt-2 rounded-xl bg-card p-3">
-          <code className="block break-words bg-transparent p-0 text-[13px] leading-relaxed">{example}</code>
+          <code className="block break-words bg-transparent p-0 text-[14px] leading-relaxed">{example}</code>
           <div className="mt-2 flex items-center gap-2">
-            <span className="mr-auto text-[13px] leading-snug text-muted">
+            <span className="mr-auto text-[14px] leading-snug text-muted">
               Como carpeta, el id real aparece en <code>panels_connected</code>.
             </span>
             <Button size="sm" onClick={() => void commands.copy(example, 'Ejemplo')}>
@@ -126,12 +126,12 @@ function ActionLabel({
     <>
       <span className="flex items-center gap-1">
         <Check className="size-3.5 shrink-0 text-good" strokeWidth={3} />
-        <code className="min-w-0 flex-1 break-all bg-transparent p-0 text-[13px] font-semibold">{name}</code>
-        <span className="shrink-0 text-[11.5px] font-medium text-muted">
+        <code className="min-w-0 flex-1 break-all bg-transparent p-0 text-[14px] font-semibold">{name}</code>
+        <span className="shrink-0 text-[12px] font-medium text-muted">
           {kind === 'read' ? 'lectura' : 'escritura'}
         </span>
       </span>
-      <span className="mt-0.5 block text-[13px] leading-snug text-muted">{hint}</span>
+      <span className="mt-0.5 block text-[14px] leading-snug text-muted">{hint}</span>
     </>
   )
 }

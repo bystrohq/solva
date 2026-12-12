@@ -38,7 +38,7 @@ export function SettingsConnection({
               ]}
               onChange={(mode) => void commands.setMode(mode)}
             />
-            <p className="mt-2.5 text-[14px] leading-snug text-muted">
+            <p className="mt-2.5 text-[15px] leading-snug text-muted">
               {real
                 ? 'Conectado a tu cuenta y tasación en tiempo real.'
                 : folderMode
@@ -61,10 +61,10 @@ export function SettingsConnection({
               <Plug className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold">
+              <div className="truncate text-[15px] font-semibold">
                 {ml.connected ? (ml.nickname ?? 'Cuenta conectada') : 'Sin conectar'}
               </div>
-              <div className="text-[13px] text-muted">
+              <div className="text-[14px] text-muted">
                 {ml.connected ? 'Conectada' : 'Desconectada'} · {SESSION_LABEL[ml.tokenHealth]}
                 {real ? '' : ' · demo'}
               </div>
@@ -90,8 +90,8 @@ export function SettingsConnection({
                     active ? 'bg-ink text-paper' : 'bg-paper-2 hover:bg-[color-mix(in_srgb,var(--solva-paper-2)_82%,var(--solva-ink))]',
                   )}
                 >
-                  <span className="block text-[14px] font-semibold">{option.country}</span>
-                  <span className={cx('block text-[13px]', active ? 'opacity-70' : 'text-muted')}>
+                  <span className="block text-[15px] font-semibold">{option.country}</span>
+                  <span className={cx('block text-[14px]', active ? 'opacity-70' : 'text-muted')}>
                     {option.site} · {option.currency}
                   </span>
                 </button>
@@ -99,7 +99,7 @@ export function SettingsConnection({
             })}
           </div>
           {real ? (
-            <p className="mt-2.5 text-[14px] leading-snug text-muted">
+            <p className="mt-2.5 text-[15px] leading-snug text-muted">
               El país corresponde a tu cuenta conectada. Las credenciales nunca llegan al panel.
             </p>
           ) : null}

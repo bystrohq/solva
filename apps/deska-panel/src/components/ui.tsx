@@ -205,8 +205,8 @@ export function Switch({
       )}
     >
       <span className="min-w-0">
-        <span className="block text-[14px] font-semibold leading-tight">{label}</span>
-        {hint ? <span className="mt-0.5 block text-[13px] leading-snug text-muted">{hint}</span> : null}
+        <span className="block text-[15px] font-semibold leading-tight">{label}</span>
+        {hint ? <span className="mt-0.5 block text-[14px] leading-snug text-muted">{hint}</span> : null}
       </span>
       <button
         type="button"
@@ -250,7 +250,7 @@ export function Field({
         {label}
       </label>
       <div className="mt-1.5">{children}</div>
-      {hint ? <p className="mt-1.5 text-[13px] leading-snug text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-[14px] leading-snug text-muted">{hint}</p> : null}
     </div>
   )
 }

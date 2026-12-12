@@ -11,7 +11,7 @@ export default function SettingsSheet() {
   if (!state.settingsOpen) return null
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-6 pt-1 text-[15px]">
+    <div className="h-full overflow-y-auto px-3 pb-6 pt-1 text-[15px] [&_.label]:text-[14px]">
       <div className="mx-auto max-w-[620px] space-y-5">
         <div className="flex items-center justify-between gap-2 pt-1">
           <h2 className="text-[20px] font-semibold tracking-tight">Ajustes</h2>

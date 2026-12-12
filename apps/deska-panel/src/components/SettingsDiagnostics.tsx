@@ -61,7 +61,7 @@ export function SettingsDiagnostics({ state }: { state: AppState }) {
         </SettingsPanel>
       </SettingsBlock>
 
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-[14px] leading-snug text-muted">
         <strong className="display text-[15px] text-ink">Solva v1</strong> · Bystro Labs. El
         panel no guarda secretos: las credenciales de Mercado Libre viven cifradas en el servidor.
       </p>
