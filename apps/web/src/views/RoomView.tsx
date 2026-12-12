@@ -69,6 +69,38 @@ export default function RoomView() {
               <CompareCard item={item} />
               <ItemEditor item={item} />
             </div>
+          ) : state.pipeline?.active || state.busy.includes('scan') ? (
+            // Mientras la IA trabaja, la foto ya se ve y acá aparecen esqueletos:
+            // la persona entiende qué está pasando sin perder de vista su imagen.
+            <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
+              <div className="rounded-[22px] bg-card p-4 shadow-panel">
+                <div className="flex items-center gap-3">
+                  <div className="skeleton size-11 rounded-xl" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="skeleton h-4 w-3/4" />
+                    <div className="skeleton h-3 w-1/3" />
+                  </div>
+                </div>
+                <div className="skeleton mt-4 h-9 w-full rounded-xl" />
+                <div className="mt-3 flex gap-2">
+                  <div className="skeleton h-4 w-24" />
+                  <div className="skeleton h-4 w-16" />
+                </div>
+              </div>
+              <div className="rounded-[22px] bg-card p-4 shadow-panel">
+                <div className="skeleton h-3 w-40" />
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="skeleton h-16 rounded-xl" />
+                  <div className="skeleton h-16 rounded-xl" />
+                </div>
+                <div className="skeleton mt-3 h-10 w-full rounded-xl" />
+              </div>
+              <p className="px-1 text-[13px] text-muted">
+                {state.pipeline?.steps.vision === 'done'
+                  ? 'Buscando precios de referencia…'
+                  : 'Identificando los objetos de tu foto…'}
+              </p>
+            </div>
           ) : (
             <div className="rounded-[22px] bg-card shadow-panel">
               {items.length > 0 ? (

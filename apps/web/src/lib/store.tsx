@@ -1166,6 +1166,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           source: 'upload',
           addedAt: new Date().toISOString(),
         }
+        // La foto se muestra ya: mientras la IA piensa, la UI va con esqueletos
+        // en vez de una pantalla de carga que esconde la imagen.
+        set((previous) => ({ ...previous, photo, photoItemIds: [] }))
         const current = stateRef.current
         if (current.mode === 'live') {
           try {

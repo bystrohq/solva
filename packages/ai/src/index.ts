@@ -40,6 +40,12 @@ export {
 } from './search.js'
 
 export {
+  identifyWithWebDetection,
+  visionHintFor,
+  type VisionIdentification,
+} from './lens.js'
+
+export {
   DEMO_FALLBACK_WARNING,
   DetectedBoundingBoxSchema,
   DetectedObjectSchema,

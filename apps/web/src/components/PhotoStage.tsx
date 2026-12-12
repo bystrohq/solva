@@ -74,6 +74,16 @@ export default function PhotoStage({ photo }: { photo: PhotoState }) {
           />
           <PhotoBoxes activeId={activeItemId} />
 
+          {state.pipeline?.active || scanning ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-[18px]"
+            >
+              <div className="scanning absolute inset-0 opacity-70" />
+              <div className="absolute inset-x-0 top-0 h-px bg-accent/60" />
+            </div>
+          ) : null}
+
           <div
             role="toolbar"
             aria-label="Foto del cuarto"

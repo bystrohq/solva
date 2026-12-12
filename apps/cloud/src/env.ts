@@ -42,6 +42,8 @@ const EnvSchema = z.object({
   LLM_API_KEY: z.string().default(''),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().default(''),
   OPENAI_API_KEY: z.string().default(''),
+  /** Google Cloud Vision (Web Detection) para identificar marca/modelo. */
+  GOOGLE_VISION_API_KEY: z.string().default(''),
 
   SEARCH_PROVIDER: z.enum(['tavily', 'serpapi']).default('tavily'),
   SEARCH_API_KEY: z.string().default(''),

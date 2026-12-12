@@ -49,6 +49,11 @@ export interface ObjectDetectorInput {
   roomName?: string
   imageWidth?: number
   imageHeight?: number
+  /**
+   * Pista de Google Vision Web Detection ("Mateando Bolso Matero Ibiza").
+   * Ayuda al modelo a poner marca y modelo en vez de una descripción genérica.
+   */
+  hint?: string
 }
 
 export interface ObjectDetectorResult {
@@ -91,9 +96,13 @@ export function buildVisionPrompt(
   roomName?: string,
   imageWidth?: number,
   imageHeight?: number,
+  hint?: string,
 ): string {
   const safeRoomName = roomName ? shieldText(roomName, { maskMoney: false }).text : undefined
   const roomContext = safeRoomName ? `Habitación indicada por la persona: "${safeRoomName}".\n` : ''
+  const hintContext = hint
+    ? `Google Lens sugiere que en la foto aparece: "${hint}". Usalo como pista para marca y modelo, pero no lo repitas si no coincide con lo que ves.\n`
+    : ''
   const sizeContext =
     imageWidth && imageHeight
       ? `La imagen mide exactamente ${imageWidth}×${imageHeight} píxeles. `
@@ -101,6 +110,7 @@ export function buildVisionPrompt(
   return [
     'Sos el módulo de visión de Solva, un marketplace de consignación de objetos usados.',
     roomContext +
+      hintContext +
       'Analizá la foto de la habitación y detectá entre 2 y 4 objetos físicos vendibles de mayor valor (muebles, electrónica, electrodomésticos, lámparas, instrumentos, decoración destacada).',
     'Reglas estrictas:',
     '- Todos los nombres, etiquetas y descripciones deben estar en español natural.',
@@ -142,7 +152,7 @@ export interface VisionDetectorConfig extends AiModelConfig {
  */
 export function createVisionDetector(config: VisionDetectorConfig): ObjectDetectorFn {
   const apiKey = config.apiKey.trim()
-  return async ({ buffer, mimeType, roomName, imageWidth, imageHeight }) => {
+  return async ({ buffer, mimeType, roomName, imageWidth, imageHeight, hint }) => {
     if (!apiKey) {
       return {
         objects: DEMO_FALLBACK_OBJECTS.map((obj) => ({
@@ -164,7 +174,7 @@ export function createVisionDetector(config: VisionDetectorConfig): ObjectDetect
               content: [
                 {
                   type: 'text',
-                  text: buildVisionPrompt(roomName, imageWidth, imageHeight) + promptSuffix,
+                  text: buildVisionPrompt(roomName, imageWidth, imageHeight, hint) + promptSuffix,
                 },
                 { type: 'image', image: buffer, mediaType: mimeType },
               ],

@@ -25,8 +25,10 @@ import {
   createVisionDetector,
   decodeImageBase64,
   evaluateWithComparables,
+  identifyWithWebDetection,
   searchUsedComparables,
   usableDetections,
+  visionHintFor,
   type ObjectDetectorFn,
   type SearchCompsFn,
 } from '@solva/ai'
@@ -108,11 +110,19 @@ export function createCloudAi(config: Env, deps: CloudAiDeps = {}): CloudAi {
         maxBytes: MAX_CLOUD_IMAGE_BYTES,
       })
 
+      // Google Lens primero: con marca y modelo el nombre deja de ser genérico.
+      // Es opcional y nunca bloquea: si falla, el escaneo sigue igual.
+      const identification = config.GOOGLE_VISION_API_KEY.trim()
+        ? await identifyWithWebDetection(buffer, { apiKey: config.GOOGLE_VISION_API_KEY })
+        : null
+      const hint = visionHintFor(identification)
+
       let detection
       try {
         detection = await detectObjects({
           buffer,
           mimeType,
+          ...(hint ? { hint } : {}),
           ...(input.roomName?.trim() ? { roomName: input.roomName.trim() } : {}),
           ...(input.imageWidth ? { imageWidth: input.imageWidth } : {}),
           ...(input.imageHeight ? { imageHeight: input.imageHeight } : {}),
