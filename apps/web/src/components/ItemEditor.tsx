@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SIZE_HINT, SIZE_LABEL, SIZE_OPTIONS, STATUS_LABEL } from '../lib/constants'
 import { money, relativeTime } from '../lib/format'
+import { photoItems } from '../lib/model'
 import { useStore } from '../lib/store'
 import { ZoomableThumb } from './PhotoViewer'
 import { Button, MoneyInput, Segmented, TextInput, cx } from './ui'
@@ -39,7 +40,7 @@ export function ItemHeader({ item }: { item: RoomItem }) {
   const currency = currencyForSite(site)
   const size = state.sizes[item.id] ?? 'medium'
   const price = item.price ?? 0
-  const index = state.snapshot.items.findIndex((candidate) => candidate.id === item.id)
+  const index = photoItems(state).findIndex((candidate) => candidate.id === item.id)
   const evaluating = state.busy.includes(`evaluate:${item.id}`)
   const pending = state.snapshot.questions.filter((question) => question.status === 'pending').length
 
