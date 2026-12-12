@@ -5,7 +5,8 @@
  * Garantías para el connector oculto (`place: "connector"`):
  *  - cualquier llamada que llegue antes de que termine el boot (`whenReady`)
  *    espera a que el estado persistido esté cargado;
- *  - las llamadas se ejecutan de a una en orden FIFO estricto;
+ *  - las llamadas se ejecutan de a una en orden FIFO estricto; `execute` puede
+ *    ser async (p. ej. decodificar la foto de `deska-image`) sin romper el orden;
  *  - en acciones de escritura, `await persist(next)` completa ANTES de llamar
  *    `respond(callId, result)` (Deska puede cerrar el connector en cuanto
  *    responde); si `persist` falla, responde `{ ok: false, error: 'failed' }`.
@@ -53,7 +54,7 @@ export interface ActionQueueOptions<S> {
   whenReady: Promise<void>
   getState: () => S
   applyState: (next: S) => void
-  execute: (call: AgentActionCall, current: S) => ActionQueueOutcome<S>
+  execute: (call: AgentActionCall, current: S) => ActionQueueOutcome<S> | Promise<ActionQueueOutcome<S>>
   persist: (next: S) => Promise<boolean | void>
   respond: (callId: string, result: unknown) => Promise<unknown>
 }
@@ -80,7 +81,7 @@ export function createActionQueue<S>(options: ActionQueueOptions<S>): ActionQueu
     if (ready) {
       let outcome: ActionQueueOutcome<S>
       try {
-        outcome = options.execute(call, options.getState())
+        outcome = await options.execute(call, options.getState())
       } catch {
         outcome = { next: null, result: { ok: false, error: 'failed' } }
       }

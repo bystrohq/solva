@@ -69,7 +69,15 @@ import {
   type DeskaStorageEvent,
 } from './deska'
 import { clamp01, money, sanitizeName, uid } from './format'
-import { dataUrlToBase64, fileToDataUrl, imageSize, isImageFile, MAX_IMAGE_BYTES } from './media'
+import {
+  dataUrlToBase64,
+  dataUrlToBlob,
+  fileToDataUrl,
+  imageSize,
+  isImageFile,
+  MAX_IMAGE_BYTES,
+  photoFromBlob,
+} from './media'
 import {
   createSeedSnapshot,
   delistMock,
@@ -340,6 +348,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [set],
   )
 
+  /**
+   * Guarda la foto como JPEG en `deska.files` para que `read_state` la entregue
+   * al agente con `format: "deska-file"`. Deska convierte a PNG con `nativeImage`
+   * y no decodifica WebP, por eso nunca se guarda el archivo original tal cual.
+   * Fuera de Deska no hay `files`: la foto igual se muestra y se persiste.
+   */
+  const keepPhotoFile = useCallback(async (file: Blob): Promise<string | null> => {
+    const files = bridgeRef.current.files
+    if (!files) return null
+    try {
+      const kept = await files.put(file)
+      return kept.id
+    } catch {
+      return null
+    }
+  }, [])
+
   // --- Tema ---------------------------------------------------------------
   useEffect(() => {
     let mode: 'light' | 'dark' = hostTheme
@@ -389,7 +414,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         stateRef.current = next
         if (!disposed) set(next)
       },
-      execute: runAgentAction,
+      execute: (call, current) =>
+        runAgentAction(call, current, { files: bridgeRef.current.files }),
       persist: persistState,
       respond: async (callId, result) => bridge.agent?.respond(callId, result),
     })
@@ -1255,6 +1281,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const dataUrl = await fileToDataUrl(file)
         const size = await imageSize(dataUrl)
+        // Deska no decodifica WebP para `deska-file`: se guarda siempre JPEG.
+        const jpeg = await photoFromBlob(file)
+        const fileId = jpeg ? await keepPhotoFile(dataUrlToBlob(jpeg.src)) : null
         const photo: PhotoState = {
           src: dataUrl,
           name: file.name,
@@ -1262,6 +1291,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           height: size.height,
           source: 'upload',
           addedAt: new Date().toISOString(),
+          ...(fileId ? { fileId, fileMime: 'image/jpeg' } : {}),
         }
         const current = stateRef.current
         if (current.mode === 'live' && current.runtime !== 'deska') {
@@ -1364,6 +1394,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const now = new Date().toISOString()
         const current = stateRef.current
+        // La captura ya es JPEG; se guarda tal cual en deska.files.
+        const fileId = await keepPhotoFile(dataUrlToBlob(capture.dataUrl))
         const photo: PhotoState = {
           src: capture.dataUrl,
           name: capture.file.name,
@@ -1371,6 +1403,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           height: capture.height,
           source: 'upload',
           addedAt: now,
+          ...(fileId ? { fileId, fileMime: 'image/jpeg' } : {}),
         }
 
         const localSizes: Record<string, ItemSize> = {}

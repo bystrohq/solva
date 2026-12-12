@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DESKA_ACTIONS, DESKA_ACTION_NAMES } from '@solva/shared'
 import { runAgentAction } from '../src/lib/actions'
 import { DEFAULT_SETTINGS } from '../src/lib/constants'
+import * as media from '../src/lib/media'
 import { createSeedSnapshot, publishMock } from '../src/lib/mock'
 import type { AppState } from '../src/lib/model'
 
@@ -47,14 +48,14 @@ function createTestState(overrides: Partial<AppState> = {}): AppState {
 }
 
 describe('MCP actions — all 12 actions', () => {
-  it('1. read_state returns sanitized snapshot without mutating state', () => {
+  it('1. read_state returns sanitized snapshot without mutating state', async () => {
     const base = createTestState()
     base.snapshot.roomName = 'Living escribir por w h a t s a p p'
     base.snapshot.questions[0] = {
       ...base.snapshot.questions[0]!,
       text: 'Pasame tu mail juan arroba gmail punto com o @usuario',
     }
-    const outcome = runAgentAction({ callId: 'c1', action: 'read_state', input: {} }, base)
+    const outcome = await runAgentAction({ callId: 'c1', action: 'read_state', input: {} }, base)
     expect(outcome.next).toBeNull()
     const result = outcome.result as {
       roomId: string
@@ -72,7 +73,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(result.pendingQuestions[0]?.text).not.toContain('@usuario')
   })
 
-  it('1b. masks buyer names for agents and strips placeholders from drafts', () => {
+  it('1b. masks buyer names for agents and strips placeholders from drafts', async () => {
     const state = createTestState()
     const question = state.snapshot.questions[0]!
     state.snapshot.questions[0] = {
@@ -80,12 +81,12 @@ describe('MCP actions — all 12 actions', () => {
       text: 'Hola, mi nombre es Juan Pérez. ¿Sigue disponible?',
     }
 
-    const read = runAgentAction({ callId: 'c1b', action: 'read_state', input: {} }, state)
+    const read = await runAgentAction({ callId: 'c1b', action: 'read_state', input: {} }, state)
     const readResult = read.result as { pendingQuestions: Array<{ text: string }> }
     expect(readResult.pendingQuestions[0]?.text).toContain('[comprador]')
     expect(readResult.pendingQuestions[0]?.text).not.toContain('Juan Pérez')
 
-    const staged = runAgentAction(
+    const staged = await runAgentAction(
       {
         callId: 'c1c',
         action: 'stage_answer',
@@ -102,30 +103,46 @@ describe('MCP actions — all 12 actions', () => {
     expect(draft).not.toContain('[[M_')
   })
 
-  it('2. focus_item selects existing item and rejects invalid/not_found', () => {
+  it('1c. read_state exposes the photo id for deska-file only when the panel has one', async () => {
+    const without = await runAgentAction(
+      { callId: 'c1d', action: 'read_state', input: {} },
+      createTestState(),
+    )
+    expect((without.result as { photo?: string }).photo).toBeUndefined()
+
     const state = createTestState()
-    const okRes = runAgentAction(
+    state.photo = { ...state.photo!, fileId: 'file-abc123' }
+    const withPhoto = await runAgentAction(
+      { callId: 'c1e', action: 'read_state', input: {} },
+      state,
+    )
+    expect((withPhoto.result as { photo?: string }).photo).toBe('file-abc123')
+  })
+
+  it('2. focus_item selects existing item and rejects invalid/not_found', async () => {
+    const state = createTestState()
+    const okRes = await runAgentAction(
       { callId: 'c2', action: 'focus_item', input: { itemId: 'itm-bici' } },
       state,
     )
     expect(okRes.result).toEqual({ ok: true, revision: 'focus-itm-bici' })
     expect(okRes.next?.snapshot.activeItemId).toBe('itm-bici')
 
-    const missing = runAgentAction(
+    const missing = await runAgentAction(
       { callId: 'c2b', action: 'focus_item', input: { itemId: 'no-existe' } },
       state,
     )
     expect(missing.next).toBeNull()
     expect(missing.result).toEqual({ ok: false, error: 'not_found' })
 
-    const invalid = runAgentAction({ callId: 'c2c', action: 'focus_item', input: {} }, state)
+    const invalid = await runAgentAction({ callId: 'c2c', action: 'focus_item', input: {} }, state)
     expect(invalid.next).toBeNull()
     expect(invalid.result).toEqual({ ok: false, error: 'invalid' })
   })
 
-  it('3. apply_evaluation validates prices, site currency, and updates item', () => {
+  it('3. apply_evaluation validates prices, site currency, and updates item', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c3',
         action: 'apply_evaluation',
@@ -143,7 +160,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(okRes.result).toEqual({ ok: true, revision: 'eval-88000-itm-cafetera' })
     expect(okRes.next?.evaluations['itm-cafetera']?.suggestedPrice).toBe(88000)
 
-    const zeroPrice = runAgentAction(
+    const zeroPrice = await runAgentAction(
       {
         callId: 'c3b',
         action: 'apply_evaluation',
@@ -161,7 +178,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(zeroPrice.next).toBeNull()
     expect(zeroPrice.result).toEqual({ ok: false, error: 'invalid' })
 
-    const zeroSuggested = runAgentAction(
+    const zeroSuggested = await runAgentAction(
       {
         callId: 'c3c',
         action: 'apply_evaluation',
@@ -179,7 +196,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(zeroSuggested.next).toBeNull()
     expect(zeroSuggested.result).toEqual({ ok: false, error: 'invalid' })
 
-    const wrongCurrency = runAgentAction(
+    const wrongCurrency = await runAgentAction(
       {
         callId: 'c3d',
         action: 'apply_evaluation',
@@ -197,7 +214,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(wrongCurrency.next).toBeNull()
     expect(wrongCurrency.result).toEqual({ ok: false, error: 'invalid' })
 
-    const missing = runAgentAction(
+    const missing = await runAgentAction(
       {
         callId: 'c3e',
         action: 'apply_evaluation',
@@ -215,9 +232,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(missing.result).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('4. set_negotiation_policy enforces floor <= target and item existence', () => {
+  it('4. set_negotiation_policy enforces floor <= target and item existence', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c4',
         action: 'set_negotiation_policy',
@@ -228,7 +245,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(okRes.result).toEqual({ ok: true, revision: 'policy-200000-300000' })
     expect(okRes.next?.snapshot.policy?.tone).toBe('firm')
 
-    const inverted = runAgentAction(
+    const inverted = await runAgentAction(
       {
         callId: 'c4b',
         action: 'set_negotiation_policy',
@@ -238,7 +255,7 @@ describe('MCP actions — all 12 actions', () => {
     )
     expect(inverted.result).toEqual({ ok: false, error: 'invalid' })
 
-    const missingItem = runAgentAction(
+    const missingItem = await runAgentAction(
       {
         callId: 'c4c',
         action: 'set_negotiation_policy',
@@ -249,9 +266,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(missingItem.result).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('5. push_question adds pending question and rejects duplicate/missing item', () => {
+  it('5. push_question adds pending question and rejects duplicate/missing item', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c5',
         action: 'push_question',
@@ -262,7 +279,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(okRes.result).toEqual({ ok: true, revision: 'question-q-prueba' })
     expect(okRes.next?.snapshot.questions[0]?.id).toBe('q-prueba')
 
-    const dup = runAgentAction(
+    const dup = await runAgentAction(
       {
         callId: 'c5b',
         action: 'push_question',
@@ -272,7 +289,7 @@ describe('MCP actions — all 12 actions', () => {
     )
     expect(dup.result).toEqual({ ok: false, error: 'conflict' })
 
-    const missing = runAgentAction(
+    const missing = await runAgentAction(
       {
         callId: 'c5c',
         action: 'push_question',
@@ -283,9 +300,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(missing.result).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('6. stage_answer drafts clean answer, blocks leaks, and enforces status', () => {
+  it('6. stage_answer drafts clean answer, blocks leaks, and enforces status', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c6',
         action: 'stage_answer',
@@ -296,7 +313,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(okRes.result).toEqual({ ok: true, revision: 'answer-draft-q-1' })
     expect(okRes.next?.snapshot.questions.find((q) => q.id === 'q-1')?.status).toBe('drafted')
 
-    const alreadyAnswered = runAgentAction(
+    const alreadyAnswered = await runAgentAction(
       {
         callId: 'c6b',
         action: 'stage_answer',
@@ -306,7 +323,7 @@ describe('MCP actions — all 12 actions', () => {
     )
     expect(alreadyAnswered.result).toEqual({ ok: false, error: 'conflict' })
 
-    const missing = runAgentAction(
+    const missing = await runAgentAction(
       {
         callId: 'c6c',
         action: 'stage_answer',
@@ -317,11 +334,11 @@ describe('MCP actions — all 12 actions', () => {
     expect(missing.result).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('7. scan_room replaces room, clears photo to null, and rejects invalid boxes', () => {
+  it('7. scan_room replaces room, clears photo when none is sent, and rejects invalid boxes', async () => {
     const state = createTestState()
     expect(state.photo).not.toBeNull()
 
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c7',
         action: 'scan_room',
@@ -340,7 +357,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(okRes.next?.snapshot.items).toHaveLength(1)
     expect(okRes.next?.snapshot.questions).toHaveLength(0)
 
-    const outOfFrame = runAgentAction(
+    const outOfFrame = await runAgentAction(
       {
         callId: 'c7b',
         action: 'scan_room',
@@ -354,16 +371,88 @@ describe('MCP actions — all 12 actions', () => {
     expect(outOfFrame.next).toBeNull()
     expect(outOfFrame.result).toEqual({ ok: false, error: 'invalid' })
 
-    const empty = runAgentAction(
+    const empty = await runAgentAction(
       { callId: 'c7c', action: 'scan_room', input: { roomName: 'Vacía', items: [] } },
       state,
     )
     expect(empty.result).toEqual({ ok: false, error: 'invalid' })
   })
 
-  it('8. price_and_evaluate_item computes channel net without mutating state', () => {
+  it('7b. scan_room stores the photo Blob that Deska delivers with deska-image', async () => {
+    const decoded = {
+      src: 'data:image/jpeg;base64,BBBB',
+      name: 'foto-deska.jpg',
+      width: 1600,
+      height: 1200,
+      source: 'upload' as const,
+      addedAt: '2026-12-11T12:00:00.000Z',
+    }
+    const spy = vi.spyOn(media, 'photoFromBlob').mockResolvedValue(decoded)
+    try {
+      const res = await runAgentAction(
+        {
+          callId: 'c7d',
+          action: 'scan_room',
+          input: {
+            roomName: 'Publicación',
+            photo: new Blob(['x'], { type: 'image/jpeg' }),
+            items: [
+              { name: 'Mesa ratona', condition: 'used', price: 45000, x: 0.1, y: 0.5, w: 0.3, h: 0.2 },
+            ],
+          },
+        },
+        createTestState(),
+        {
+          files: {
+            put: async () => ({
+              id: 'file-scan',
+              type: 'image/jpeg',
+              size: 1,
+              createdAt: 0,
+            }),
+            get: async () => null,
+          },
+        },
+      )
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(res.result).toMatchObject({ ok: true })
+      expect(res.next?.photo).toEqual({
+        ...decoded,
+        fileId: 'file-scan',
+        fileMime: 'image/jpeg',
+      })
+      expect(res.next?.snapshot.items[0]?.bbox).toEqual({ x: 0.1, y: 0.5, w: 0.3, h: 0.2 })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('7c. scan_room still succeeds without photo when the image cannot be decoded', async () => {
+    const spy = vi.spyOn(media, 'photoFromBlob').mockRejectedValue(new Error('decode'))
+    try {
+      const res = await runAgentAction(
+        {
+          callId: 'c7e',
+          action: 'scan_room',
+          input: {
+            roomName: 'Sin foto',
+            photo: new Blob(['x'], { type: 'image/jpeg' }),
+            items: [{ name: 'Silla', x: 0.2, y: 0.2, w: 0.2, h: 0.2 }],
+          },
+        },
+        createTestState(),
+      )
+      expect(res.result).toMatchObject({ ok: true })
+      expect(res.next?.photo).toBeNull()
+      expect(res.next?.snapshot.items).toHaveLength(1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('8. price_and_evaluate_item computes channel net without mutating state', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c8',
         action: 'price_and_evaluate_item',
@@ -379,7 +468,7 @@ describe('MCP actions — all 12 actions', () => {
       recommendation: 'mano_a_mano',
     })
 
-    const badPrice = runAgentAction(
+    const badPrice = await runAgentAction(
       {
         callId: 'c8b',
         action: 'price_and_evaluate_item',
@@ -389,7 +478,7 @@ describe('MCP actions — all 12 actions', () => {
     )
     expect(badPrice.result).toEqual({ ok: false, error: 'invalid' })
 
-    const missing = runAgentAction(
+    const missing = await runAgentAction(
       {
         callId: 'c8c',
         action: 'price_and_evaluate_item',
@@ -400,9 +489,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(missing.result).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('9. list_inventory_status returns stages, nets, counts, and redacts leaks', () => {
+  it('9. list_inventory_status returns stages, nets, counts, and redacts leaks', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       { callId: 'c9', action: 'list_inventory_status', input: {} },
       state,
     )
@@ -419,9 +508,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(result.sold).toBe(0)
   })
 
-  it('10. publish_listing uses publish-sim-<id>, omits fake mlItemId and broken URL', () => {
+  it('10. publish_listing uses publish-sim-<id>, omits fake mlItemId and broken URL', async () => {
     const state = createTestState()
-    const okRes = runAgentAction(
+    const okRes = await runAgentAction(
       {
         callId: 'c10',
         action: 'publish_listing',
@@ -441,7 +530,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(mockDirect.url).not.toContain('ML-')
     expect(mockDirect.item.mlItemId).toBeUndefined()
 
-    const conflict = runAgentAction(
+    const conflict = await runAgentAction(
       {
         callId: 'c10b',
         action: 'publish_listing',
@@ -451,7 +540,7 @@ describe('MCP actions — all 12 actions', () => {
     )
     expect(conflict.result).toEqual({ ok: false, error: 'conflict' })
 
-    const liveFail = runAgentAction(
+    const liveFail = await runAgentAction(
       {
         callId: 'c10c',
         action: 'publish_listing',
@@ -462,9 +551,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(liveFail.result).toEqual({ ok: false, error: 'failed' })
   })
 
-  it('11. answer_buyer_question respects autoPilot gate and rejects conflict/not_found', () => {
+  it('11. answer_buyer_question respects autoPilot gate and rejects conflict/not_found', async () => {
     const state = createTestState()
-    const drafted = runAgentAction(
+    const drafted = await runAgentAction(
       {
         callId: 'c11',
         action: 'answer_buyer_question',
@@ -478,7 +567,7 @@ describe('MCP actions — all 12 actions', () => {
     const autoState = createTestState({
       settings: { ...DEFAULT_SETTINGS, autoPilot: true },
     })
-    const sent = runAgentAction(
+    const sent = await runAgentAction(
       {
         callId: 'c11b',
         action: 'answer_buyer_question',
@@ -489,7 +578,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(sent.result).toEqual({ ok: true, revision: 'answer-sent-q-1' })
     expect(sent.next?.snapshot.questions.find((q) => q.id === 'q-1')?.status).toBe('answered')
 
-    const conflict = runAgentAction(
+    const conflict = await runAgentAction(
       {
         callId: 'c11c',
         action: 'answer_buyer_question',
@@ -500,9 +589,9 @@ describe('MCP actions — all 12 actions', () => {
     expect(conflict.result).toEqual({ ok: false, error: 'conflict' })
   })
 
-  it('12. delist_item pauses published item, marks sold, and rejects invalid transitions', () => {
+  it('12. delist_item pauses published item, marks sold, and rejects invalid transitions', async () => {
     const state = createTestState()
-    const paused = runAgentAction(
+    const paused = await runAgentAction(
       {
         callId: 'c12',
         action: 'delist_item',
@@ -513,7 +602,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(paused.result).toEqual({ ok: true, revision: 'delist-pause-itm-bici' })
     expect(paused.next?.snapshot.items.find((i) => i.id === 'itm-bici')?.status).toBe('paused')
 
-    const pauseDraft = runAgentAction(
+    const pauseDraft = await runAgentAction(
       {
         callId: 'c12b',
         action: 'delist_item',
@@ -523,7 +612,7 @@ describe('MCP actions — all 12 actions', () => {
     )
     expect(pauseDraft.result).toEqual({ ok: false, error: 'conflict' })
 
-    const sold = runAgentAction(
+    const sold = await runAgentAction(
       {
         callId: 'c12c',
         action: 'delist_item',
@@ -534,7 +623,7 @@ describe('MCP actions — all 12 actions', () => {
     expect(sold.result).toEqual({ ok: true, revision: 'delist-sold_elsewhere-itm-sillon' })
     expect(sold.next?.snapshot.items.find((i) => i.id === 'itm-sillon')?.status).toBe('sold')
 
-    const badReason = runAgentAction(
+    const badReason = await runAgentAction(
       {
         callId: 'c12d',
         action: 'delist_item',
@@ -545,8 +634,8 @@ describe('MCP actions — all 12 actions', () => {
     expect(badReason.result).toEqual({ ok: false, error: 'invalid' })
   })
 
-  it('rejects unknown actions with invalid', () => {
-    const outcome = runAgentAction(
+  it('rejects unknown actions with invalid', async () => {
+    const outcome = await runAgentAction(
       { callId: 'c13', action: 'nonexistent_action', input: {} },
       createTestState(),
     )
@@ -572,8 +661,8 @@ describe('Anti-ban evasion corpus in stage_answer and answer_buyer_question', ()
   ]
 
   for (const text of evasions) {
-    it(`blocks evasion in stage_answer: "${text}"`, () => {
-      const outcome = runAgentAction(
+    it(`blocks evasion in stage_answer: "${text}"`, async () => {
+      const outcome = await runAgentAction(
         { callId: 'ev-s', action: 'stage_answer', input: { questionId: 'q-1', answer: text } },
         createTestState(),
       )
@@ -581,8 +670,8 @@ describe('Anti-ban evasion corpus in stage_answer and answer_buyer_question', ()
       expect(outcome.next?.snapshot.questions.find((q) => q.id === 'q-1')?.status).toBe('blocked')
     })
 
-    it(`blocks evasion in answer_buyer_question: "${text}"`, () => {
-      const outcome = runAgentAction(
+    it(`blocks evasion in answer_buyer_question: "${text}"`, async () => {
+      const outcome = await runAgentAction(
         {
           callId: 'ev-a',
           action: 'answer_buyer_question',
@@ -596,14 +685,14 @@ describe('Anti-ban evasion corpus in stage_answer and answer_buyer_question', ()
   }
 
   for (const text of safePrices) {
-    it(`allows formatted price without false positive: "${text}"`, () => {
-      const stageRes = runAgentAction(
+    it(`allows formatted price without false positive: "${text}"`, async () => {
+      const stageRes = await runAgentAction(
         { callId: 'ok-s', action: 'stage_answer', input: { questionId: 'q-1', answer: text } },
         createTestState(),
       )
       expect(stageRes.result).toEqual({ ok: true, revision: 'answer-draft-q-1' })
 
-      const answerRes = runAgentAction(
+      const answerRes = await runAgentAction(
         { callId: 'ok-a', action: 'answer_buyer_question', input: { questionId: 'q-1', text } },
         createTestState(),
       )
@@ -613,7 +702,7 @@ describe('Anti-ban evasion corpus in stage_answer and answer_buyer_question', ()
 })
 
 describe('Deska manifest contract (panel.json vs DESKA_ACTIONS & agent XOR network)', () => {
-  it('declares all 12 actions matching DESKA_ACTIONS and forbids network', () => {
+  it('declares all 12 actions matching DESKA_ACTIONS and forbids network', async () => {
     const manifestPath = fileURLToPath(new URL('../panel.json', import.meta.url))
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
       permissions: string[]

@@ -39,15 +39,21 @@ import {
   type RoomItem,
 } from '@solva/shared'
 import { compareChannels, type Comparison } from './compare'
-import type { AgentActionCall } from './deska'
+import type { AgentActionCall, DeskaBridge } from './deska'
 import { money, round2, sanitizeName, uid } from './format'
+import { dataUrlToBlob, photoFromBlob } from './media'
 import { delistMock, publishMock } from './mock'
-import type { AppState, Decision } from './model'
+import type { AppState, Decision, PhotoState } from './model'
 import { isClosed, stageFor } from './stage'
 
 export interface ActionResult {
   next: AppState | null
   result: unknown
+}
+
+/** Servicios de Deska que la acción puede necesitar (la cola los inyecta). */
+export interface AgentActionContext {
+  files?: DeskaBridge['files']
 }
 
 const SCAN_MAX_ITEMS = 24
@@ -260,6 +266,7 @@ function readState(state: AppState): unknown {
       ...(ml.nickname ? { nickname: publicText(ml.nickname, 80) } : {}),
       tokenHealth: ml.tokenHealth,
     },
+    ...(state.photo?.fileId ? { photo: state.photo.fileId } : {}),
     updatedAt: state.snapshot.updatedAt,
   }
 }
@@ -291,7 +298,39 @@ function listInventory(state: AppState): unknown {
   }
 }
 
-export function runAgentAction(call: AgentActionCall, current: AppState): ActionResult {
+/**
+ * Deska entrega un `Blob` donde el agente mandó un path (`format: "deska-image"`).
+ * Se guarda el original en `deska.files` para que `read_state` lo pueda devolver
+ * como `deska-file`; si algo falla, la acción sigue sin foto.
+ */
+async function receivedPhoto(
+  value: unknown,
+  files?: DeskaBridge['files'],
+): Promise<PhotoState | null> {
+  if (typeof Blob === 'undefined' || !(value instanceof Blob)) return null
+  try {
+    const photo = await photoFromBlob(value)
+    if (!photo) return null
+    if (files) {
+      try {
+        // La foto ya está decodificada como JPEG: WebP no sirve para `deska-file`.
+        const kept = await files.put(dataUrlToBlob(photo.src))
+        return { ...photo, fileId: kept.id, fileMime: kept.type }
+      } catch {
+        /* sin deska.files la foto se muestra igual */
+      }
+    }
+    return photo
+  } catch {
+    return null
+  }
+}
+
+export async function runAgentAction(
+  call: AgentActionCall,
+  current: AppState,
+  context: AgentActionContext = {},
+): Promise<ActionResult> {
   const iso = nowIso()
 
   switch (call.action) {
@@ -488,6 +527,9 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
         items.push(item)
       }
 
+      // Si la foto no se puede procesar, la acción sigue igual y sin foto.
+      const photo = await receivedPhoto(input.photo, context.files)
+
       const next = withSnapshot(current, {
         ...current.snapshot,
         roomId,
@@ -501,7 +543,7 @@ export function runAgentAction(call: AgentActionCall, current: AppState): Action
       return {
         next: {
           ...next,
-          photo: null,
+          photo,
           evaluations: {},
           decisions: {},
           sizes: {},

@@ -56,6 +56,16 @@ export interface PhotoState {
   /** `demo` = ilustración incluida en el panel, no una foto real. */
   source: 'upload' | 'demo'
   addedAt: string
+  /**
+   * Id en `deska.files` de la foto original. `read_state` lo devuelve con
+   * `format: "deska-file"` para que el agente pueda verla y correr visión.
+   */
+  fileId?: string
+  /**
+   * MIME real guardado en `deska.files`. Deska no puede convertir WebP a PNG
+   * para el agente, así que el archivo se guarda como `image/jpeg`.
+   */
+  fileMime?: string
 }
 
 export interface ListingLink {

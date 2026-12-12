@@ -186,10 +186,18 @@ function checkSchema(node, path, level) {
   const allowedTypes = ['object', 'string', 'number', 'integer', 'boolean', 'array']
   if (!allowedTypes.includes(node.type)) fail(`${path}.type inválido: "${node.type}"`)
   if (level > 4) fail(`${path}: profundidad > 4 (Deska no lo acepta)`)
-
+  if (node.format !== undefined && node.type !== 'string') {
+    fail(`${path}: "format" sólo vale en strings`)
+  }
   if (node.type === 'string') {
     if (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > 4000) {
       fail(`${path}: todo string necesita maxLength 1..4000`)
+    }
+    if (node.format !== undefined) {
+      if (!['deska-image', 'deska-file'].includes(node.format)) {
+        fail(`${path}.format inválido: "${node.format}" (deska-image o deska-file)`)
+      }
+      if (node.enum !== undefined) fail(`${path}: "format" no se combina con "enum"`)
     }
     if (node.enum !== undefined) {
       if (!Array.isArray(node.enum) || node.enum.length < 1 || node.enum.length > 50) {
@@ -237,7 +245,7 @@ function checkSchema(node, path, level) {
 
   const extra = Object.keys(node).filter(
     (key) =>
-      !['type', 'description', 'maxLength', 'maxItems', 'minimum', 'maximum', 'enum', 'items', 'properties', 'required', 'additionalProperties'].includes(key),
+      !['type', 'description', 'maxLength', 'maxItems', 'minimum', 'maximum', 'enum', 'format', 'items', 'properties', 'required', 'additionalProperties'].includes(key),
   )
   if (extra.length > 0) fail(`${path}: keywords no soportadas por Deska: ${extra.join(', ')}`)
 }

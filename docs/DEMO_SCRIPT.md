@@ -86,9 +86,11 @@ Señalá el panel listo para recibir una foto o abrir la cámara.
 1. Cambiá al tab de Deska con el panel cargado como **carpeta** (`apps/deska-panel/dist`).
 2. Abrí **Try an action** y ejecutá `list_inventory_status` (o `stage_answer` con un teléfono
    para ver `{ ok: false, error: "invalid" }`).
-3. “Todo esto es un panel real de Deska con **12 acciones MCP** declaradas. Cualquier agente
+3. Si hay tiempo: el agente ve la foto que subió la persona (`read_state`, `deska-file`),
+   la detecta y devuelve la foto con sus cajas (`scan_room`, `deska-image`), sin red.
+4. “Todo esto es un panel real de Deska con **12 acciones MCP** declaradas. Cualquier agente
    puede leer el inventario, tasar, publicar o preparar respuestas incluso con el panel cerrado.”
-4. Cierre:
+5. Cierre:
 
 > “Solva: de una foto a una tienda armada, sin regalar el margen.”
 
