@@ -472,10 +472,13 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
         },
       )
 
-      expect(queries).toHaveLength(2)
+      // La muestra se amplía hasta tener suficientes usados; lo que importa es que
+      // la segunda pasada sea la consulta sin comillas.
+      expect(queries.length).toBeGreaterThanOrEqual(2)
       expect(queries[0]).toBe('site:mercadolibre.com.ar "Sillón 3 cuerpos Renzo" usado')
       expect(queries[1]).toBe('site:mercadolibre.com.ar renzo sillon cuerpos usado')
-      expect(comps.map((c) => c.price).sort((a, b) => a - b)).toEqual([240000, 250000, 260000])
+      const prices = [...new Set(comps.map((c) => c.price))].sort((a, b) => a - b)
+      expect(prices).toEqual([240000, 250000, 260000])
     })
 
     it('skips the broadening pass when the exact search already has 3+ comparables', async () => {
@@ -502,6 +505,14 @@ describe('AI modules: crops, vision, search, valuation & negotiation', () => {
                   {
                     title: 'Cafetera Nespresso Essenza usada $ 200.000',
                     url: 'https://www.mercadolibre.com.ar/cafetera-nespresso-essenza-usada-3/up/MLAU903',
+                  },
+                  {
+                    title: 'Cafetera Nespresso Essenza usada $ 210.000',
+                    url: 'https://www.mercadolibre.com.ar/cafetera-nespresso-essenza-usada-4/up/MLAU904',
+                  },
+                  {
+                    title: 'Cafetera Nespresso Essenza usada $ 220.000',
+                    url: 'https://www.mercadolibre.com.ar/cafetera-nespresso-essenza-usada-5/up/MLAU905',
                   },
                 ],
               }),

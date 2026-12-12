@@ -297,6 +297,17 @@ export function decideComparablePrice(input: DecideComparablePriceInput): Compar
         : `Muestra acotada (${comps.length} ${comps.length === 1 ? compNoun.one : compNoun.many} en ${input.site}, confianza reducida; mediana ${formatMoney(suggestedPrice, currency)}).`
       : `Tasación con precio manual (${formatMoney(listPrice, currency)}).`
 
+  // Muestra dispersa = el número es una referencia, no una verdad. Mejor decirlo.
+  const prices = comps.map((comp) => comp.price).filter((price) => price > 0)
+  const spread =
+    prices.length >= 2 && Math.min(...prices) > 0
+      ? Math.max(...prices) / Math.min(...prices)
+      : 1
+  const spreadNote =
+    source === 'web-search' && spread >= 3
+      ? ` Los precios encontrados van de ${formatMoney(Math.min(...prices), currency)} a ${formatMoney(Math.max(...prices), currency)}: confirmá el estado real antes de publicar.`
+      : ''
+
   return {
     suggestedPrice,
     listPrice,
@@ -304,10 +315,9 @@ export function decideComparablePrice(input: DecideComparablePriceInput): Compar
     source,
     confidence,
     comparableCount: comps.length,
-    sourceSummary,
+    sourceSummary: `${sourceSummary}${spreadNote}`,
   }
 }
-
 export interface EvaluateWithComparablesInput {
   item: RoomItem
   site: CountrySite

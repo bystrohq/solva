@@ -184,9 +184,12 @@ export default function CompareCard({ item }: { item: RoomItem }) {
           {comps.length > 0 ? (
             <div className="mt-3 rounded-2xl bg-paper px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2 pb-1">
-                <span className="text-[13px] font-semibold text-ink">Comparables reales</span>
+                <span className="text-[13px] font-semibold text-ink">Referencias de ML</span>
                 <span className="num text-[13px] text-muted">{comps.length} encontrados</span>
               </div>
+              <p className="pb-1.5 text-[12px] leading-snug text-faint">
+                Precio según la búsqueda; puede haber cambiado. Abrí el aviso para confirmarlo.
+              </p>
               <ul className="space-y-1">
                 {comps.slice(0, 5).map((comp, idx) => {
                   const safeUrl =

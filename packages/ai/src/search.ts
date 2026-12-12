@@ -39,8 +39,10 @@ export interface SearchCompsOptions {
   fetchFn?: FetchLike
 }
 
-/** Enough comparables for a stable median; the loop stops padding here. */
-const RECOMMENDED_SEARCH_COMPARABLES = 3
+/** Deja de buscar cuando ya hay suficientes usados sólidos para una mediana estable. */
+const RECOMMENDED_SEARCH_COMPARABLES = 5
+/** Tope de comparables que se devuelven (el contrato acepta 20). */
+const MAX_SEARCH_COMPARABLES = 12
 
 /** Accessories and spare parts that must not price the whole product. */
 const ACCESSORY_TOKENS = new Set([
@@ -818,7 +820,7 @@ export async function searchUsedComparables(
       if (comp.condition === 'used') (solid ? usedSolid : usedLoose).push(comp)
       else (solid ? otherSolid : otherLoose).push(comp)
     }
-    if (filterPriceOutliers(dedupeComps(usedSolid)).length >= 3) break
+    if (filterPriceOutliers(dedupeComps(usedSolid)).length >= RECOMMENDED_SEARCH_COMPARABLES) break
   }
 
   // Used listings are the honest anchor for a used item, and single-item pages are
@@ -843,11 +845,16 @@ export async function searchUsedComparables(
     ...candidates.filter((comp) => !matchesBrand(comp, query)),
   ]
 
-  const padded: PriceComp[] = []
+  // Se devuelve la muestra entera (hasta el tope): quedarse con los tres primeros
+  // hacía que la mediana dependiera del orden en que Tavily los devolvió.
+  const sample: PriceComp[] = []
+  const seen = new Set<string>()
   for (const comp of ordered) {
-    if (padded.length >= RECOMMENDED_SEARCH_COMPARABLES) break
-    if (padded.some((entry) => entry.url && entry.url === comp.url)) continue
-    padded.push(comp)
+    if (sample.length >= MAX_SEARCH_COMPARABLES) break
+    const key = comp.url ?? `${comp.title}|${comp.price}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    sample.push(comp)
   }
-  return filterPriceOutliers(padded).slice(0, 20)
+  return filterPriceOutliers(sample).slice(0, 20)
 }
