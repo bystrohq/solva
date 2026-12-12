@@ -14,6 +14,7 @@ import {
   type LandingItem,
   type TweenState,
 } from '../lib/landingData'
+import { DESKA_PANEL_URL } from '../lib/links'
 
 export function HeroSection() {
   const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set())
@@ -187,6 +188,17 @@ export function HeroSection() {
               </svg>
               Sin instalar nada
             </span>
+            <a
+              className="btn btn-line"
+              href={DESKA_PANEL_URL}
+              target="_blank"
+              rel="noopener"
+            >
+              <span className="roll">
+                <span>Instalar el panel</span>
+                <span aria-hidden="true">Instalar el panel</span>
+              </span>
+            </a>
           </div>
         </div>
 

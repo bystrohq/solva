@@ -4,3 +4,6 @@ export const APP_HOST = new URL(APP_URL).host
 export const DESKA_DOWNLOAD_URL = 'https://deska.dev/download'
 export const REPO_URL = 'https://github.com/bystrohq/solva'
 export const DESKA_GUIDE_URL = `${REPO_URL}/blob/main/docs/INSTALL_DESKA.md`
+// Ficha del panel en Deska Community. Mientras no esté publicada, apunta a la
+// descarga de Deska; el instructivo vive en DESKA_GUIDE_URL.
+export const DESKA_PANEL_URL = DESKA_DOWNLOAD_URL
