@@ -1,5 +1,5 @@
 const TEAM = [
-  { name: 'Lucas de la Fuente', leader: true },
+  { name: 'Lucas Isaac', leader: true },
   { name: 'Leonardo Rearte', leader: false },
   { name: 'Emiliano Peralta', leader: false },
 ] as const
