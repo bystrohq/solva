@@ -268,20 +268,26 @@ function applyPersisted(previous: AppState, saved: Persisted): AppState {
 }
 
 async function readPersisted(bridge: DeskaBridge, mock: boolean): Promise<Persisted | null> {
+  // El panel arranca siempre con la foto de ejemplo. Una foto subida en una sesión
+  // anterior queda como data URL gigante en storage y, al reabrir, aparecía sobre
+  // los objetos de ejemplo: imagen real con títulos demo. Si no es la ilustración
+  // del paquete, se vuelve a la ilustración.
   const migrate = (persisted: Persisted): Persisted => {
-    if (persisted.photo?.src?.includes('demo-room.svg')) {
-      return { ...persisted, photo: { ...persisted.photo, src: DEMO_PHOTO_URL } }
+    if (!persisted.photo) return persisted
+    if (persisted.photo.src === DEMO_PHOTO_URL) return persisted
+    return {
+      ...persisted,
+      photo: {
+        ...persisted.photo,
+        src: DEMO_PHOTO_URL,
+        source: 'demo',
+        name: 'Living de ejemplo (ilustración)',
+      },
     }
-    return persisted
   }
   try {
     const stored = await bridge.storage.get<Persisted>(STORAGE_KEY)
-    if (isPersisted(stored)) {
-      if (stored.photo?.src?.includes('demo-room.svg')) {
-        return { ...stored, photo: { ...stored.photo, src: DEMO_PHOTO_URL } }
-      }
-      return stored
-    }
+    if (isPersisted(stored)) return migrate(stored)
   } catch {
     /* storage vacío o panel cerrado */
   }
@@ -290,12 +296,7 @@ async function readPersisted(bridge: DeskaBridge, mock: boolean): Promise<Persis
       const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
       if (raw) {
         const parsed: unknown = JSON.parse(raw)
-        if (isPersisted(parsed)) {
-          if (parsed.photo?.src?.includes('demo-room.svg')) {
-            return { ...parsed, photo: { ...parsed.photo, src: DEMO_PHOTO_URL } }
-          }
-          return parsed
-        }
+        if (isPersisted(parsed)) return migrate(parsed)
       }
     } catch {
       /* localStorage bloqueado */
