@@ -117,6 +117,12 @@ export interface JsonSchemaNode {
   minimum?: number
   maximum?: number
   enum?: string[]
+  /**
+   * Extensión de Deska: un string con `format` llega a la página como `Blob`.
+   * `deska-image` = PNG/JPEG/WebP hasta 10 MB desde el task folder del agente.
+   * No se combina con `enum`.
+   */
+  format?: 'deska-image' | 'deska-file'
   items?: JsonSchemaNode
   properties?: Record<string, JsonSchemaNode>
   required?: string[]
@@ -141,7 +147,7 @@ export const DESKA_ACTIONS: readonly DeskaAction[] = [
     name: 'read_state',
     kind: 'read',
     description:
-      'Lee el estado de la sala: ítems con su estado y precio, preguntas pendientes y conexión con Mercado Libre.',
+      'Lee el estado de la sala: ítems con su estado y precio, preguntas pendientes, conexión con Mercado Libre y la foto actual si la hay.',
     input: {
       type: 'object',
       properties: {
@@ -193,6 +199,13 @@ export const DESKA_ACTIONS: readonly DeskaAction[] = [
             tokenHealth: { type: 'string', maxLength: 10 },
           },
           required: ['connected', 'siteId', 'tokenHealth'],
+        },
+        photo: {
+          type: 'string',
+          maxLength: 1000,
+          format: 'deska-file',
+          description:
+            'Id en deska.files de la foto actual. Deska la entrega al agente como imagen.',
         },
         updatedAt: { type: 'string', maxLength: 40 },
       },
@@ -289,13 +302,20 @@ export const DESKA_ACTIONS: readonly DeskaAction[] = [
     name: 'scan_room',
     kind: 'write',
     description:
-      'Recibe los objetos detectados en una foto del cuarto y los carga en el panel como borradores para confirmar.',
+      'Recibe la foto real y los objetos detectados en ella, con sus cajas, y los carga en el panel como borradores para confirmar.',
     input: {
       type: 'object',
       properties: {
         roomId: { type: 'string', maxLength: 64 },
         roomName: { type: 'string', maxLength: 120 },
         imageUrl: { type: 'string', maxLength: 2048 },
+        photo: {
+          type: 'string',
+          maxLength: 1000,
+          format: 'deska-image',
+          description:
+            'Foto real del objeto para la publicación. El agente pasa un archivo de su task folder; Deska la entrega como imagen.',
+        },
         items: {
           type: 'array',
           maxItems: 24,

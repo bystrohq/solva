@@ -1,6 +1,11 @@
 /** Helpers de imagen que corren en el navegador. */
 
+import type { PhotoState } from './model'
+
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+const AGENT_PHOTO_MAX_SIDE = 1600
+const AGENT_PHOTO_QUALITY = 0.85
 
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -32,6 +37,49 @@ export function dataUrlToBase64(dataUrl: string): string {
 
 export function isImageFile(file: File): boolean {
   return file.type.startsWith('image/')
+}
+
+/**
+ * Convierte el Blob que entrega Deska (`format: "deska-image"`) en el mismo
+ * `PhotoState` que produce la subida: JPEG ≤ 1600 px en data URL, para que la
+ * foto se persista en `deska.storage` y no quede un `blob:` muerto al recargar.
+ * Devuelve null fuera del navegador o si la imagen no se puede leer.
+ */
+export async function photoFromBlob(
+  blob: Blob,
+  name = 'foto-deska.jpg',
+): Promise<PhotoState | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null
+  if (!blob.type.startsWith('image/')) return null
+  const url = URL.createObjectURL(blob)
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image()
+      element.onload = () => resolve(element)
+      element.onerror = () => reject(new Error('No pude abrir la foto del agente.'))
+      element.src = url
+    })
+    const naturalWidth = image.naturalWidth || image.width
+    const naturalHeight = image.naturalHeight || image.height
+    if (!naturalWidth || !naturalHeight) return null
+    const scale = Math.min(1, AGENT_PHOTO_MAX_SIDE / Math.max(naturalWidth, naturalHeight))
+    const width = Math.max(1, Math.round(naturalWidth * scale))
+    const height = Math.max(1, Math.round(naturalHeight * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) return null
+    // JPEG no tiene alfa: sin fondo blanco un PNG transparente queda negro.
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, width, height)
+    context.drawImage(image, 0, 0, width, height)
+    const src = canvas.toDataURL('image/jpeg', AGENT_PHOTO_QUALITY)
+    if (!src.startsWith('data:image/jpeg')) return null
+    return { src, name, width, height, source: 'upload', addedAt: new Date().toISOString() }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 /**

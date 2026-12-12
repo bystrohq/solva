@@ -81,6 +81,9 @@ pnpm dev:panel       # terminal 2: panel en http://localhost:5173
    hay un enlace **Ver la lista de 4 objetos sin foto** para recorrer los datos de ejemplo
    sin subir nada.
 
+Sin un agente conectado, la carpeta es una **simulación local**: no hay visión ni
+publicación real. Sirve para ver la UI y para que un agente llame las acciones MCP.
+
 Si Deska muestra **What to fix**, copiá ese texto y buscalo en la sección 7.
 
 > [!IMPORTANT]
@@ -99,7 +102,7 @@ input y ejecutala. Hacelo **en este orden** y partiendo de los datos de ejemplo.
 
 | # | Acción | Input | Resultado esperado |
 | --- | --- | --- | --- |
-| 1 | `read_state` | `{}` | Un JSON con `roomName`, 4 `items`, 1 pregunta en `pendingQuestions` (`q-1`) y `ml`. |
+| 1 | `read_state` | `{}` | Un JSON con `roomName`, 4 `items`, 1 pregunta en `pendingQuestions`, `ml` y `photo` si hay una foto cargada. |
 | 2 | `focus_item` | `{"itemId":"itm-bici"}` | `{"ok":true,"revision":"focus-itm-bici"}`. La bicicleta queda seleccionada. |
 | 3 | `apply_evaluation` | `{"itemId":"itm-cafetera","listPrice":95000,"suggestedPrice":88000,"netPerUnit":68000,"totalFees":27000,"currency":"ARS"}` | `{"ok":true,"revision":"eval-88000-itm-cafetera"}`. La cafetera pasa a $ 88.000. |
 | 4 | `set_negotiation_policy` | `{"floorPrice":200000,"targetPrice":300000}` | `{"ok":true,"revision":"policy-200000-300000"}`. |
@@ -112,6 +115,9 @@ input y ejecutala. Hacelo **en este orden** y partiendo de los datos de ejemplo.
 | 11 | `answer_buyer_question` | `{"questionId":"q-1","text":"Sí, hacemos envíos a Córdoba."}` | `{"ok":true,"revision":"answer-draft-q-1"}`. Deja borrador; no envía. |
 | 12 | `delist_item` | `{"itemId":"itm-bici","reason":"pause"}` | `{"ok":true,"revision":"delist-pause-itm-bici"}`. La bicicleta queda pausada. |
 | 13 | `scan_room` | `{"roomName":"Prueba","items":[{"name":"Mesa ratona","condition":"used","price":45000,"x":0.1,"y":0.5,"w":0.3,"h":0.2}]}` | `{"ok":true,"revision":"scan-1-…"}`. Reemplaza la sala con el objeto recibido. |
+
+El campo opcional `photo` de `scan_room` **no se puede llenar con Try an action**: usa
+`format: "deska-image"` y Deska lo completa desde una **task**. Ver la sección 5.
 
 El paso 6 es el filtro anti-ban: Mercado Libre sanciona a quien saca la conversación del
 sitio, así que el panel bloquea teléfonos, emails, links, WhatsApp y redes sociales. La
@@ -142,12 +148,56 @@ contrato v1). Son aditivas: no reemplazan a las otras seis.
 
 | Acción | Qué hace |
 | --- | --- |
-| `scan_room` | Recibe objetos detectados y los carga como borradores. Reemplaza la sala y limpia las preguntas anteriores. |
+| `scan_room` | Recibe la foto real y los objetos detectados en ella, con sus cajas, y los carga como borradores. Reemplaza la sala y limpia las preguntas anteriores. |
 | `price_and_evaluate_item` | Calcula neto ML y mano a mano con la tabla del contrato. No cambia el estado. |
 | `publish_listing` | Publica en modo real o simula en modo carpeta. No publica ítems vendidos ni dados de baja. |
 | `list_inventory_status` | Devuelve etapa, precio, netos y recomendación por ítem. |
 | `answer_buyer_question` | Deja un borrador con anti-ban. Con `"autoSend": true` sólo envía si el **Piloto automático** está prendido. |
 | `delist_item` | `pause` pausa, `sold` y `sold_elsewhere` marcan vendido, `error` marca error. |
+
+### La foto en las dos direcciones (`deska-file` y `deska-image`)
+
+El panel no corre visión: no tiene red. La detección la hace el agente, que sí puede ver la
+imagen. Hay dos caminos y conviene probar los dos:
+
+**A. La persona sube la foto en el panel → el agente la ve.** Al subir o capturar una foto,
+el panel guarda el original en `deska.files` y recuerda su id. `read_state` devuelve ese id
+en `photo` con `format: "deska-file"`, y Deska le entrega la imagen al agente como parte de
+la respuesta. El agente corre visión y devuelve los objetos con `scan_room`.
+
+1. Modo B: subí una foto real en el panel (arrastrar o selector de archivo).
+2. En una task, pedile al agente:
+
+   > Llamá `read_state` del panel `solva-room`, mirá la foto que devuelve `photo`, detectá
+   > los objetos y cargalos con `scan_room` usando sus cajas.
+
+3. Resultado esperado: el agente ve la foto y `scan_room` devuelve
+   `{"ok":true,"revision":"scan-1-…"}` con los ítems dibujados sobre la foto.
+
+**B. El agente ya tiene la foto → la entrega al panel.** `scan_room` acepta `photo` con
+`"format": "deska-image"`: el agente pasa el path de una foto dentro de su task folder
+(PNG, JPEG o WebP hasta 10 MB) y Deska la entrega al panel como Blob. **Try an action no
+puede llenar este campo**: hay que probarlo desde una task.
+
+1. En Deska, abrí una task y agregá una foto del objeto al proyecto (arrastrala al chat o
+   al file tree del task).
+2. Pedile al agente:
+
+   > Llamá `panel_action` sobre `solva-room` con `scan_room` y este input, pasando la foto
+   > como path dentro de tu task folder:
+   >
+   > `{"roomName":"Publicación","photo":"./foto.jpg","items":[{"name":"Mesa ratona","condition":"used","price":45000,"x":0.1,"y":0.5,"w":0.3,"h":0.2}]}`
+
+3. Resultado esperado: `{"ok":true,"revision":"scan-1-…"}`. El panel muestra la foto con
+   la caja del ítem, no la ilustración de ejemplo.
+4. Cerrá y reabrí el panel: la foto tiene que seguir ahí (el panel la guarda como data URL
+   JPEG en `deska.storage`, no como `blob:`).
+5. Si la imagen no se puede leer, `scan_room` igual responde `ok` y carga los ítems sin
+   foto: la foto nunca bloquea la acción.
+
+La detección sigue siendo parte del producto: la hace el agente (multimodal) o el servidor
+en modo localhost. El panel muestra y edita. En una carpeta **sin agente conectado**, el
+panel es una **simulación local** de la UI y las acciones MCP.
 
 Las 12 las atiende el mismo puente (`runAgentAction`, en
 `apps/deska-panel/src/lib/actions.ts`). `panel.json` no se edita a mano en el bloque
@@ -199,6 +249,8 @@ Prompt de ejemplo:
 - [ ] `pnpm build:panel && pnpm check:panel` sin errores.
 - [ ] Modo B: **Load a folder** sobre `dist` abre el panel con datos.
 - [ ] Las 12 acciones de la sección 4 probadas, con el panel abierto.
+- [ ] `scan_room` con `photo` probado desde una task (sección 5): la foto queda y sobrevive a recargar.
+- [ ] `read_state` devuelve `photo` (`deska-file`) cuando hay foto cargada y el agente la ve.
 - [ ] `read_state` probado también con el panel cerrado.
 - [ ] Anti-ban: la respuesta con teléfono devuelve `invalid` y la pregunta queda bloqueada.
 - [ ] Sin secretos en el paquete. En PowerShell, este comando no debe imprimir nada:

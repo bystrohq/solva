@@ -61,7 +61,7 @@ scripts/         validate-panel.mjs (reglas reales de Deska)
 **Reglas clave**
 
 - **Contrato congelado:** `packages/shared` y [`docs/CONTRACT.md`](docs/CONTRACT.md) son la fuente de verdad. Cambios sólo aditivos.
-- **Deska `agent` XOR `network`:** el panel declara `agent` (6 acciones MCP), por lo que Deska no le permite `network`. En `localhost` corre en vivo contra `:3456`; empaquetado con *Load a folder* vive de `deska.storage` y `panel_action`. Ver [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md).
+- **Deska `agent` XOR `network`:** el panel declara `agent` (6 acciones MCP), por lo que Deska no le permite `network`. En `localhost` corre en vivo contra `:3456`; empaquetado con *Load a folder* vive de `deska.storage` y `panel_action`, y **sin un agente conectado es una simulación local**. Ver [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md).
 - **Anti-ban estricto:** teléfonos, WhatsApp, emails, URLs y redes se bloquean antes de responder (`detectContactLeaks`) tanto en servidor como en panel.
 - **Cero secretos en el cliente:** tokens OAuth cifrados con AES-256-GCM sólo en servidor / cloud.
 

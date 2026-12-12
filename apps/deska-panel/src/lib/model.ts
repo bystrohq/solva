@@ -56,6 +56,11 @@ export interface PhotoState {
   /** `demo` = ilustración incluida en el panel, no una foto real. */
   source: 'upload' | 'demo'
   addedAt: string
+  /**
+   * Id en `deska.files` de la foto original. `read_state` lo devuelve con
+   * `format: "deska-file"` para que el agente pueda verla y correr visión.
+   */
+  fileId?: string
 }
 
 export interface ListingLink {

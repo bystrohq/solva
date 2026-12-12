@@ -340,6 +340,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [set],
   )
 
+  /**
+   * Guarda la foto original en `deska.files` para que `read_state` la entregue
+   * al agente con `format: "deska-file"`. Fuera de Deska no hay `files`: la
+   * foto igual se muestra y se persiste, sólo no viaja al agente.
+   */
+  const keepPhotoFile = useCallback(async (file: Blob): Promise<string | null> => {
+    const files = bridgeRef.current.files
+    if (!files) return null
+    try {
+      const kept = await files.put(file)
+      return kept.id
+    } catch {
+      return null
+    }
+  }, [])
+
   // --- Tema ---------------------------------------------------------------
   useEffect(() => {
     let mode: 'light' | 'dark' = hostTheme
@@ -389,7 +405,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         stateRef.current = next
         if (!disposed) set(next)
       },
-      execute: runAgentAction,
+      execute: (call, current) =>
+        runAgentAction(call, current, { files: bridgeRef.current.files }),
       persist: persistState,
       respond: async (callId, result) => bridge.agent?.respond(callId, result),
     })
@@ -1255,6 +1272,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const dataUrl = await fileToDataUrl(file)
         const size = await imageSize(dataUrl)
+        const fileId = await keepPhotoFile(file)
         const photo: PhotoState = {
           src: dataUrl,
           name: file.name,
@@ -1262,6 +1280,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           height: size.height,
           source: 'upload',
           addedAt: new Date().toISOString(),
+          ...(fileId ? { fileId } : {}),
         }
         const current = stateRef.current
         if (current.mode === 'live' && current.runtime !== 'deska') {
@@ -1364,6 +1383,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const now = new Date().toISOString()
         const current = stateRef.current
+        const fileId = await keepPhotoFile(capture.file)
         const photo: PhotoState = {
           src: capture.dataUrl,
           name: capture.file.name,
@@ -1371,6 +1391,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           height: capture.height,
           source: 'upload',
           addedAt: now,
+          ...(fileId ? { fileId } : {}),
         }
 
         const localSizes: Record<string, ItemSize> = {}

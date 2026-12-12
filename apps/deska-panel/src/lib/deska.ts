@@ -48,6 +48,14 @@ export interface DeskaStorageEvent {
   removed?: boolean
 }
 
+/** Metadatos de `deska.files.put` (SDK: 32 MB por archivo, 256 MB por paquete). */
+export interface DeskaFileMeta {
+  id: string
+  type: string
+  size: number
+  createdAt: number
+}
+
 export interface DeskaThemeEvent {
   theme?: { mode?: string }
   mode?: string
@@ -69,6 +77,12 @@ export interface DeskaBridge {
     set(key: string, value: unknown): Promise<boolean>
     remove(key: string): Promise<boolean>
     keys?(): Promise<string[]>
+  }
+  files?: {
+    put(file: Blob | ArrayBuffer, type?: string): Promise<DeskaFileMeta>
+    get(id: string): Promise<Blob | null>
+    list?(): Promise<DeskaFileMeta[]>
+    remove?(id: string): Promise<boolean>
   }
   setTitle(title: string): Promise<boolean>
   notify?(options: { title: string; body?: string }): Promise<boolean>

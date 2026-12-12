@@ -29,7 +29,7 @@
       {
         "name": "read_state",
         "kind": "read",
-        "description": "Lee el estado de la sala: ítems con su estado y precio, preguntas pendientes y conexión con Mercado Libre.",
+        "description": "Lee el estado de la sala: ítems con su estado y precio, preguntas pendientes, conexión con Mercado Libre y la foto actual si la hay.",
         "input": {
           "type": "object",
           "properties": {
@@ -149,6 +149,12 @@
                 "siteId",
                 "tokenHealth"
               ]
+            },
+            "photo": {
+              "type": "string",
+              "maxLength": 1000,
+              "format": "deska-file",
+              "description": "Id en deska.files de la foto actual. Deska la entrega al agente como imagen."
             },
             "updatedAt": {
               "type": "string",
@@ -352,7 +358,7 @@
       {
         "name": "scan_room",
         "kind": "write",
-        "description": "Recibe los objetos detectados en una foto del cuarto y los carga en el panel como borradores para confirmar.",
+        "description": "Recibe la foto real y los objetos detectados en ella, con sus cajas, y los carga en el panel como borradores para confirmar.",
         "input": {
           "type": "object",
           "properties": {
@@ -367,6 +373,12 @@
             "imageUrl": {
               "type": "string",
               "maxLength": 2048
+            },
+            "photo": {
+              "type": "string",
+              "maxLength": 1000,
+              "format": "deska-image",
+              "description": "Foto real del objeto para la publicación. El agente pasa un archivo de su task folder; Deska la entrega como imagen."
             },
             "items": {
               "type": "array",

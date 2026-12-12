@@ -80,10 +80,7 @@ describe('createActionQueue', () => {
     })
 
     const task = queue.enqueue({ callId: 'w-1', action: 'inc', input: {} })
-    await Promise.resolve()
-    await Promise.resolve()
-
-    expect(order).toEqual(['persist:start'])
+    await vi.waitFor(() => expect(order).toEqual(['persist:start']))
     persistGate.resolve(true)
     await task
 
@@ -94,6 +91,54 @@ describe('createActionQueue', () => {
       'respond:w-1:{"ok":true,"revision":"inc-2"}',
     ])
     expect(state.count).toBe(2)
+  })
+
+  it('awaits an async execute before persisting and responding', async () => {
+    const order: string[] = []
+    let state: CounterState = { count: 0, log: [] }
+    const gate = deferred<void>()
+
+    const queue = createActionQueue<CounterState>({
+      whenReady: Promise.resolve(),
+      getState: () => state,
+      applyState: (next) => {
+        order.push('applyState')
+        state = next
+      },
+      execute: async (_call, current) => {
+        order.push('execute:start')
+        await gate.promise
+        order.push('execute:end')
+        return {
+          next: { count: current.count + 1, log: ['async'] },
+          result: { ok: true, revision: 'async-1' },
+        }
+      },
+      persist: async () => {
+        order.push('persist')
+        return true
+      },
+      respond: async (callId, result) => {
+        order.push(`respond:${callId}:${JSON.stringify(result)}`)
+      },
+    })
+
+    const task = queue.enqueue({ callId: 'async-1', action: 'photo', input: {} })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(order).toEqual(['execute:start'])
+    gate.resolve()
+    await task
+
+    expect(order).toEqual([
+      'execute:start',
+      'execute:end',
+      'persist',
+      'applyState',
+      'respond:async-1:{"ok":true,"revision":"async-1"}',
+    ])
+    expect(state.count).toBe(1)
   })
 
   it('returns { ok: false, error: "failed" } and does not mutate state if persist throws or returns false', async () => {
