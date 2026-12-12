@@ -52,8 +52,26 @@ function readableDetail(entry: ActivityEvent): string | null {
   return detail
 }
 
-function ConnectionBadge({ mode, connection }: { mode: DataMode; connection: Connection }) {
+function ConnectionBadge({
+  mode,
+  connection,
+  aiCloud,
+}: {
+  mode: DataMode
+  connection: Connection
+  aiCloud: boolean
+}) {
   if (mode === 'mock') {
+    if (aiCloud) {
+      return (
+        <span
+          title="Visión y precios con IA real en la nube; tus datos quedan en este navegador"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-good"
+        >
+          <Dot className="live-dot bg-good" /> IA en la nube
+        </span>
+      )
+    }
     return (
       <span title="Datos de ejemplo: nada sale a internet" className="text-[13px] font-medium text-muted">
         Simulación
@@ -78,10 +96,12 @@ export const SalesActivityFeed = memo(function SalesActivityFeed({
   activity,
   mode,
   connection,
+  aiCloud,
 }: {
   activity: ActivityEvent[]
   mode: DataMode
   connection: Connection
+  aiCloud: boolean
 }) {
   const now = useNow()
   const [initialIds] = useState(() => new Set(activity.map((entry) => entry.id)))
@@ -90,7 +110,7 @@ export const SalesActivityFeed = memo(function SalesActivityFeed({
     <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-panel">
       <div className="flex items-center px-4 pb-1 pt-3.5">
         <h3 className="min-w-0 flex-1 text-[15px] font-semibold">Actividad</h3>
-        <ConnectionBadge mode={mode} connection={connection} />
+        <ConnectionBadge mode={mode} connection={connection} aiCloud={aiCloud} />
       </div>
       {activity.length === 0 ? (
         <div className="scroll-y min-h-0 flex-1">

@@ -93,6 +93,8 @@ export interface Settings {
   directHagglePct: number
   /** Estimación de embalaje/viaje para envíos de ML, por sitio. */
   packingBySite: Record<CountrySite, number>
+  /** Usar la IA stateless del API cloud cuando no hay server local. */
+  cloudAi: boolean
 }
 
 export interface Toast {

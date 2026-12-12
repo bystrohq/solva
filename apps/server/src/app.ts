@@ -60,7 +60,7 @@ import { ServerStore } from './store.js'
 
 export const startedAt = Date.now()
 
-type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 501 | 502
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 501 | 502 | 503
 
 function apiError(
   c: Context,

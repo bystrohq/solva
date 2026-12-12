@@ -2,5 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "hono",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @solva/cloud build"
+  "buildCommand": "pnpm --filter @solva/cloud build",
+  "functions": {
+    "src/index.ts": {
+      "maxDuration": 60
+    }
+  }
 }

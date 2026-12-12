@@ -13,6 +13,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.14.0
         version: 1.19.19(hono@4.13.24)
+      '@solva/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@solva/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -157,6 +160,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.14.0
         version: 1.19.19(hono@4.13.24)
+      '@solva/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@solva/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -255,6 +261,31 @@ importers:
       vite:
         specifier: ^7.1.0
         version: 7.3.8(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
+  packages/ai:
+    dependencies:
+      '@ai-sdk/google':
+        specifier: ^2.0.0
+        version: 2.0.115(zod@4.6.7)
+      '@ai-sdk/openai':
+        specifier: ^2.0.0
+        version: 2.0.145(zod@4.6.7)
+      '@solva/shared':
+        specifier: workspace:*
+        version: link:../shared
+      ai:
+        specifier: ^5.0.0
+        version: 5.0.297(zod@4.6.7)
+      zod:
+        specifier: ^4.1.12
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
 
   packages/design-tokens: {}
 
