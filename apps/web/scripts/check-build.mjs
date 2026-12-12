@@ -25,7 +25,7 @@ const REQUIRED = [
   'icon-maskable-192.png',
   'icon-maskable-512.png',
   'apple-touch-icon.png',
-  'demo-room.svg',
+  'room.webp',
 ]
 
 const problems = []

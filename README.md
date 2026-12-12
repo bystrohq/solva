@@ -1,57 +1,85 @@
+<div align="center">
+
+<img src="./.github/readme/logo.png" width="80" height="80" alt="Solva" />
+
 # Solva
 
-**Escaneás una habitación, el agente la vende.** Identifica cada objeto, lo tasa con los costos reales de Mercado Libre, responde a los compradores y publica — con una persona aprobando lo importante.
+Escaneás una habitación, el agente la vende.
 
-Proyecto para el **Deskathon** (entrega: sábado 12 de diciembre). Corre dentro de [Deska](https://deska.dev) como panel nativo con su propio MCP.
+[Web App](https://app-solva.vercel.app) · [Landing](https://getsolva.vercel.app) · [Docs](docs/CONTRACT.md) · [Deska](https://deska.dev)
+
+<img src="./.github/readme/hero.png" width="100%" alt="Solva Web App en escritorio junto al panel nativo de Deska" />
+
+</div>
 
 ---
 
-## Equipo de agentes
+## Qué es esto
 
-Solva coordina cuatro agentes especializados con aprobación humana en lo que importa:
+Solva es un marketplace de consignación asistida por agentes, construido para el **Deskathon** (entrega: sábado 12 de diciembre). Identifica cada objeto de una habitación, lo tasa con costos reales de Mercado Libre, responde preguntas de compradores y publica — siempre con una persona aprobando lo importante.
 
-1. **Visión y recortes.** A partir de una foto o de la cámara en vivo, identifica cada objeto con su bounding box y genera recortes reales de tu foto (sin inventar imágenes).
-2. **Tasador web + costos ML.** Busca comparables reales en la web y Mercado Libre, aplica los costos reales de comisión, cuotas, envío por tamaño y embalaje, y calcula cuánto te queda de verdad en **Mercado Libre vs Mano a mano**.
-3. **Publicador y Kit FB/WA.** Publica en Mercado Libre (de a uno o en lote con *Publicar recomendados*, vía OAuth 2.0 + PKCE) y arma el kit de texto y foto listo para vender directo por Facebook Marketplace o WhatsApp.
-4. **Negociador anti-ban.** Recibe preguntas por webhook o polling, redacta propuestas según tu piso, objetivo, descuento máximo y tono editables, y bloquea teléfonos, WhatsApp, emails, links y evasiones antes de enviar.
-
-El panel expone **12 acciones MCP** —las 6 del contrato base (`read_state`, `focus_item`, `apply_evaluation`, `set_negotiation_policy`, `push_question`, `stage_answer`) y los 6 verbos de producto (`scan_room`, `price_and_evaluate_item`, `publish_listing`, `list_inventory_status`, `answer_buyer_question`, `delist_item`)— para que cualquier agente de Deska o Dex opere la sala sin scraping de UI, incluso con el panel cerrado (`place: "connector"`).
-
-## Tres superficies, un solo producto
-
-| Superficie | Rol | Ubicación |
+| Superficie | Qué hace | Dónde corre |
 | --- | --- | --- |
-| **Panel de Deska** | Panel nativo empaquetado (`sdk: 8`, 12 acciones MCP) con pipeline de agentes, comparador, tienda armada y bandeja anti-ban. | `apps/deska-panel` |
-| **Web App / PWA + `/cuenta`** | La misma interfaz en pantalla completa, instalable en móvil/escritorio, cámara en vivo y cuenta cloud en `/cuenta`. | `apps/web` (`app-solva.vercel.app`) |
-| **Server / Cloud** | API local (`apps/server`, Hono + SQLite + IA + ML) y API cloud multi-tenant (`apps/cloud`, Supabase Auth + RLS + ML por usuario). | `apps/server`, `apps/cloud` |
+| **Deska Panel** | Sala, tasación, bandeja y **6 acciones MCP** para que Dex opere la UI | [Deska](https://deska.dev) (`apps/deska-panel`) |
+| **Web App + PWA** | Misma experiencia en pantalla completa con cámara en vivo e instalable | [app-solva.vercel.app](https://app-solva.vercel.app) |
+| **Server API** | OAuth 2.0 + PKCE con ML, visión, tasación con comparables, SSE y anti-ban | Hono + SQLite (`apps/server`) |
+| **Cloud API** | Cuenta multi-tenant con Supabase Auth, RLS y OAuth ML por usuario | Hono + Postgres (`apps/cloud`) |
+| **Landing** | Página pública de producto | [getsolva.vercel.app](https://getsolva.vercel.app) |
+
+### Cómo funciona
+
+1. **Escaneo.** Una foto del cuarto → visión devuelve objetos con bounding boxes y descripción.
+2. **Tasación.** Comparables + tabla de costos (comisión ML, cuotas, envío por tamaño, impuestos) → precio sugerido, rango, piso de negociación y **neto real** por unidad.
+3. **Publicación.** OAuth 2.0 + PKCE contra Mercado Libre; fotos, categoría, atributos y precio.
+4. **Conversación.** Preguntas entrantes por webhook (o polling cada 8 s), borrador del agente, aprobación humana y envío con filtro anti-ban.
+5. **Control.** El panel expone `read_state`, `focus_item`, `apply_evaluation`, `set_negotiation_policy`, `push_question` y `stage_answer` para que cualquier agente de Deska —o Dex— opere la sala sin scraping de UI.
+
+---
+
+## Estructura del repositorio
+
+Monorepo con **pnpm workspaces** y TypeScript estricto:
+
+```
+apps/
+  deska-panel/   Panel nativo de Deska (panel.json + build listo para "Load a folder")
+  web/           Web App + PWA instalable (app-solva.vercel.app)
+  server/        API Hono (salud, estado, SSE, OAuth ML, tasación, anti-ban)
+  cloud/         API cloud multi-tenant (Supabase Auth + RLS + ML por usuario)
+  marketing/     Landing pública (getsolva.vercel.app)
+
+packages/
+  shared/        Contrato congelado v1 (schemas zod, fees MLA/MLM/MLC, SSE, acciones Deska)
+  ui/            Primitivas React compartidas entre superficies
+  design-tokens/ Tokens visuales (--solva-*) compartidos
+
+supabase/        Migraciones, políticas RLS y test de aislamiento
+docs/            CONTRACT, INSTALL_DESKA, SECURITY, CLOUD, DEMO_SCRIPT
+scripts/         validate-panel.mjs (reglas reales de Deska)
+```
+
+**Reglas clave**
+
+- **Contrato congelado:** `packages/shared` y [`docs/CONTRACT.md`](docs/CONTRACT.md) son la fuente de verdad. Cambios sólo aditivos.
+- **Deska `agent` XOR `network`:** el panel declara `agent` (6 acciones MCP), por lo que Deska no le permite `network`. En `localhost` corre en vivo contra `:3456`; empaquetado con *Load a folder* vive de `deska.storage` y `panel_action`. Ver [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md).
+- **Anti-ban estricto:** teléfonos, WhatsApp, emails, URLs y redes se bloquean antes de responder (`detectContactLeaks`) tanto en servidor como en panel.
+- **Cero secretos en el cliente:** tokens OAuth cifrados con AES-256-GCM sólo en servidor / cloud.
+
+---
 
 ## Stack
 
-| Capa | Tecnología |
-| --- | --- |
-| Monorepo | pnpm workspaces + TypeScript estricto |
-| Contrato | `packages/shared`: zod 4, fees, eventos SSE, acciones Deska |
-| Panel | React 19 · Vite 7 (`base: './'`) · Tailwind CSS 4 · lucide-react · SDK de Deska (`sdk: 8`) |
-| Servidor | Node 22 · Hono · `@hono/node-server` · SQLite (`better-sqlite3`) · `sharp` |
-| Cloud | Supabase Auth + Postgres con RLS · Hono (`apps/cloud`) · OAuth ML por usuario |
-| IA | Vercel AI SDK (`ai`, `@ai-sdk/google` / `@ai-sdk/openai`) |
-| Tests | Vitest |
+| Capa | Elección | Por qué |
+| --- | --- | --- |
+| Contrato | `packages/shared` (Zod 4) | Schemas compartidos, cálculo de fees MLA/MLM/MLC y eventos SSE |
+| Panel & Web | React 19 · Vite 7 · Tailwind CSS 4 · `lucide-react` | Tokens `--solva-*` idénticos entre Deska, navegador y PWA |
+| Visión local | `@tensorflow-models/coco-ssd` + `tfjs` | Detección en diferido en cámara en vivo con respaldo del sistema |
+| API local | Node 22 · Hono · SQLite (`better-sqlite3`) · `sharp` | Liviano, rápido para demo local con SSE y recorte de imágenes |
+| Cloud | Supabase Auth + Postgres con RLS · Hono | Multi-tenant real con OAuth de Mercado Libre por usuario |
+| IA | Vercel AI SDK (`ai`, `@ai-sdk/google` / `@ai-sdk/openai`) | Visión, tasación con comparables y borradores de respuesta |
+| Tests | Vitest | Suite unitaria y de integración en `server` y `cloud` |
 
-## Estructura
-
-```
-solva/
-├── packages/shared/        CONTRATO CONGELADO v1 (tipos, zod, fees, SSE, acciones)
-├── apps/server/            API Hono (salud, estado, SSE, OAuth ML, tasación)
-├── apps/cloud/             API cloud multi-tenant (Supabase Auth + RLS + ML por usuario)
-├── supabase/               migraciones, RLS y test de aislamiento
-├── apps/deska-panel/       Panel (panel.json + build listo para "Load a folder")
-├── apps/web/               Web App + PWA instalable → app-solva.vercel.app
-├── apps/marketing/         Landing pública → getsolva.vercel.app
-├── docs/                   CONTRACT · INSTALL_DESKA · SECURITY · DEMO_SCRIPT
-├── .agents/skills/         deska-panel · mercadolibre-api · agent-sync · design-system
-└── scripts/validate-panel.mjs
-```
+---
 
 ## Quickstart
 
@@ -62,106 +90,72 @@ git clone https://github.com/bystrohq/solva.git
 cd solva
 pnpm install
 cp .env.example .env      # completá ML_CLIENT_ID/SECRET y TOKEN_ENCRYPTION_KEY
-pnpm dev:server           # API en http://127.0.0.1:3456
+pnpm dev:server           # API + SSE en http://127.0.0.1:3456
 ```
 
-Para verlo en Deska:
+Para correr las interfaces en local:
 
 ```bash
-pnpm dev:panel            # Vite en http://localhost:5173
+pnpm dev:web              # Web App / PWA en http://127.0.0.1:5180
+pnpm dev:panel            # Panel para Deska en http://localhost:5173
+pnpm dev:cloud            # API cloud en http://127.0.0.1:3457
 ```
 
-En Deska: **Marketplace → Yours → My panels → Create a panel → Build a panel → A page on localhost** → `http://localhost:5173`.
-Ahí el panel tiene red (Deska no aplica el CSP a localhost) y la demo es en vivo: REST + SSE.
+Para probar el panel dentro de **Deska**:
 
-Para probar el panel **como se instala** (sandbox + acciones MCP):
+- **Modo en vivo:** *Marketplace → Yours → My panels → Create a panel → Build a panel → A page on localhost* → `http://localhost:5173`.
+- **Modo empaquetado (sandbox + MCP):**
 
 ```bash
 pnpm build:panel          # deja apps/deska-panel/dist listo
-pnpm check:panel          # valida panel.json con las reglas de Deska
+pnpm check:panel          # valida panel.json y drift de acciones contra shared
 ```
 
-En Deska: **Build a panel → Load a folder** → `apps/deska-panel/dist`.
+Luego en Deska: **Build a panel → Load a folder** → `apps/deska-panel/dist` (no cargar la raíz del repo porque incluye `node_modules`).
 
-> [!IMPORTANT]
-> La carpeta del proyecto **no** se carga en Deska: tiene `node_modules` y supera el límite de 5000 archivos. Se carga `dist/`.
-
-## Web App + PWA
-
-`apps/web` (`@solva/web`) es la misma app en pantalla completa, instalable en móvil y escritorio, y se publica en **<https://app-solva.vercel.app>** (proyecto Vercel `app-solva`, Root Directory `apps/web`; ver `apps/web/vercel.json`).
+Otros comandos útiles:
 
 ```bash
-pnpm dev:web              # Vite en http://127.0.0.1:5180
 pnpm build:web            # build + validación de PWA (manifest, íconos, sw.js, callback.html)
+pnpm typecheck            # tsc --noEmit en todos los workspaces
+pnpm test                 # Vitest (server + cloud)
+pnpm build                # shared → server → cloud → panel → web
 ```
 
-- **Mismos tokens y mismos componentes** que el panel: la identidad no cambia entre panel, navegador y PWA instalada. Los colores son los `--solva-*` de `index.css`; el texto es el mismo.
-- **Cámara en vivo** con detección automática (TFJS COCO-SSD, cargado en diferido) y cámara del sistema como respaldo.
-- **Backend real** contra `VITE_API_BASE` (default `http://localhost:3456`); si no hay servidor, degrada a simulación sin romper nada.
-- **Instalable**: `manifest.webmanifest`, íconos 192/512 (`any` y `maskable`) generados desde `apps/deska-panel/icon.svg`, `apple-touch-icon` y service worker con app shell en caché. `/api/*` y `/health` nunca se cachean.
-- **`callback.html`** (redirect URI de Mercado Libre, issue #16) viaja en `apps/web/public/` y forma parte del deploy.
-
-Los íconos se regeneran con `pnpm --filter @solva/web icons` cuando cambia el logo.
-
-## Cuenta cloud (multi-tenant)
-
-La Web App tiene una cuenta real en **`/cuenta`**: Supabase Auth con magic link,
-Postgres multi-tenant con RLS y OAuth de Mercado Libre **por usuario**. El modo
-demo/local y el panel de Deska siguen funcionando sin sesión.
-
-```bash
-pnpm dev:cloud            # API cloud en http://127.0.0.1:3457 (o PORT)
-```
-
-Variables de la Web App (Vercel): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-y `VITE_CLOUD_API_BASE`. El service role, el secreto de ML y
-`TOKEN_ENCRYPTION_KEY` viven **sólo** en el API cloud. Setup completo:
-[`docs/CLOUD.md`](docs/CLOUD.md) y [`supabase/README.md`](supabase/README.md).
-
-## El detalle que define la arquitectura
-
-Deska no permite que un paquete declare `agent` **y** `network` a la vez (y `network` exige hosts https, sin puerto ni `localhost`). Como las **12 acciones MCP** son el corazón del proyecto, el panel no declara `network`. Consecuencia:
-
-- **Página en localhost** → sin CSP de panel → `fetch` a `:3456` y SSE funcionando. Es el modo demo en vivo.
-- **Carpeta cargada / instalada** → sandbox, sin red → el panel vive de `deska.storage` y de lo que el agente le empuja con `panel_action`.
-
-El panel detecta el modo solo y muestra un chip. Ver [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md).
-
-## Scripts
-
-| Comando | Qué hace |
-| --- | --- |
-| `pnpm dev:server` | API + SSE con watch |
-| `pnpm dev:panel` | Vite para la página en localhost |
-| `pnpm dev:web` | Vite de la Web App/PWA en `http://127.0.0.1:5180` |
-| `pnpm dev:cloud` | API cloud en `http://127.0.0.1:3457` (Hono + Supabase) |
-| `pnpm build:panel` | Build del panel + copia `panel.json`/`icon.svg` a `dist/` |
-| `pnpm build:web` | Build de `apps/web` + validación de PWA para Vercel |
-| `pnpm --filter @solva/cloud test` | Tests de OAuth, cifrado y health cloud |
-| `pnpm check:panel` | Valida `panel.json` contra las reglas reales de Deska (incluye drift de acciones) |
-| `pnpm typecheck` | `tsc --noEmit` en todos los workspaces |
-| `pnpm test` | Vitest (servidor + cloud) |
-| `pnpm build` | shared → server → panel → web |
-
-## Estado
-
-Implementado y verificado:
-
-- [x] Contrato v1 en `packages/shared` (schemas Zod, tabla de fees MLA/MLM/MLC, eventos SSE, 12 acciones MCP y filtro anti-ban con detección de evasiones).
-- [x] **Panel de Deska (`apps/deska-panel`)**: escaneo con foto o cámara en vivo, barra de pipeline automático de agentes, comparables reales, comparador ML vs Mano a mano, *Tienda armada* con publicación en lote de recomendados, bandeja con propuestas verificadas anti-ban, política de negociación editable, 12 acciones MCP + connector validados (`pnpm check:panel`, 47 tests).
-- [x] **Servidor (`apps/server`)**: `/health`, `/api/state`, `/api/events` (SSE con heartbeat), OAuth 2.0 + PKCE con refresh cada 6 h y cifrado AES-256-GCM, `POST /api/scan-room` con visión y recortes reales (`sharp`), `POST /api/items/:id/evaluate` con comparables web + costos ML, `POST /api/items/:id/publish` / `delist` / `link-ml`, negociación IA, `PUT /api/policy`, webhooks `questions` y `orders_v2` con polling de respaldo y filtro anti-ban.
-- [x] **Cloud (`apps/cloud` + `supabase/`)**: API multi-tenant con Supabase Auth, aislamiento RLS por usuario, OAuth de Mercado Libre por usuario y vista `/cuenta` en la Web App.
-- [x] **Web App / PWA (`apps/web`)**: misma UI y tokens `--solva-*`, instalable con manifest y service worker, y `callback.html` para OAuth de ML.
+---
 
 ## Documentación
 
-- [`docs/CONTRACT.md`](docs/CONTRACT.md) — endpoints, SSE, acciones, costos y reglas de evolución.
-- [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md) — instalar y verificar el panel.
-- [`docs/SECURITY.md`](docs/SECURITY.md) — modelo de amenazas y controles (incluye cloud).
-- [`docs/CLOUD.md`](docs/CLOUD.md) — Supabase, RLS, deploy del API cloud y OAuth por usuario.
-- [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — guion de 2 minutos.
-- [`AGENTS.md`](AGENTS.md) — reglas para agentes y protocolo de coordinación.
+| Documento | Qué responde |
+| --- | --- |
+| [`docs/CONTRACT.md`](docs/CONTRACT.md) | Endpoints, eventos SSE, 6 acciones MCP, fees y reglas de evolución |
+| [`docs/INSTALL_DESKA.md`](docs/INSTALL_DESKA.md) | Cómo instalar, validar y depurar el panel en Deska |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Modelo de amenazas, filtro anti-ban y cifrado de tokens |
+| [`docs/CLOUD.md`](docs/CLOUD.md) | Setup de Supabase Auth, RLS, API cloud y OAuth por usuario |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | Guion de 2 minutos para la demo |
+| [`supabase/README.md`](supabase/README.md) | Migraciones y pruebas de aislamiento multi-tenant |
+| [`AGENTS.md`](AGENTS.md) | Reglas para agentes y protocolo de coordinación |
+
+---
+
+## Estado
+
+**Funcionando**
+
+- Contrato v1 en `packages/shared` (schemas, fees MLA/MLM/MLC, SSE, 6 acciones MCP).
+- Panel de Deska y Web App / PWA con sala, tasación, comparación Mercado Libre vs. mano a mano, bandeja, anti-ban local y acciones MCP.
+- API local (`/health`, `/api/state`, `/api/events`, `/api/questions/:id/reply`, `/api/dev/simulate-question`) con filtro anti-ban verificado.
+- Validación de `panel.json` contra las reglas reales de Deska (`pnpm check:panel`).
+- MVP cloud: Supabase Auth, RLS por tenant, OAuth ML por usuario y ruta `/cuenta`.
+
+**En progreso**
+
+- OAuth 2.0 + PKCE y refresh cada 6 h en el flujo completo.
+- `POST /api/scan-room` con visión y `POST /api/items/:id/evaluate` con comparables en vivo.
+- `POST /api/items/:id/publish`, `delist`, `link-ml` y webhooks `questions` / `orders_v2` con polling fallback.
+
+---
 
 ## Licencia
 
-MIT.
+MIT

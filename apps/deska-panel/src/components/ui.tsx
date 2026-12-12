@@ -6,7 +6,10 @@ import { AlertCircle, Check, Package, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useEffect } from 'react'
 import type { BoundingBox } from '@solva/shared'
+import { RangeSlider } from '@solva/ui'
 import type { PhotoState } from '../lib/model'
+
+export { RangeSlider }
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ')
@@ -219,8 +222,8 @@ export function Switch({
       >
         <span
           className={cx(
-            'absolute top-1 size-4 rounded-full shadow-sm transition-[left,background-color] duration-200',
-            checked ? 'left-[20px] bg-accent' : 'left-1 bg-card',
+            'absolute top-1/2 size-4 -translate-y-1/2 rounded-full shadow-sm transition-[left,background-color] duration-200',
+            checked ? 'left-[18px] bg-accent' : 'left-1.5 bg-card',
           )}
         />
       </button>
@@ -440,21 +443,12 @@ export function Modal({
 
   return (
     <div
-      className="modal-overlay fade fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-3 backdrop-blur-[3px]"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className={cx('fade fixed inset-0 z-50 flex flex-col bg-paper text-ink', width && 'w-full')}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={cx(
-          'pop flex max-h-full w-full flex-col overflow-hidden rounded-2xl bg-card shadow-lift',
-          width,
-        )}
-      >
+      <div className="mx-auto flex h-full w-full max-w-[680px] flex-col">
         <div className="flex items-start gap-3 px-4 pb-1 pt-3">
           <div className="min-w-0 flex-1">
             <h2 className="display text-[17px] leading-tight">{title}</h2>

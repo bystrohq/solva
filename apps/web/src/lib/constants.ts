@@ -7,7 +7,7 @@
 import type { CountrySite, Currency, ItemSize, ItemStatus, NegotiationTone } from '@solva/shared'
 import type { Decision, Settings, Stage } from './model'
 
-export const DEMO_PHOTO_URL = `${import.meta.env.BASE_URL}demo-room.svg`
+export const DEMO_PHOTO_URL = `${import.meta.env.BASE_URL}room.webp`
 
 export const SITE_OPTIONS: {
   site: CountrySite
@@ -101,7 +101,7 @@ export interface ItemTemplate {
 
 /**
  * Objetos de la foto de ejemplo. Los bbox están calibrados contra
- * `public/demo-room.svg`; en una foto real el detector del servidor devuelve
+ * `public/room.webp`; en una foto real el detector del servidor devuelve
  * los suyos y estos sólo se usan para el ensayo local.
  */
 export const ITEM_TEMPLATES: ItemTemplate[] = [
@@ -111,7 +111,7 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
     brand: 'Renzo',
     condition: 'used',
     size: 'large',
-    bbox: { x: 0.07, y: 0.46, w: 0.34, h: 0.3, label: 'sillón', confidence: 0.81 },
+    bbox: { x: 0.01, y: 0.45, w: 0.46, h: 0.32, label: 'sillón', confidence: 0.81 },
     price: { MLA: 320_000, MLM: 5_400, MLC: 285_000 },
     notes: 'Desgaste leve en el apoyabrazos derecho.',
   },
@@ -121,7 +121,7 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
     brand: 'Venzo',
     condition: 'used',
     size: 'large',
-    bbox: { x: 0.45, y: 0.44, w: 0.28, h: 0.34, label: 'bicicleta', confidence: 0.74 },
+    bbox: { x: 0.52, y: 0.37, w: 0.34, h: 0.39, label: 'bicicleta', confidence: 0.74 },
     price: { MLA: 185_000, MLM: 3_100, MLC: 165_000 },
     notes: 'Service hecho en noviembre. Cubiertas nuevas.',
   },
@@ -130,7 +130,7 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
     name: 'Cafetera expresso Oster',
     condition: 'used',
     size: 'small',
-    bbox: { x: 0.79, y: 0.47, w: 0.12, h: 0.14, label: 'cafetera', confidence: 0.68 },
+    bbox: { x: 0.89, y: 0.42, w: 0.08, h: 0.13, label: 'cafetera', confidence: 0.68 },
     price: { MLA: 95_000, MLM: 1_600, MLC: 85_000 },
     notes: 'Funciona perfecto. Incluye filtro de repuesto.',
   },
@@ -139,7 +139,7 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
     name: 'Lámpara de pie de hierro',
     condition: 'used',
     size: 'medium',
-    bbox: { x: 0.7, y: 0.12, w: 0.11, h: 0.36, label: 'lámpara', confidence: 0.63 },
+    bbox: { x: 0.44, y: 0.23, w: 0.11, h: 0.52, label: 'lámpara', confidence: 0.63 },
     price: { MLA: 65_000, MLM: 1_100, MLC: 58_000 },
     notes: 'Base pesada, sin detalles. Bombilla incluida.',
   },

@@ -4,7 +4,7 @@ import { cx } from './ui'
 export function SettingsBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="display m-0 mb-2 text-[16px]">{title}</h3>
+      <h3 className="display m-0 mb-2 text-[17px]">{title}</h3>
       <div className="space-y-2">{children}</div>
     </section>
   )

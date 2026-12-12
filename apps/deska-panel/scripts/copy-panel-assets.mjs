@@ -51,8 +51,8 @@ if (!existsSync(iconPath)) problems.push('falta icon.svg')
 if (!existsSync(join(dist, 'index.html'))) {
   problems.push('falta dist/index.html: el build de Vite falló')
 }
-if (!existsSync(join(dist, 'demo-room.svg'))) {
-  problems.push('falta dist/demo-room.svg (public/): "foto de ejemplo" quedaría rota')
+if (!existsSync(join(dist, 'room.webp'))) {
+  problems.push('falta dist/room.webp (public/): "foto de ejemplo" quedaría rota')
 }
 if (problems.length > 0) {
   console.error('[panel] no puedo armar el paquete:\n - ' + problems.join('\n - '))

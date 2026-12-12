@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@solva/design-tokens/tokens.css';
+@source '../../../packages/ui/src';
 
 /* ---------------------------------------------------------------------------
    Panel de Deska.

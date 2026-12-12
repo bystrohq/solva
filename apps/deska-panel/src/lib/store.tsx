@@ -260,9 +260,20 @@ function applyPersisted(previous: AppState, saved: Persisted): AppState {
 }
 
 async function readPersisted(bridge: DeskaBridge, mock: boolean): Promise<Persisted | null> {
+  const migrate = (persisted: Persisted): Persisted => {
+    if (persisted.photo?.src?.includes('demo-room.svg')) {
+      return { ...persisted, photo: { ...persisted.photo, src: DEMO_PHOTO_URL } }
+    }
+    return persisted
+  }
   try {
     const stored = await bridge.storage.get<Persisted>(STORAGE_KEY)
-    if (isPersisted(stored)) return stored
+    if (isPersisted(stored)) {
+      if (stored.photo?.src?.includes('demo-room.svg')) {
+        return { ...stored, photo: { ...stored.photo, src: DEMO_PHOTO_URL } }
+      }
+      return stored
+    }
   } catch {
     /* storage vacío o panel cerrado */
   }
@@ -271,7 +282,12 @@ async function readPersisted(bridge: DeskaBridge, mock: boolean): Promise<Persis
       const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
       if (raw) {
         const parsed: unknown = JSON.parse(raw)
-        if (isPersisted(parsed)) return parsed
+        if (isPersisted(parsed)) {
+          if (parsed.photo?.src?.includes('demo-room.svg')) {
+            return { ...parsed, photo: { ...parsed.photo, src: DEMO_PHOTO_URL } }
+          }
+          return parsed
+        }
       }
     } catch {
       /* localStorage bloqueado */
@@ -635,7 +651,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state.ready, state.mode, state.runtime, set])
 
   // --- Comandos -----------------------------------------------------------
-  const setTab = useCallback((tab: Tab) => set((previous) => ({ ...previous, tab })), [set])
+  const setTab = useCallback(
+    (tab: Tab) => set((previous) => ({ ...previous, tab, settingsOpen: false })),
+    [set],
+  )
 
   const cancelPipeline = useCallback(
     (clearUi = true) => {
@@ -875,9 +894,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...previous.activity,
         ].slice(0, 60),
       }))
-      pushToast('info', `País: ${option?.country ?? site}. Precios de ejemplo recalculados.`)
     },
-    [cancelPipeline, pushToast, set],
+    [cancelPipeline, set],
   )
 
   const evaluateInternal = useCallback(

@@ -1,4 +1,4 @@
-import { Lock, Send, ShieldCheck } from 'lucide-react'
+import { Lock, Send } from 'lucide-react'
 import { useMemo } from 'react'
 import { detectAllContactLeaks, type BuyerQuestion } from '@solva/shared'
 import { ANSWER_MAX_LENGTH, BLOCK_LABEL, REPLY_PRESETS } from './InboxShared'
@@ -86,11 +86,7 @@ export function InboxComposer({
           <AntiBanBanner reasons={leaks.map((reason) => BLOCK_LABEL[reason])} />
         </div>
       ) : null}
-      <div className="mt-2 flex items-center gap-2">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] leading-snug text-muted">
-          <ShieldCheck className="size-4 shrink-0" />
-          Sin teléfonos ni links
-        </span>
+      <div className="mt-2 flex items-center justify-end gap-2">
         <Button variant="primary" disabled={!canSend} onClick={onSend}>
           <Send className="size-4" />
           {sending ? 'Enviando…' : autoPilot ? 'Enviar ahora' : 'Aprobar y enviar'}
