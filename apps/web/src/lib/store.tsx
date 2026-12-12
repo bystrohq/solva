@@ -416,7 +416,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           Object.fromEntries(snapshot.items.map((item) => [item.id, templateSize(item.name)])),
         listings: saved?.listings ?? {},
         activity: saved?.activity ?? [],
-        settings: { ...DEFAULT_SETTINGS, ...saved?.settings },
+        settings: { ...DEFAULT_SETTINGS, ...saved?.settings, cloudAi: true },
         tab: tabFromLocation() ?? saved?.tab ?? 'room',
         lastSyncAt: saved?.lastSyncAt ?? null,
       }))
@@ -435,6 +435,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!state.ready) return
     const timer = setTimeout(() => {
+      // `cloudAi` vive en la sesión: si se elige simulación, vale hasta recargar.
+      // Persistirlo dejaba a un visitante de producción sin IA para siempre.
+      const { cloudAi: _sessionOnly, ...persistedSettings } = state.settings
       const payload: Persisted = {
         version: 2,
         snapshot: state.snapshot,
@@ -445,7 +448,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         sizes: state.sizes,
         listings: state.listings,
         activity: state.activity.slice(0, 60),
-        settings: state.settings,
+        settings: persistedSettings as Settings,
         mode: state.mode,
         tab: state.tab,
         lastSyncAt: state.lastSyncAt,
