@@ -225,7 +225,10 @@ export function currencyOf(snapshot: PanelSnapshot): Currency {
 
 /** Objetos que salieron de la foto actual: son los únicos del cuarto. */
 export function photoItems(state: AppState): RoomItem[] {
-  if (state.photoItemIds.length === 0) return state.snapshot.items
+  // Sin foto (modo "ver objetos sin foto") se muestran todos.
+  if (!state.photo) return state.snapshot.items
+  // Con foto manda la lista de esa foto. Mientras la IA todavía no devolvió nada,
+  // está vacía: los objetos de la foto anterior ya no pertenecen a esta imagen.
   return state.snapshot.items.filter((item) => state.photoItemIds.includes(item.id))
 }
 
