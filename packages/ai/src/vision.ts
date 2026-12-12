@@ -66,7 +66,7 @@ export type ObjectDetectorFn = (input: ObjectDetectorInput) => Promise<ObjectDet
 export const DEMO_FALLBACK_WARNING =
   'LLM_API_KEY no configurada: detección en modo demo local con recortes reales.'
 
-const VISION_TIMEOUT_MS = 20_000
+const VISION_TIMEOUT_MS = 30_000
 
 const DEMO_FALLBACK_OBJECTS: readonly DetectedObject[] = [
   {
