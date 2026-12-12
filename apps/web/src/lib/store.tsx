@@ -763,11 +763,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const evaluateOne = useCallback(
     async (
       itemId: string,
-      options?: { silent?: boolean; signal?: AbortSignal },
+      options?: { silent?: boolean; signal?: AbortSignal; item?: RoomItem },
     ): Promise<'ok' | 'error' | 'aborted'> => {
       if (options?.signal?.aborted) return 'aborted'
       const current = stateRef.current
-      const item = current.snapshot.items.find((candidate) => candidate.id === itemId)
+      // Recién escaneado: el ítem todavía no está en el estado commitido.
+      const item =
+        current.snapshot.items.find((candidate) => candidate.id === itemId) ?? options?.item
       if (!item) return 'error'
       const price = item.price ?? 0
       const isLive = current.mode === 'live'
@@ -945,8 +947,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const runPostScanPipeline = useCallback(
-    async (runId: string, controller: AbortController, itemIds: string[]) => {
-      const targets = itemIds.slice(0, 4)
+    async (runId: string, controller: AbortController, refs: Array<RoomItem | string>) => {
+      // El escaneo cloud devuelve los ítems completos: evaluarlos ya, sin esperar
+      // a que React commitee el estado nuevo.
+      const targets = refs.slice(0, 4).map((ref) =>
+        typeof ref === 'string' ? { id: ref, item: undefined as RoomItem | undefined } : { id: ref.id, item: ref },
+      )
       if (targets.length === 0) {
         if (pipelineRunRef.current === runId) cancelPipeline(true)
         return
@@ -979,9 +985,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (pipelineRunRef.current !== runId || controller.signal.aborted) return
           const index = cursor
           cursor += 1
-          const id = targets[index]
-          if (!id) continue
-          const outcome = await evaluateOne(id, { silent: true, signal: controller.signal })
+          const target = targets[index]
+          if (!target) continue
+          const outcome = await evaluateOne(target.id, {
+            silent: true,
+            signal: controller.signal,
+            ...(target.item ? { item: target.item } : {}),
+          })
           if (pipelineRunRef.current !== runId || controller.signal.aborted) return
           if (outcome === 'ok') completed += 1
           else if (outcome === 'error') failed += 1
@@ -1148,7 +1158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (!isDemoFallback) {
               adoptScan(result.items, photo, result.warnings?.[0] ?? null, 'live', result.roomId)
               if (result.items.length > 0) {
-                void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+                void runPostScanPipeline(runId, controller, result.items)
               } else {
                 cancelPipeline(true)
               }
@@ -1174,7 +1184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (pipelineRunRef.current !== runId || controller.signal.aborted) return
             if (result.items.length > 0) {
               adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
-              void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              void runPostScanPipeline(runId, controller, result.items)
               return
             }
           } catch (error) {
@@ -1190,7 +1200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         if (detected && detected.items.length > 0) {
           adoptScan(detected.items, photo, null, 'mock', undefined, detected.sizes)
-          void runPostScanPipeline(runId, controller, detected.items.map((item) => item.id))
+          void runPostScanPipeline(runId, controller, detected.items)
         } else {
           const fallback = manualFallbackItem(current.snapshot.roomId)
           adoptScan(fallback.items, photo, fallback.notice, 'mock', undefined, fallback.sizes)
@@ -1272,7 +1282,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (!isDemoFallback || localItems.length === 0) {
               adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
               if (result.items.length > 0) {
-                void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+                void runPostScanPipeline(runId, controller, result.items)
               } else {
                 cancelPipeline(true)
               }
@@ -1286,7 +1296,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               undefined,
               localSizes,
             )
-            void runPostScanPipeline(runId, controller, localItems.map((item) => item.id))
+            void runPostScanPipeline(runId, controller, localItems)
             return
           } catch (error) {
             const notReady =
@@ -1308,7 +1318,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (pipelineRunRef.current !== runId || controller.signal.aborted) return
             if (result.items.length > 0) {
               adoptScan(result.items, photo, result.warnings[0] ?? null, 'live', result.roomId)
-              void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              void runPostScanPipeline(runId, controller, result.items)
               return
             }
           } catch (error) {
@@ -1318,7 +1328,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         if (localItems.length > 0) {
           adoptScan(localItems, photo, null, 'mock', undefined, localSizes)
-          void runPostScanPipeline(runId, controller, localItems.map((item) => item.id))
+          void runPostScanPipeline(runId, controller, localItems)
         } else {
           const detected = await detectObjectsInImage(capture.dataUrl, {
             site: current.snapshot.ml.siteId,
@@ -1327,7 +1337,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (pipelineRunRef.current !== runId || controller.signal.aborted) return
           if (detected && detected.items.length > 0) {
             adoptScan(detected.items, photo, null, 'mock', undefined, detected.sizes)
-            void runPostScanPipeline(runId, controller, detected.items.map((item) => item.id))
+            void runPostScanPipeline(runId, controller, detected.items)
           } else {
             const fallback = manualFallbackItem(current.snapshot.roomId)
             adoptScan(fallback.items, photo, fallback.notice, 'mock', undefined, fallback.sizes)
@@ -1458,7 +1468,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (!isDemoFallback) {
             adoptScan(result.items, current.photo, result.warnings?.[0] ?? null, 'live', result.roomId)
             if (result.items.length > 0) {
-              void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+              void runPostScanPipeline(runId, controller, result.items)
             } else {
               cancelPipeline(true)
             }
@@ -1482,7 +1492,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (pipelineRunRef.current !== runId || controller.signal.aborted) return
           if (result.items.length > 0) {
             adoptScan(result.items, current.photo, result.warnings[0] ?? null, 'live', result.roomId)
-            void runPostScanPipeline(runId, controller, result.items.map((item) => item.id))
+            void runPostScanPipeline(runId, controller, result.items)
             return
           }
         } catch (error) {
@@ -1497,7 +1507,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (pipelineRunRef.current !== runId || controller.signal.aborted) return
       if (detected && detected.items.length > 0) {
         adoptScan(detected.items, current.photo, null, 'mock', undefined, detected.sizes)
-        void runPostScanPipeline(runId, controller, detected.items.map((item) => item.id))
+        void runPostScanPipeline(runId, controller, detected.items)
       } else {
         const fallback = manualFallbackItem(current.snapshot.roomId)
         adoptScan(fallback.items, current.photo, fallback.notice, 'mock', undefined, fallback.sizes)
