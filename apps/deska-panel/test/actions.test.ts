@@ -416,7 +416,11 @@ describe('MCP actions — all 12 actions', () => {
       )
       expect(spy).toHaveBeenCalledTimes(1)
       expect(res.result).toMatchObject({ ok: true })
-      expect(res.next?.photo).toEqual({ ...decoded, fileId: 'file-scan' })
+      expect(res.next?.photo).toEqual({
+        ...decoded,
+        fileId: 'file-scan',
+        fileMime: 'image/jpeg',
+      })
       expect(res.next?.snapshot.items[0]?.bbox).toEqual({ x: 0.1, y: 0.5, w: 0.3, h: 0.2 })
     } finally {
       spy.mockRestore()

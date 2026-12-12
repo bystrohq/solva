@@ -41,7 +41,7 @@ import {
 import { compareChannels, type Comparison } from './compare'
 import type { AgentActionCall, DeskaBridge } from './deska'
 import { money, round2, sanitizeName, uid } from './format'
-import { photoFromBlob } from './media'
+import { dataUrlToBlob, photoFromBlob } from './media'
 import { delistMock, publishMock } from './mock'
 import type { AppState, Decision, PhotoState } from './model'
 import { isClosed, stageFor } from './stage'
@@ -313,8 +313,9 @@ async function receivedPhoto(
     if (!photo) return null
     if (files) {
       try {
-        const kept = await files.put(value)
-        return { ...photo, fileId: kept.id }
+        // La foto ya está decodificada como JPEG: WebP no sirve para `deska-file`.
+        const kept = await files.put(dataUrlToBlob(photo.src))
+        return { ...photo, fileId: kept.id, fileMime: kept.type }
       } catch {
         /* sin deska.files la foto se muestra igual */
       }

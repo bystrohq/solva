@@ -39,6 +39,20 @@ export function isImageFile(file: File): boolean {
   return file.type.startsWith('image/')
 }
 
+/** Data URL (`data:image/jpeg;base64,…`) → Blob, sin pasar por red. */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const comma = dataUrl.indexOf(',')
+  const header = comma >= 0 ? dataUrl.slice(0, comma) : ''
+  const body = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl
+  const mime = /data:([^;]+)/.exec(header)?.[1] ?? 'application/octet-stream'
+  const binary = atob(body)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return new Blob([bytes], { type: mime })
+}
+
 /**
  * Convierte el Blob que entrega Deska (`format: "deska-image"`) en el mismo
  * `PhotoState` que produce la subida: JPEG ≤ 1600 px en data URL, para que la

@@ -61,6 +61,11 @@ export interface PhotoState {
    * `format: "deska-file"` para que el agente pueda verla y correr visión.
    */
   fileId?: string
+  /**
+   * MIME real guardado en `deska.files`. Deska no puede convertir WebP a PNG
+   * para el agente, así que el archivo se guarda como `image/jpeg`.
+   */
+  fileMime?: string
 }
 
 export interface ListingLink {
